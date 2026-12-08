@@ -1,0 +1,78 @@
+{
+  "name": "dsh-skill-slim",
+  "version": "0.1.0",
+  "description": "轻装 · 技能（Skill Slim）：纯静态盘点 DSH 技能的每轮常驻开销与按需正文体积，解读用途与特点，支持本地技能免重启一键常驻休眠与随时撤销，0 Agent 工具、不读会话正文。",
+  "license": "MIT",
+  "author": "fanyingnie",
+  "type": "module",
+  "main": "./lib/index.js",
+  "exports": {
+    ".": "./lib/index.js",
+    "./client": "./client.js",
+    "./icon": "./icon.svg",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "lib",
+    "client.js",
+    "icon.svg",
+    "cordis.patch.yml",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "dev": "node scripts/dev.cjs",
+    "test": "node --test test/*.test.js",
+    "verify": "node scripts/verify.cjs",
+    "verify:coverage": "node scripts/verify.cjs --coverage"
+  },
+  "keywords": [
+    "deepseek-harness",
+    "dsh",
+    "dsh-plugin",
+    "skill-slim",
+    "skills",
+    "context-slim",
+    "token-saving",
+    "cordis",
+    "qingzhuang"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/fanyingnie2163663/dsh-skill-slim.git"
+  },
+  "homepage": "https://github.com/fanyingnie2163663/dsh-skill-slim#readme",
+  "bugs": {
+    "url": "https://github.com/fanyingnie2163663/dsh-skill-slim/issues"
+  },
+  "dependencies": {
+    "yaml": "^2.5.0"
+  },
+  "peerDependencies": {
+    "@deepseek-ai/dsh": ">=0.1.5-alpha.1 <0.2.0 || >=0.2.0-0 <0.3.0 || >=0.3.0-0 <0.4.0"
+  },
+  "engines": {
+    "node": ">=20.0.0",
+    "dsh": ">=0.1.5-alpha.1 <0.2.0 || >=0.2.0-0 <0.3.0 || >=0.3.0-0 <0.4.0"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "dsh": {
+    "manifestVersion": 1,
+    "kind": "plugin",
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "inject": []
+    },
+    "capabilities": [
+      "fs:read",
+      "fs:write",
+      "network:ingress"
+    ],
+    "labels": []
+  }
+}
