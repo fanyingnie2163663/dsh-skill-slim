@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
+import { buildCheckupReport } from '../lib/checkup.js'
 import { collectExtraFiles, scanSkills } from '../lib/scanner.js'
 
 /** Write a directory-type skill with optional bundled files. */
@@ -300,6 +301,197 @@ test('collectExtraFiles ignores SKILL.md, hidden files and directory symlinks', 
     assert.equal(result.files[0].relativePath, 'notes.txt')
     assert.equal(result.extraBytes, 5)
     assert.equal(result.truncated, false)
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})
+
+test('bundled and runtime registry skills are honest read-only resident items', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'skill-slim-registry-'))
+  const project = join(root, 'project')
+  try {
+    const host = {
+      workspaceRoot: () => project,
+      projectRoot: () => project,
+      dshHome: () => join(root, '.dsh'),
+      agentsHome: () => join(root, '.agents'),
+      customSkillDirs: async () => [],
+      registrySkills: async () => ({
+        available: true,
+        complete: true,
+        warning: null,
+        skills: [
+          {
+            name: 'computer-use',
+            description: 'Runtime computer use.',
+            source: 'runtime',
+            path: null,
+            modelInvocable: true,
+            userInvocable: true,
+          },
+          {
+            name: 'office',
+            description: 'Bundled office helper.',
+            source: 'bundled',
+            path: null,
+            modelInvocable: true,
+            userInvocable: true,
+          },
+          {
+            name: 'unknown-skill',
+            description: 'Unknown source without a path.',
+            source: 'mystery',
+            path: null,
+            modelInvocable: true,
+            userInvocable: true,
+          },
+          {
+            name: 'disabled-office',
+            description: 'Disabled bundled helper.',
+            source: 'bundled',
+            path: null,
+            modelInvocable: false,
+            userInvocable: true,
+          },
+        ],
+      }),
+      warnings: [],
+      takeWarnings: () => [],
+    }
+
+    const scan = await scanSkills(host)
+    const byName = new Map(scan.skills.map((skill) => [skill.name, skill]))
+
+    const computer = byName.get('computer-use')
+    assert.equal(computer.source, 'runtime')
+    assert.equal(computer.sourceGroup, 'builtin')
+    assert.equal(computer.canToggle, false)
+    assert.equal(computer.readOnlyReason, 'runtime')
+    assert.equal(computer.modelInvocable, true)
+
+    const office = byName.get('office')
+    assert.equal(office.source, 'bundled')
+    assert.equal(office.sourceGroup, 'builtin')
+    assert.equal(office.canToggle, false)
+    assert.equal(office.readOnlyReason, 'bundled')
+
+    const unknown = byName.get('unknown-skill')
+    assert.equal(unknown.source, 'virtual')
+    assert.equal(unknown.canToggle, false)
+    assert.equal(unknown.readOnlyReason, 'virtual')
+
+    const disabled = byName.get('disabled-office')
+    assert.equal(disabled.source, 'bundled')
+    assert.equal(disabled.modelInvocable, false)
+
+    const report = buildCheckupReport({
+      skills: scan.skills,
+      roots: scan.roots,
+      warnings: scan.warnings,
+      registryAvailable: scan.registryAvailable,
+      registryComplete: scan.registryComplete,
+      now: '2026-12-20T00:00:00.000Z',
+    })
+    const rows = new Map(report.skills.map((row) => [row.name, row]))
+    assert.equal(rows.get('computer-use').status, 'readonly')
+    assert.ok(rows.get('computer-use').footprint.residentTokens > 0)
+    assert.equal(rows.get('office').status, 'readonly')
+    assert.ok(rows.get('office').footprint.residentTokens > 0)
+    assert.equal(rows.get('unknown-skill').status, 'readonly')
+    assert.ok(rows.get('unknown-skill').footprint.residentTokens > 0)
+    assert.equal(rows.get('disabled-office').status, 'hibernated')
+    assert.equal(rows.get('disabled-office').footprint.residentTokens, 0)
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})
+
+test('custom preset registry rows stay complete and read-only unless the disk scanned the same file', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'skill-slim-custom-'))
+  const project = join(root, 'project')
+  const dshHome = join(root, '.dsh')
+  const userSkills = join(dshHome, 'skills')
+  await mkdir(join(project, '.git'), { recursive: true })
+  await mkdir(userSkills, { recursive: true })
+  try {
+    const alphaDir = await writeSkill(userSkills, 'alpha', 'Disk alpha.')
+    const alphaPath = join(alphaDir, 'SKILL.md')
+    const nodeModulesPath = join(root, 'app', 'node_modules', 'dsh-doc', 'SKILL.md')
+    const asarPath = join(root, 'resources', 'app.asar', 'presets', 'dsh-upgrade-plugin', 'SKILL.md')
+    const internalPath = join(root, 'host-preset', 'host-custom', 'SKILL.md')
+    const host = {
+      workspaceRoot: () => project,
+      projectRoot: () => project,
+      dshHome: () => dshHome,
+      agentsHome: () => join(root, '.agents'),
+      customSkillDirs: async () => [],
+      registrySkills: async () => ({
+        available: true,
+        complete: true,
+        warning: null,
+        skills: [
+          {
+            name: 'alpha',
+            description: 'Disk alpha re-reported by the host registry.',
+            source: 'custom',
+            rawSource: 'custom',
+            path: alphaPath,
+            modelInvocable: true,
+            userInvocable: true,
+          },
+          {
+            name: 'dsh-doc',
+            description: 'Preset doc skill inside node_modules.',
+            source: 'custom',
+            rawSource: 'custom',
+            path: nodeModulesPath,
+            modelInvocable: true,
+            userInvocable: true,
+          },
+          {
+            name: 'dsh-upgrade-plugin',
+            description: 'Preset upgrade skill inside app.asar.',
+            source: 'custom',
+            rawSource: 'custom',
+            path: asarPath,
+            modelInvocable: true,
+            userInvocable: true,
+          },
+          {
+            name: 'host-custom',
+            description: 'Host internal custom skill.',
+            source: 'custom',
+            rawSource: 'custom',
+            path: internalPath,
+            modelInvocable: true,
+            userInvocable: true,
+          },
+        ],
+      }),
+      warnings: [],
+      takeWarnings: () => [],
+    }
+
+    const scan = await scanSkills(host)
+
+    // Same path as the disk channel: the disk row wins, no duplicate copy.
+    const alphas = scan.skills.filter((skill) => skill.name === 'alpha')
+    assert.equal(alphas.length, 1)
+    assert.equal(alphas[0].source, 'user-dsh')
+    assert.equal(alphas[0].canToggle, true)
+
+    // Paths the disk channel did not scan are preserved for a complete bill,
+    // and are honestly read-only according to their real path / rawSource.
+    for (const name of ['dsh-doc', 'dsh-upgrade-plugin', 'host-custom']) {
+      const row = scan.skills.find((skill) => skill.name === name)
+      assert.ok(row, 'missing custom preset row ' + name)
+      assert.equal(row.source, 'custom')
+      assert.equal(row.rawSource, 'custom')
+      assert.equal(row.canToggle, false)
+    }
+    assert.equal(scan.skills.find((skill) => skill.name === 'dsh-doc').readOnlyReason, 'plugin-provided')
+    assert.equal(scan.skills.find((skill) => skill.name === 'dsh-upgrade-plugin').readOnlyReason, 'bundled')
+    assert.equal(scan.skills.find((skill) => skill.name === 'host-custom').readOnlyReason, 'outside-writable-root')
   } finally {
     await rm(root, { recursive: true, force: true })
   }

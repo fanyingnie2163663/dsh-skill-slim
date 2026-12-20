@@ -24,11 +24,11 @@
 
 | 项 | 现状 |
 |---|---|
-| 单测门禁 | `node scripts/verify.cjs` exit 0：74 项单测（72 通过 / 0 失败 / 2 因 Windows 符号链接权限跳过） |
-| 代码规模 | `lib/` 9 个模块约 4,140 行（160 KB）；`client.js` 572 行（60 KB）；4 条路由 `report` / `toggle` / `batch-toggle` / `undo` |
-| Git 状态 | 已完成 v0.1.0 首个功能基线本地提交并归档历史任务单至 `docs/archive/`；已建 GitHub 仓库并关联 `origin`（待你拍板后再 `git push`） |
-| 发布状态 | `registry.npmjs.org/dsh-skill-slim` 返回 404，尚未发布、未进 dshopen |
-| 宿主契约 | 原实现基于 DSH `0.2.2-rc.5`；尚未针对 DSH `0.3.0-rc.4` 做真机 smoke 与漂移适配 |
+| 单测门禁 | `node scripts/verify.cjs` exit 0：91 项单测（89 通过 / 0 失败 / 2 因 Windows 符号链接权限跳过），禁用模式 0 命中 |
+| 真机冒烟 | `node scripts/smoke-dsh.mjs --dsh "F:\DSH_offical\resources\runtime\cli\bin\dsh.cmd" --require-dsh` exit 0：隔离 `$DSH_HOME` 下 DSH `0.3.0-rc.4` **27/27 项全通过**（首次即 `complete=true`、9 条技能全齐、0 告警、休眠/3s 热更新复核/409 冲突/逐字节撤销全通） |
+| 宿主契约 | 后端已完成 DSH `0.3.0-rc.4` 适配（`ctx.inject(['skills'])` / `agentPresets.acquireScope` 租约释放 / `SkillSummary.invocation` / `complete: false` 短退避重试 / 写路由 `auth: 'required'` + `403 HOST_IDENTITY_UNVERIFIED` 宿主身份门禁） |
+| 打包清单 | `npm pack --dry-run` 精确 15 个文件（72.3 kB，`scripts/smoke-dsh.mjs` 不打入） |
+| Git 与远端 | 已推送 `origin/master`（`https://github.com/fanyingnie2163663/dsh-skill-slim`），历史任务单与回执均已归档至 `docs/archive/` |
 | 已实现核心 | 双通道扫描、八档来源优先级、同名遮蔽、只读标注、双体积账（常驻目录 vs 按需正文）、手术式改写 `disable-model-invocation`（保留 BOM/换行/权限 + 原子写 + 哈希乐观锁 + 快照撤销）、合体 + 独立双模式前端 |
 
 ---
@@ -53,22 +53,21 @@
 
 ## 4. 尚未验证的盲区（开工前须知）
 
-1. **SlotRegistry 合体槽位未在 0.3 实测**：`children: { 'plugin-slim.tabs': { kind: 'list', scope: 'root' } }` 及 `ctx.slots.inject('plugin-slim.tabs', ...)` 在 DSH `0.3.0-rc.4` 的真实行为尚未验证。
-2. **本仓代码未在真实 DSH 上跑过**：目前只有 74 项单测，无隔离 `$DSH_HOME` 端到端 smoke，也没有真实 Electron 窗口渲染验收。
-3. **写路由宿主身份门禁缺失**：旧仓目前有回环围栏 + 同源 + JSON 校验 + 64 KB 上限，但尚未对齐 `dsh-plugin-slim@0.4.5` 的宿主身份门禁（参考 `F:\工作区\dsh-plugin-slim\lib\http.js`）。
+1. **前端 UI 适配尚未开工**：`client.js` 尚未适配 `host.registryComplete === false` 提示/温和重试及 `HOST_IDENTITY_UNVERIFIED` / `UNAUTHORIZED` / `HOST_AUTH_UNAVAILABLE` 新错误码文案。
+2. **SlotRegistry 合体槽位未在 0.3 实测**：`children: { 'plugin-slim.tabs': { kind: 'list', scope: 'root' } }` 及 `ctx.slots.inject('plugin-slim.tabs', ...)` 在 DSH `0.3.0-rc.4` 的真实行为尚未验证。
+3. **真实 Electron 窗口渲染验收未做**：目前后端真机冒烟已通过，但 `client.js` 尚未在真实 DSH Electron 固定视口容器下目视验收。
 
 ---
 
 ## 5. 分阶段推进清单（给新会话的起点）
 
 ### 阶段 P0：把旧仓收尾到 DSH 0.3 可发布（先独立可用）
-1. **Git 基线收敛**：审一遍未跟踪业务代码与单测，补齐首次功能提交并关联 GitHub 远端。
-2. **适配 DSH 0.3 漂移**：按第 3 节实测结论核对并更新 `ctx.skills`（带 `scope`、`complete: false` 处理）、`skill-filesystem` 探测、运行时技能（如 `computer-use`）只读标注。
-3. **补齐安全与门禁**：
-   - 写路由对齐 `dsh-plugin-slim@0.4.5` 的宿主身份门禁（`lib/http.js` 模式）；
-   - 参照 `F:\工作区\dsh-plugin-slim\scripts\smoke-dsh.mjs` 新增隔离 `$DSH_HOME` 真机冒烟脚本，在 DSH `0.3.0-rc.4` 上跑通。
-4. **验证 0.3 槽位合体**：在隔离 DSH 0.3 上用最小验证确认 SlotRegistry `children` / `plugin-slim.tabs` 机制是否仍有效（确认后再去 `dsh-plugin-slim` 开工加槽位声明）。
-5. **发布准备**：对齐 `peerDependencies` / `engines.dsh`（参考 `dsh-plugin-slim` 写法 `>=0.3.0-rc.1 <0.4.0`）、锁定 `npm pack --dry-run` 文件清单、发 npm 并提 dshopen 收录。
+1. **Git 基线收敛**：✅ 已完成 v0.1.0 基线提交、历史文档归档、GitHub 建库并推送至 `origin/master`。
+2. **适配 DSH 0.3 漂移（后端）**：✅ 已完成并通过 Track C 独立审计与 DSH `0.3.0-rc.4` 真机冒烟（9 条技能全齐、0 告警）。
+3. **补齐安全与门禁（后端）**：✅ 已完成宿主身份门禁对齐（`peer` / `admit` / `requestRejection` / `auth: 'required'` / `HOST_IDENTITY_UNVERIFIED`）与隔离 `$DSH_HOME` 冒烟脚本 `scripts/smoke-dsh.mjs`。
+4. **前端 0.3 适配（Track B）**：待派发 MiniMax（`client.js` 处理 `registryComplete: false` 与新门禁错误码文案，更新离线预览台）。
+5. **验证 0.3 槽位合体**：在隔离 DSH 0.3 上用最小验证确认 SlotRegistry `children` / `plugin-slim.tabs` 机制是否仍有效（确认后再去 `dsh-plugin-slim` 开工加槽位声明）。
+6. **发布准备**：对齐 `peerDependencies` / `engines.dsh`（`>=0.3.0-rc.1 <0.4.0`）、本地真机 UI 目视验收、发 npm 并提 dshopen 收录。
 
 ### 阶段 P1：顺着 `plugin-slim` 思路做深（体检与诊断）
 - **触发/描述重合检测**（对标 `plugin-slim` 的 `overlap.js`）：检测不同 Skill 的 `description` / `whenToUse` 高度相似、容易互相抢触发或重复占坑的情况；

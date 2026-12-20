@@ -1,6 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { EventEmitter } from 'node:events'
 import { SkillWriteError } from '../lib/frontmatter.js'
+import { apply } from '../lib/index.js'
 import { ROUTE_PATHS, createRoutes } from '../lib/routes.js'
 
 function makeSkill(overrides = {}) {
@@ -70,6 +72,15 @@ test('ROUTE_PATHS matches the shared contract exactly', () => {
     batchToggle: '/api/skill-slim/batch-toggle',
     undo: '/api/skill-slim/undo',
   })
+})
+
+test('routes declare the host identity policy: report optional, writes required', () => {
+  const routes = createRoutes({ service: makeService([makeSkill()]), store: makeStore() })
+  assert.equal(routes.length, 4)
+  assert.equal(routeOf(routes, ROUTE_PATHS.report).hostIdentity, 'optional')
+  assert.equal(routeOf(routes, ROUTE_PATHS.toggle).hostIdentity, 'required')
+  assert.equal(routeOf(routes, ROUTE_PATHS.batchToggle).hostIdentity, 'required')
+  assert.equal(routeOf(routes, ROUTE_PATHS.undo).hostIdentity, 'required')
 })
 
 test('GET report returns the service report', async () => {
@@ -278,4 +289,99 @@ test('undo returns the restored snapshot, count and a fresh report', async () =>
   assert.ok(response.json.hotReloadHint.includes('无需重启'))
   assert.ok(response.json.report)
   assert.equal(store.calls.length, 1)
+})
+
+test('apply mounts auth:required only on write routes and captures/disposes live skills & agentPresets', async () => {
+  const registrations = []
+  const disposers = {}
+  const scopeSym = Symbol('preset-key')
+  let acquired = 0
+  let disposedLease = 0
+  let receivedScope
+  const liveSkills = {
+    snapshot: async (opts) => {
+      receivedScope = opts.scope
+      return { complete: true, skills: [{ name: 'live-injected', description: 'Live.', source: 'bundled' }] }
+    },
+  }
+  const livePresets = {
+    acquireScope: async () => {
+      acquired += 1
+      return {
+        key: scopeSym,
+        [Symbol.asyncDispose]: async () => {
+          disposedLease += 1
+        },
+      }
+    },
+  }
+  const webServer = {
+    register: (entry) => {
+      registrations.push(entry)
+      return () => {}
+    },
+  }
+  const ctx = {
+    logger: { warn: () => {} },
+    get: () => undefined,
+    inject: (deps, cb) => {
+      const name = deps[0]
+      if (name === 'webServer') cb({ webServer })
+      if (name === 'skills') {
+        cb({
+          skills: liveSkills,
+          effect: () => {
+            throw new Error('effect unsupported')
+          },
+          on: (event, fn) => {
+            if (event === 'dispose') disposers.skills = fn
+          },
+        })
+      }
+      if (name === 'agentPresets') {
+        cb({
+          agentPresets: livePresets,
+          on: (event, fn) => {
+            if (event === 'dispose') disposers.agentPresets = fn
+          },
+        })
+      }
+    },
+  }
+  apply(ctx, { home: process.cwd(), cwd: process.cwd() })
+  assert.equal(registrations.length, 4)
+  const byPath = new Map(registrations.map((r) => [r.path, r]))
+  assert.equal(byPath.get(ROUTE_PATHS.report).auth, undefined)
+  assert.equal(byPath.get(ROUTE_PATHS.toggle).auth, 'required')
+  assert.equal(byPath.get(ROUTE_PATHS.batchToggle).auth, 'required')
+  assert.equal(byPath.get(ROUTE_PATHS.undo).auth, 'required')
+  assert.equal(typeof disposers.skills, 'function')
+  assert.equal(typeof disposers.agentPresets, 'function')
+
+  // Invoke GET /report handler to confirm live skills + agentPresets scope were wired
+  const req = Object.assign(new EventEmitter(), {
+    method: 'GET',
+    url: ROUTE_PATHS.report,
+    headers: { host: '127.0.0.1:4319' },
+    socket: { remoteAddress: '127.0.0.1' },
+  })
+  let body = ''
+  const res = {
+    writableEnded: false,
+    writeHead: () => {},
+    end: (chunk = '') => {
+      body = chunk
+      res.writableEnded = true
+    },
+  }
+  await byPath.get(ROUTE_PATHS.report).handler(req, res)
+  const json = JSON.parse(body)
+  assert.equal(acquired, 1)
+  assert.equal(disposedLease, 1)
+  assert.equal(receivedScope, scopeSym)
+  assert.ok(json.skills.some((s) => s.name === 'live-injected'))
+
+  // After dispose hook fires, live reference is released
+  disposers.skills()
+  disposers.agentPresets()
 })
