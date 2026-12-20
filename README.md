@@ -119,6 +119,14 @@ dsh plugin --profile desktop add dsh-skill-slim
 - 撤销前比较文件哈希；快照后又被外部编辑时返回 `409 UNDO_CONFLICT`，不会强制回滚。
 - 插件附带、内置、运行时、虚拟、符号链接或不可写技能均明确标为只读。
 
+## 界面与 DSH 0.3 适配
+
+- **需求驱动的单工作区**：顶部固定工具条（撤销 / 重新体检），下方唯一滚动视口依次是「双体积账本卡」、统一工具条（搜索 / 状态筛选 / 来源筛选 / 排序）、勾选即浮现的批量减负栏与技能卡片；异常（注册表未就绪、超长截断、同名遮蔽）按需浮现，没有就不占空位。
+- **右侧滑出详情抽屉**：完整 `description` 与 500 字截断标尺、触发提示、章节大纲、双体积明细、本地路径复制、只读原因与元信息，支持 `Esc` 关闭。
+- **D1 暮山兰紫主题**：主色浅 `#9340ad` / 深 `#dfa6ff`，`--ss-accent` 绝不继承宿主主色，与「轻装 · 插件版」的翠绿清晰区分。
+- **DSH `0.3.x` 适配**：适配 `host.registryComplete === false`（最多一次自动短退避重拉）与宿主身份门禁 `HOST_IDENTITY_UNVERIFIED` / `UNAUTHORIZED` / `FORBIDDEN` / `HOST_AUTH_UNAVAILABLE`；非 JSON 的 `401` / `403` / `503` 准入层响应按状态码映射为结构化错误，并明确区分「确定未改动任何技能文件」与「结果待确认」。
+- **零构建红线**：`client.js` 为纯 ES2020 `React.createElement` IIFE，0 Agent 工具、不读会话正文、不联网、不使用 `innerHTML` / `eval` / `window.confirm`。
+
 ## 离线交互预览
 
 预览台只使用本机文件和内存 Mock，不接触真实 DSH 配置：
@@ -135,12 +143,13 @@ node scripts/dev.cjs --port 4320
 
 预览台直接加载仓库根目录的真实 `client.js`，支持：
 
-1. 标准多来源体检：工作区、用户全局、插件附带、内置、超长简介、已休眠和同名遮蔽。
-2. 已与插件版合体：验证嵌入式「插件 | 技能」双 Tab 和 `switchTab('plugins')`。
-3. 未安装姊妹插件：体验占位 Tab、复制安装命令、隐藏与恢复标签。
-4. 冲突与只读：体验 `SKILL_CONFLICT`、`UNDO_CONFLICT`、只读锁定与撤销。
+1. `standard` 标准多来源体检：工作区、用户全局、插件附带、内置、超长简介、已休眠、同名遮蔽与符号链接只读。
+2. `merged` 合体双 Tab 嵌入模式：把 `slimEmbedded` / `slimSwitchTab` 传给真实 `client.js`，点击「去插件管理停用」可看到主壳收到的 `ownerPlugin`。
+3. `uninstalled` 未装姊妹插件导流：占位 Tab、复制安装命令、隐藏与恢复标签。
+4. `incomplete` DSH 0.3 注册表初始化中：首次返回 `registryComplete: false` 与精简清单，前端温和提示并自动短退避重拉一次后变为完整清单。
+5. `conflict` 冲突与门禁：`409 SKILL_CONFLICT`、`409 UNDO_CONFLICT`，以及批量写入时的 `403 HOST_IDENTITY_UNVERIFIED`（纯文本准入层响应）。
 
-另可切换浅/深色和窄/宽屏。直接双击 `docs/ui-preview.html` 也可运行，内置内存 Mock 支持同样的交互；所有改动都只存在于当前演示进程或页面中。
+工具栏默认开启「定高 Electron 视口（760px）」，模拟真实 DSH Desktop `.mainPanel` 的 `height: 760px; display: flex; flex-direction: column; overflow: hidden` 约束，用于暴露 flex 坍缩或双滚动条；也可切到「自由高度」对比。另可切换浅/深色和窄/宽屏。直接双击 `docs/ui-preview.html` 也可运行，内置内存 Mock 支持同样的交互；所有改动都只存在于当前演示进程或页面中。
 
 ## License
 

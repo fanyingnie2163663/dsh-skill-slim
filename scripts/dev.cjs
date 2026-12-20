@@ -8,7 +8,7 @@ const ROOT = path.resolve(__dirname, '..')
 const HOST = '127.0.0.1'
 const MAX_BODY = 64 * 1024
 const MAX_SNAPSHOTS = 20
-const SCENARIOS = ['standard', 'merged', 'uninstalled', 'conflict']
+const SCENARIOS = ['standard', 'merged', 'uninstalled', 'incomplete', 'conflict']
 const HOT_RELOAD_HINT = '已写入 SKILL.md 头部 disable-model-invocation；DSH 文件监听会自动热更新，无需重启。聊天中仍可随时输入 /技能名 手动唤起。'
 
 function parsePort(argv) {
@@ -98,6 +98,7 @@ let snapshots = []
 let snapshotSerial = 0
 let skillConflictArmed = false
 let undoConflictArmed = false
+let registryComplete = true
 
 function createSnapshot(changes, summary) {
   snapshotSerial += 1
@@ -120,6 +121,7 @@ function resetDemo(nextScenario) {
   snapshotSerial = 0
   skillConflictArmed = scenario === 'conflict'
   undoConflictArmed = scenario === 'conflict'
+  registryComplete = scenario !== 'incomplete'
   if (scenario === 'conflict') {
     const snapshot = createSnapshot([{ id: 'user-dsh::ui-ux-pro-max', hibernated: false }], '常驻休眠 ui-ux-pro-max')
     skills.find((skill) => skill.id === 'user-dsh::ui-ux-pro-max').modelInvocable = false
@@ -174,7 +176,7 @@ function buildReport() {
   return {
     generatedAt: new Date().toISOString(),
     host: {
-      profileName: 'desktop', dshHome: 'C:\\Users\\demo\\.dsh（离线演示）', workspaceRoot: 'F:\\workspace\\demo', registryAvailable: true, registryComplete: true,
+      profileName: 'desktop', dshHome: 'C:\\Users\\demo\\.dsh（离线演示）', workspaceRoot: 'F:\\workspace\\demo', registryAvailable: true, registryComplete,
       sisterPlugin: { packageName: 'dsh-plugin-slim', installed: scenario !== 'uninstalled', installCommand: 'dsh plugin --profile desktop add dsh-plugin-slim' },
     },
     summary: {
@@ -200,7 +202,7 @@ function buildReport() {
       { source: 'project-dsh', label: '工作区技能 (.dsh/skills)', path: 'F:\\workspace\\demo\\.dsh\\skills', exists: true, writable: true, skillCount: 1 },
       { source: 'user-dsh', label: '全局技能 (~/.dsh/skills)', path: 'C:\\Users\\demo\\.dsh\\skills', exists: true, writable: true, skillCount: 1 },
     ],
-    skills: views,
+    skills: registryComplete ? views : views.slice(0, 3),
     latestSnapshot: latestSnapshot(),
     warnings: scenario === 'conflict' ? ['演示：下一次技能写入和下一次撤销会分别触发乐观锁冲突；重新体检可解除对应演示冲突。'] : [],
   }
@@ -270,6 +272,11 @@ async function handlePost(request, response, route) {
     body = await readJson(request)
   } catch (error) {
     sendError(response, error.code === 'BODY_TOO_LARGE' ? 413 : 400, error.code || 'INVALID_JSON', error.message)
+    return
+  }
+
+  if (scenario === 'conflict' && route === 'batch-toggle') {
+    sendError(response, 403, 'HOST_IDENTITY_UNVERIFIED', '无法确认宿主身份，已拒绝本次写入；请从 DSH 面板内操作，或升级 DSH 后重试。')
     return
   }
 
@@ -395,10 +402,12 @@ const server = http.createServer(async (request, response) => {
     const url = new URL(request.url, 'http://' + HOST)
     const pathname = decodeURIComponent(url.pathname)
     if (pathname === '/api/skill-slim/report' && (request.method === 'GET' || request.method === 'HEAD')) {
+      const prepare = url.searchParams.get('prepare') === '1'
       if (url.searchParams.get('reset') === '1') resetDemo('standard')
       const requestedScenario = url.searchParams.get('scenario')
-      if (SCENARIOS.includes(requestedScenario) && requestedScenario !== scenario) resetDemo(requestedScenario)
+      if (SCENARIOS.includes(requestedScenario) && (requestedScenario !== scenario || prepare)) resetDemo(requestedScenario)
       sendJson(response, 200, buildReport())
+      if (!prepare && scenario === 'incomplete' && registryComplete === false) registryComplete = true
       return
     }
     if (pathname.startsWith('/api/skill-slim/')) {

@@ -1,34 +1,35 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="轻装 · 技能 Skill Slim">
   <defs>
     <linearGradient id="ss-bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#1d2f26"/>
-      <stop offset="100%" stop-color="#111713"/>
+      <stop offset="0%" stop-color="#2a1838"/>
+      <stop offset="100%" stop-color="#120a18"/>
     </linearGradient>
     <radialGradient id="ss-glow" cx="76%" cy="34%" r="58%">
-      <stop offset="0%" stop-color="#4fa77c" stop-opacity="0.24"/>
-      <stop offset="100%" stop-color="#4fa77c" stop-opacity="0"/>
+      <stop offset="0%" stop-color="#a45fd0" stop-opacity="0.28"/>
+      <stop offset="100%" stop-color="#a45fd0" stop-opacity="0"/>
     </radialGradient>
     <linearGradient id="ss-rim" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#9bdcb9" stop-opacity="0.28"/>
-      <stop offset="100%" stop-color="#79c9a1" stop-opacity="0.06"/>
+      <stop offset="0%" stop-color="#e6b8ff" stop-opacity="0.32"/>
+      <stop offset="100%" stop-color="#e6b8ff" stop-opacity="0.06"/>
     </linearGradient>
     <linearGradient id="ss-leaf" x1="1" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#a6e3c2"/>
-      <stop offset="48%" stop-color="#79c9a1"/>
-      <stop offset="100%" stop-color="#2f855e"/>
+      <stop offset="0%" stop-color="#f0d4ff"/>
+      <stop offset="48%" stop-color="#c58be8"/>
+      <stop offset="100%" stop-color="#7a35a0"/>
     </linearGradient>
     <linearGradient id="ss-spark" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#d8f6e5"/>
-      <stop offset="100%" stop-color="#79c9a1"/>
+      <stop offset="0%" stop-color="#fbf0ff"/>
+      <stop offset="100%" stop-color="#e3b6ff"/>
     </linearGradient>
     <mask id="ss-leaf-cut">
       <rect width="128" height="128" fill="#ffffff"/>
-      <path d="M40 98Q61 71 86 48" fill="none" stroke="#000000" stroke-width="6.5" stroke-linecap="round"/>
+      <path d="M46 100Q64 76 86 52" fill="none" stroke="#000000" stroke-width="6.5" stroke-linecap="round"/>
     </mask>
   </defs>
   <rect width="128" height="128" rx="28" fill="url(#ss-bg)"/>
   <rect width="128" height="128" rx="28" fill="url(#ss-glow)"/>
   <rect x="1.25" y="1.25" width="125.5" height="125.5" rx="26.75" fill="none" stroke="url(#ss-rim)" stroke-width="1.5"/>
-  <path d="M43 95C42 66 56 36 95 27c6-1.5 9 2 8 8-6 39-31 58-60 60Z" fill="url(#ss-leaf)" mask="url(#ss-leaf-cut)"/>
-  <path d="M32 34l3.2 9.4L44.6 46.6l-9.4 3.2L32 59.2l-3.2-9.4-9.4-3.2 9.4-3.2L32 34Z" fill="url(#ss-spark)"/>
+  <path d="M47 99C45.5 72 58 45 93 36c6-1.5 9 2 8 8-5.5 36-28 53-54 55Z" fill="url(#ss-leaf)" mask="url(#ss-leaf-cut)"/>
+  <path d="M36 18l4.4 13.6L54 36l-13.6 4.4L36 54l-4.4-13.6L18 36l13.6-4.4Z" fill="url(#ss-spark)"/>
+  <path d="M63 18.5l1.7 4.8 4.8 1.7-4.8 1.7L63 31.5l-1.7-4.8-4.8-1.7 4.8-1.7Z" fill="url(#ss-spark)" opacity="0.78"/>
 </svg>

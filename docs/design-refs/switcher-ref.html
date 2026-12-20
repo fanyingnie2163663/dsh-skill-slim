@@ -1,0 +1,648 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>「插件 / 技能」家族切换器 · 选型参考</title>
+<style>
+:root{
+  --ink:#1a1d21;--ink2:#565c66;--ink3:#8a9099;--canvas:#edede9;--rule:#dfded8;--rule2:#eeede7;
+  --sans:"Segoe UI",-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;
+  --mono:ui-monospace,"Cascadia Mono","SFMono-Regular",Consolas,monospace;
+  --spring:cubic-bezier(.3,1.35,.5,1);
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--canvas);color:var(--ink);font:13px/1.5 var(--sans);-webkit-font-smoothing:antialiased}
+button{font:inherit}
+code{font:11.5px/1.4 var(--mono);color:var(--ink2)}
+
+/* ---------- DSH 0.3 面板 Token：插件壳中性色 + 两套模块主色 ---------- */
+.t-light{--bg:#f6f8f7;--card:#ffffff;--soft:#f0f4f1;--text:#1c2923;--text2:#5b6b63;--text3:#617168;--line:#dce4df;--hair:rgba(16,28,22,.08);--sh:14,30,22;--thumb:#ffffff;--hi:rgba(255,255,255,.95);--glass:rgba(255,255,255,.58);--glassline:rgba(255,255,255,.9);--orb1:rgba(40,120,84,.42);--orb2:rgba(147,64,173,.40);
+  --g-accent:#287854;--g-on:#ffffff;--g-tint:rgba(40,120,84,.12);--g-line:rgba(40,120,84,.34);--s-accent:#9340ad;--s-on:#ffffff;--s-tint:rgba(147,64,173,.11);--s-line:rgba(147,64,173,.30)}
+.t-dark{--bg:#0b100d;--card:#121915;--soft:#19221d;--text:#eaf1ec;--text2:#a9b8af;--text3:#7d8f86;--line:rgba(255,255,255,.09);--hair:rgba(255,255,255,.07);--sh:0,0,0;--thumb:#26312a;--hi:rgba(255,255,255,.08);--glass:rgba(255,255,255,.09);--glassline:rgba(255,255,255,.17);--orb1:rgba(111,220,171,.36);--orb2:rgba(223,166,255,.34);
+  --g-accent:#6fdcab;--g-on:#05231a;--g-tint:rgba(111,220,171,.13);--g-line:rgba(111,220,171,.34);--s-accent:#dfa6ff;--s-on:#1a0d22;--s-tint:rgba(223,166,255,.15);--s-line:rgba(223,166,255,.34)}
+.t-light,.t-dark{color:var(--text)}
+[data-active="plugins"]{--accent:var(--g-accent);--onaccent:var(--g-on);--tint:var(--g-tint);--brandline:var(--g-line)}
+[data-active="skills"]{--accent:var(--s-accent);--onaccent:var(--s-on);--tint:var(--s-tint);--brandline:var(--s-line)}
+
+/* ---------- 切换器基座 ---------- */
+.sw{position:relative;display:inline-flex;align-items:center;gap:var(--gap,2px);padding:var(--pad,3px);margin:0;border:0;background:none;color:var(--text2);font:inherit;-webkit-tap-highlight-color:transparent}
+.sw-item{position:relative;z-index:1;display:inline-flex;align-items:center;justify-content:center;min-height:var(--h,28px);padding:0 var(--px,12px);margin:0;border:0;border-radius:var(--r-item,7px);background:transparent;color:inherit;font:inherit;font-size:12px;font-weight:500;line-height:1;white-space:nowrap;cursor:pointer;transition:color var(--dur,220ms) ease,background-color var(--dur,220ms) ease,box-shadow var(--dur,220ms) ease}
+.sw-item:focus{outline:none}
+.sw-item:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.sw-in{display:inline-flex;align-items:center;gap:var(--igap,6px)}
+.g{display:block;flex:0 0 auto;width:14px;height:14px;color:var(--text3);transition:color var(--dur,220ms) ease}
+.g-plugins{color:var(--g-accent)}
+.g-skills{color:var(--s-accent)}
+.sw .g{color:var(--text3)}
+.sw-item[data-key="plugins"][aria-selected="true"] .g{color:var(--g-accent)}
+.sw-item[data-key="skills"][aria-selected="true"] .g{color:var(--s-accent)}
+.sw-item[aria-selected="true"]{color:var(--text);font-weight:650}
+.sw-thumb{position:absolute;z-index:0;left:0;top:var(--pad,3px);bottom:var(--pad,3px);width:var(--w,0px);transform:translateX(var(--x,0px));border-radius:var(--r-thumb,7px);pointer-events:none;transition:transform var(--dur,220ms) var(--ease,ease),width var(--dur,220ms) var(--ease,ease),background-color var(--dur,220ms) ease,border-color var(--dur,220ms) ease,box-shadow var(--dur,220ms) ease,scale 110ms ease-out}
+.sw.is-press .sw-thumb{scale:.98}
+
+/* ---------- 1 形态 ---------- */
+.sw--seg{--gap:2px;--pad:3px;--h:28px;--px:12px;--r-item:7px;--r-thumb:7px;--dur:220ms;--ease:cubic-bezier(.2,.8,.2,1);display:inline-grid;grid-auto-flow:column;grid-auto-columns:1fr;border:1px solid var(--line);border-radius:10px;background:var(--soft);box-shadow:inset 0 1px 2px rgba(var(--sh),.05)}
+.sw--pill{--gap:2px;--pad:3px;--h:28px;--px:14px;--r-item:999px;--r-thumb:999px;--dur:220ms;--ease:cubic-bezier(.2,.8,.2,1);display:inline-grid;grid-auto-flow:column;grid-auto-columns:1fr;border-radius:999px;background:color-mix(in srgb,var(--text) 6%,transparent)}
+.sw--ink{--gap:6px;--pad:0;--h:40px;--px:10px;--r-item:8px;--dur:220ms;--ease:cubic-bezier(.2,.8,.2,1)}
+.sw--ink .sw-item:hover{color:var(--text)}
+.sw--ink .sw-thumb{top:auto;bottom:-1px;height:2px;border:0;border-radius:2px 2px 0 0;background-color:var(--accent);box-shadow:none}
+.sw--folder{--gap:2px;--pad:0;--h:30px;--px:13px;--r-item:8px 8px 0 0;align-items:flex-end}
+.sw--folder .sw-item[aria-selected="true"]{background-color:var(--bg);box-shadow:inset 0 2px 0 var(--accent),inset 1px 0 0 var(--line),inset -1px 0 0 var(--line);margin-bottom:-1px;padding-bottom:1px}
+.sw--folder .sw-thumb{display:none}
+
+/* ---------- 2 材质 ---------- */
+.sw--soft .sw-thumb{background-color:var(--thumb);border:1px solid var(--line);box-shadow:0 1px 1.5px rgba(var(--sh),.08),0 4px 10px -4px rgba(var(--sh),.16),inset 0 1px 0 var(--hi)}
+.sw--accentline .sw-thumb{border-color:var(--brandline)}
+.sw--glow .sw-thumb{background-color:color-mix(in srgb,var(--accent) 14%,var(--card));border:1px solid var(--brandline);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 9%,transparent),0 4px 14px -4px color-mix(in srgb,var(--accent) 38%,transparent)}
+.sw--glass{background:color-mix(in srgb,var(--text) 6%,transparent);border-color:transparent;box-shadow:none}
+.sw--glass .sw-thumb{background-color:var(--glass);border:1px solid var(--glassline);-webkit-backdrop-filter:blur(10px) saturate(1.6);backdrop-filter:blur(10px) saturate(1.6);box-shadow:inset 0 1px 0 var(--hi),0 8px 20px -10px rgba(var(--sh),.35)}
+.sw--hair{background:transparent;box-shadow:none}
+.sw--hair .sw-thumb{background-color:transparent;border:1px solid color-mix(in srgb,var(--accent) 55%,transparent);box-shadow:none}
+.sw--hair .sw-item[aria-selected="true"]{font-weight:700}
+.sw--dual .sw-thumb{background-color:var(--accent);border:1px solid transparent;box-shadow:0 1px 2px rgba(var(--sh),.18),0 6px 14px -6px color-mix(in srgb,var(--accent) 55%,transparent),inset 0 1px 0 rgba(255,255,255,.22)}
+.sw--dual .sw-item[aria-selected="true"]{color:var(--onaccent)}
+.sw--dual .sw-item[aria-selected="true"] .g{color:var(--onaccent)}
+
+/* ---------- 4 动效 ---------- */
+.sw--spring{--dur:400ms;--ease:cubic-bezier(.3,1.35,.5,1)}
+@supports (transition-timing-function:linear(0,1)){.sw--spring{--ease:var(--spring)}}
+.sw--detent{--dur:260ms;--ease:cubic-bezier(.3,.9,.4,1.06)}
+@supports (transition-timing-function:linear(0,1)){.sw--detent{--ease:var(--detent)}}
+.sw{touch-action:pan-y;-webkit-user-select:none;user-select:none}
+.sw.is-drag .sw-thumb{transition:none}
+
+/* ---------- 3 识别元素 ---------- */
+.sw-dot{width:6px;height:6px;flex:0 0 auto;border-radius:50%;transition:box-shadow var(--dur,220ms) ease,opacity var(--dur,220ms) ease}
+.sw-item[data-key="plugins"] .sw-dot{background:var(--g-accent)}
+.sw-item[data-key="skills"] .sw-dot{background:var(--s-accent)}
+.sw-item[aria-selected="false"] .sw-dot{opacity:.45}
+.sw-item[aria-selected="true"] .sw-dot{box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 20%,transparent)}
+.sw-count{display:inline-flex;align-items:center;justify-content:center;min-width:17px;height:15px;padding:0 4px;border-radius:999px;background:color-mix(in srgb,var(--text) 8%,transparent);color:var(--text3);font-size:10px;font-weight:600;font-variant-numeric:tabular-nums;transition:color var(--dur,220ms) ease,background-color var(--dur,220ms) ease}
+.sw-item[aria-selected="true"] .sw-count{background:color-mix(in srgb,var(--accent) 16%,transparent);color:var(--accent)}
+
+/* ---------- 放大镜 ---------- */
+.zoom{display:block;flex:0 0 auto}
+.zoom>*{display:flex;width:max-content;transform:scale(var(--k,2));transform-origin:0 0}
+.strip{height:44px;align-items:center}
+.strip--ink{align-items:flex-end}
+
+/* ---------- 顶栏实景（1:1） ---------- */
+.ctx{overflow:hidden;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--text)}
+.ctx-top{display:flex;align-items:center;gap:10px;height:52px;padding:0 14px;border-bottom:1px solid var(--hair)}
+.ctx-mark{display:grid;place-items:center;width:30px;height:30px;flex:0 0 30px;border:1px solid var(--brandline);border-radius:9px;background:var(--tint);transition:color .22s ease,background-color .22s ease,border-color .22s ease}
+.ctx-mark .g{width:18px;height:18px}
+.ctx[data-active="plugins"] .g-skills,.ctx[data-active="skills"] .g-plugins,.ctx[data-active="plugins"] .m-skills,.ctx[data-active="skills"] .m-plugins{display:none}
+.ctx-title{font-size:14px;font-weight:650;white-space:nowrap}
+.ctx-title i{font-style:normal;color:var(--accent);transition:color .22s ease}
+.ctx-spacer{flex:1 1 auto}
+.ctx-actions{display:flex;gap:6px}
+.ctx-btn{display:inline-flex;align-items:center;height:28px;padding:0 10px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--text2);font-size:12px;white-space:nowrap}
+.ctx[data-variant="ink"] .sw{align-self:flex-end}
+.ctx-body{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:12px 14px 14px}
+.ctx-tile{position:relative;height:70px;overflow:hidden;border:1px solid var(--line);border-radius:9px;background:var(--soft)}
+.ctx-tile::before{content:"";position:absolute;left:11px;top:12px;width:44%;height:6px;border-radius:3px;background:color-mix(in srgb,var(--text) 13%,transparent)}
+.ctx-tile::after{content:"";position:absolute;left:11px;top:28px;width:60%;height:14px;border-radius:4px;background:color-mix(in srgb,var(--text) 22%,transparent)}
+
+/* ---------- 画板 ---------- */
+.toolbar{position:sticky;top:0;z-index:50;display:flex;align-items:center;gap:14px;padding:9px 20px;border-bottom:1px solid var(--rule);background:rgba(237,237,233,.88);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+.toolbar b{font-size:13.5px}
+.toolbar span{flex:1;color:var(--ink2);font-size:12px}
+.toolbar button{height:28px;padding:0 12px;border:1px solid var(--rule);border-radius:8px;background:#fff;color:var(--ink);font-size:12px;cursor:pointer}
+.toolbar button.on{border-color:var(--ink);background:var(--ink);color:#fff}
+.sheet-wrap{width:1600px;margin:0 auto}
+.sheet{width:1600px;padding:34px 40px 38px;transform-origin:0 0}
+.sheet-h{display:flex;align-items:flex-end;justify-content:space-between;gap:24px;margin-bottom:22px}
+.sheet-h h1{margin:0;font-size:25px;line-height:1.25;font-weight:700;letter-spacing:.01em}
+.sheet-h p{margin:5px 0 0;color:var(--ink2);font-size:12.5px}
+.legend{display:grid;justify-items:end;gap:5px;color:var(--ink2);font-size:11.5px}
+.lg{display:flex;align-items:center;gap:6px;white-space:nowrap}
+.lg i{display:inline-block;width:11px;height:11px;border-radius:3px}
+.lg i+i{margin-left:-3px;box-shadow:0 0 0 1.5px #fff}
+.lg code{margin-left:4px}
+
+.band{display:grid;grid-template-columns:336px 1fr 1fr;gap:14px;padding:18px 20px;border:1px solid var(--rule);border-radius:16px;background:#fff}
+.band+.band{margin-top:16px}
+.band-id{display:flex;flex-direction:column;min-width:0;padding:2px 6px 0 2px}
+.band-title{display:flex;align-items:center;gap:12px}
+.band-letter{display:grid;place-items:center;width:38px;height:38px;flex:0 0 38px;border-radius:11px;background:var(--ink);color:#fff;font-size:18px;font-weight:700}
+.band-title b{display:block;font-size:17px;line-height:1.3}
+.band-title em{display:block;font-style:normal;color:var(--ink3);font-size:11.5px;line-height:1.4}
+.final{display:inline-block;margin-left:9px;padding:2px 7px;border-radius:5px;background:var(--ink);color:#fff;font-size:10.5px;font-weight:700;line-height:1.3;letter-spacing:.08em;vertical-align:1px}
+.chips{display:flex;flex-wrap:wrap;gap:5px;margin-top:12px}
+.chip{display:inline-flex;align-items:center;height:22px;padding:0 8px;border:1px solid var(--rule);border-radius:6px;background:#fafaf8;color:var(--ink2);font-size:11px;white-space:nowrap}
+.band-note{margin:10px 0 0;color:var(--ink2);font-size:12px;line-height:1.55}
+.band-cu{grid-column:1 / -1;display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+.cu{overflow:hidden;border:1px solid var(--rule);border-radius:12px;background:#fff}
+.cu-cap{display:flex;justify-content:space-between;padding:6px 12px;border-bottom:1px solid var(--rule2);background:#fbfbf9;color:var(--ink2);font-size:11px}
+.cu-cap b{color:var(--ink);font-weight:600}
+.cu-stage{position:relative;display:flex;align-items:center;justify-content:center;box-sizing:content-box;height:calc(44px * var(--k,2.2));border-bottom:1px solid var(--hair);background:var(--bg)}
+.cu-stage--ink{align-items:flex-end}
+
+.sheet-wrap--card{width:1000px}
+.sheet--card{width:1000px;padding:28px 30px 30px;background:#fff}
+.card-h .chips{margin-top:14px}
+.card-cu{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:18px}
+.card-ctx{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:18px}
+.card-cap{margin:0 0 8px;color:var(--ink2);font-size:11.5px}
+
+.grp{margin-top:22px}
+.grp-h{display:flex;align-items:center;gap:10px;margin:0 2px 8px}
+.grp-h i{display:grid;place-items:center;width:20px;height:20px;border-radius:6px;background:var(--ink);color:#fff;font-style:normal;font-size:11px;font-weight:700}
+.grp-h b{font-size:15px}
+.grp-h span{color:var(--ink3);font-size:12px}
+.cells{display:grid;gap:12px}
+.cells--5{grid-template-columns:repeat(5,1fr)}
+.cells--4{grid-template-columns:repeat(4,1fr);gap:16px}
+.cell{overflow:hidden;border:1px solid var(--rule);border-radius:12px;background:#fff}
+.cell-h{display:flex;align-items:baseline;gap:7px;padding:9px 12px 8px}
+.cell-h b{font-size:13px}
+.cell-h span{color:var(--ink3);font-size:11px}
+.cell-stage{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;height:164px;border-top:1px solid var(--rule2);border-bottom:1px solid var(--rule2);background:#f6f6f3}
+.cell-note{padding:8px 12px 9px;color:var(--ink2);font-size:11.5px;line-height:1.55}
+.mini{position:relative;display:flex;align-items:center;justify-content:center;box-sizing:content-box;height:calc(44px * var(--k,1.6));border:1px solid var(--line);border-radius:10px;background:var(--bg)}
+.mini--ink{align-items:flex-end}
+.mini--bare{height:auto;border:0;background:none}
+.folder-demo{display:block;width:168px}
+.folder-demo .sw{border-bottom:1px solid var(--hair)}
+.folder-panel{display:grid;gap:8px;height:46px;padding:12px 12px 0;background:var(--bg)}
+.folder-panel i{display:block;height:6px;border-radius:3px;background:color-mix(in srgb,var(--text) 13%,transparent)}
+.folder-panel i+i{width:58%}
+.row{position:relative;display:flex;align-items:center;justify-content:center;box-sizing:content-box;height:calc(44px * var(--k,1.9));overflow:hidden;background:var(--bg)}
+.row+.row{border-top:1px solid var(--rule2)}
+.row--id{height:84px}
+.row--pad{gap:22px}
+.row--glass::before,.row--glass::after{content:"";position:absolute;top:50%;width:96px;height:96px;border-radius:50%;filter:blur(14px);transform:translateY(-50%)}
+.row--glass::before{left:15%;background:var(--orb1)}
+.row--glass::after{right:15%;background:var(--orb2)}
+.row--glass .zoom{position:relative;z-index:1}
+.gl{display:grid;grid-template-columns:42px auto;align-items:center;column-gap:11px}
+.gl-big{grid-row:1 / 4;display:grid;place-items:center;width:42px;height:42px;border:1px solid var(--line);border-radius:12px;background:var(--card)}
+.gl-big .g{width:26px;height:26px}
+.gl b{font-size:12.5px;line-height:1.35}
+.gl em{font-style:normal;color:var(--text3);font-size:11px;line-height:1.35}
+.gl-real{display:inline-flex;align-items:center;gap:5px;margin-top:2px;color:var(--text2);font-size:12px;line-height:1.35}
+.dt{display:grid;justify-items:center;gap:8px;width:84px}
+.dt-big{width:18px;height:18px;margin:9px;border-radius:50%;background:currentColor;box-shadow:0 0 0 9px color-mix(in srgb,currentColor 20%,transparent)}
+.dt-big.is-g{color:var(--g-accent)}
+.dt-big.is-s{color:var(--s-accent)}
+.dt-big.is-off{color:var(--text3);opacity:.45;box-shadow:none}
+.dt em{font-style:normal;color:var(--text2);font-size:11px}
+.ramp{display:flex;gap:8px}
+.rp{display:grid;place-items:center;width:54px;height:26px;border:1px solid;border-radius:7px;font-size:11px;font-weight:650}
+
+.mo{display:grid;grid-template-columns:270px 150px 1fr;align-items:center;gap:20px;padding:12px 16px;border:1px solid var(--rule);border-radius:12px;background:#fff}
+.mo+.mo{margin-top:10px}
+.mo-t{display:flex;align-items:baseline;gap:7px}
+.mo-t b{font-size:13.5px;line-height:1.35}
+.mo-t span{color:var(--ink3);font-size:11.5px}
+.mo-id code{display:block;margin-top:3px}
+.mo-id p{margin:4px 0 0;color:var(--ink2);font-size:11.5px;line-height:1.5}
+.curve{display:block}
+.curve .ax{stroke:#c9c9c2;stroke-width:1;stroke-dasharray:2 3}
+.curve .ln{fill:none;stroke:var(--ink);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.curve circle{fill:#fff;stroke:var(--ink);stroke-width:1.4}
+.frames{display:grid;grid-template-columns:repeat(5,1fr);gap:10px}
+.fr{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;padding:9px 0 7px;border-radius:9px;background:var(--bg)}
+.fr time{color:var(--ink3);font:10.5px/1 var(--mono)}
+.fr:not(.fr--press) .sw::after{content:"";position:absolute;left:var(--x1,0px);top:3px;bottom:3px;width:var(--w1,0px);border:1px dashed var(--text3);border-radius:7px;opacity:.6;pointer-events:none}
+.fr .sw-thumb{transition:none}
+.frames--press{grid-template-columns:320px 320px 1fr}
+.fr-zoom{display:flex;align-items:center;justify-content:center;height:88px}
+.fr-note{align-self:center;color:var(--ink2);font-size:11.5px;line-height:1.6}
+.has-ghost::after{content:"";position:absolute;left:var(--x,0px);top:3px;bottom:3px;width:var(--w,0px);border:1px dashed var(--text3);border-radius:7px;opacity:.75;pointer-events:none}
+
+html.boot *,html.shot *{transition:none !important;animation:none !important}
+html.shot,html.shot body{overflow:hidden}
+html.shot .toolbar{display:none}
+html.shot .sheet-wrap{margin:0}
+@media (prefers-reduced-motion:reduce){.sw-thumb,.sw-item,.g,.sw-dot,.sw-count{transition:none !important}}
+</style>
+</head>
+<body>
+<div class="toolbar" id="toolbar">
+  <b>「插件 / 技能」家族切换器 · 选型参考</b>
+  <span>点任意切换器试手感（方向键 ← → 也行）；特写为放大视图，倍数见标注。</span>
+  <button type="button" id="autoplay">自动演示</button>
+</div>
+<main id="app"></main>
+<script>
+(function () {
+  'use strict';
+  var $ = function (s, r) { return (r || document).querySelector(s); };
+  var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
+  var svg = function (cls, body) { return '<svg class="' + cls + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + body + '</svg>'; };
+
+  /* 24px 线性微标：插件 = 叶 + 双风纹（取自 dsh-plugin-slim/icon.svg）；技能 = 叶 + 星芒（client.js renderBrandIcon） */
+  var G = {
+    plugins: svg('g g-plugins', '<path d="M8.06 17.81C7.88 12.38 10.5 6.75 17.81 5.06c1.13-.28 1.69.38 1.5 1.5-1.13 7.31-5.81 10.88-11.25 11.25Z"/><path d="M3.3 13.3h2.9M2.7 16.3h3.4"/>'),
+    skills: svg('g g-skills', '<path d="M9 20.5C8.5 14.5 12 10.2 20.2 8.6C20.8 15.2 17.4 20 9 20.5Z"/><path d="M6.4 3.2l1 2.6 2.6 1-2.6 1-1 2.6-1-2.6-2.6-1 2.6-1Z"/>')
+  };
+  var COMBO = { A: 'sw--seg sw--soft sw--accentline sw--detent', B: 'sw--pill sw--glow sw--spring', C: 'sw--ink', D: 'sw--pill sw--hair sw--detent' };
+
+  function item(key, label, o) {
+    var lead = o.lead === 'dot' ? '<span class="sw-dot"></span>' : o.lead === 'none' ? '' : G[key];
+    var count = o.count ? '<span class="sw-count">' + o.count[key] + '</span>' : '';
+    return '<button type="button" class="sw-item" role="tab" data-key="' + key + '" aria-selected="false" tabindex="-1"><span class="sw-in">' + lead + '<span class="sw-label">' + label + '</span>' + count + '</span></button>';
+  }
+  function sw(cls, active, o) {
+    o = o || {};
+    return '<div class="sw ' + cls + (o.extra ? ' ' + o.extra : '') + '" data-active="' + active + '"' + (o.fit ? ' data-fit="' + o.fit + '"' : '') + ' role="tablist" aria-label="轻装家族面板"><span class="sw-thumb" aria-hidden="true"></span>' + item('plugins', '插件', o) + item('skills', '技能', o) + '</div>';
+  }
+  function strip(inner, cls) { return '<span class="strip' + (cls ? ' ' + cls : '') + '">' + inner + '</span>'; }
+  function zoom(k, inner) { return '<span class="zoom" data-k="' + k + '" style="--k:' + k + '">' + inner + '</span>'; }
+  function zoomRow(theme, inner, k, cls) { return '<div class="row t-' + theme + (cls ? ' ' + cls : '') + '" style="--k:' + k + '">' + zoom(k, inner) + '</div>'; }
+
+  function place(el) {
+    var on = $('.sw-item[aria-selected="true"]', el);
+    if (!on) return;
+    var x = on.offsetLeft, w = on.offsetWidth;
+    if (el.dataset.fit === 'inner') { var inn = $('.sw-in', on); x += inn.offsetLeft; w = inn.offsetWidth; }
+    el.style.setProperty('--x', x + 'px');
+    el.style.setProperty('--w', w + 'px');
+  }
+  var reduce = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  function seat(el) {
+    var th = $('.sw-thumb', el);
+    if (reduce || !th || !th.animate) return;
+    th.animate([
+      { translate: '0 0', filter: 'brightness(1)' },
+      { translate: '0 1px', filter: 'brightness(1.16)', offset: 0.38 },
+      { translate: '0 0', filter: 'brightness(1)' }
+    ], { duration: 140, delay: 215, easing: 'ease-out' });
+  }
+  function setActive(el, key) {
+    var changed = el.dataset.active !== key;
+    el.dataset.active = key;
+    $$('.sw-item', el).forEach(function (b) {
+      var on = b.dataset.key === key;
+      b.setAttribute('aria-selected', on ? 'true' : 'false');
+      b.tabIndex = on ? 0 : -1;
+    });
+    place(el);
+    if (changed && el.classList.contains('sw--detent')) seat(el);
+    var ctx = el.closest('.ctx');
+    if (ctx) ctx.dataset.active = key;
+  }
+
+  /* ---------- 缓动 ---------- */
+  function bezier(x1, y1, x2, y2) {
+    var cx = 3 * x1, bx = 3 * (x2 - x1) - cx, ax = 1 - cx - bx;
+    var cy = 3 * y1, by = 3 * (y2 - y1) - cy, ay = 1 - cy - by;
+    function fx(t) { return ((ax * t + bx) * t + cx) * t; }
+    function fy(t) { return ((ay * t + by) * t + cy) * t; }
+    function dfx(t) { return (3 * ax * t + 2 * bx) * t + cx; }
+    return function (p) {
+      var t = p;
+      for (var i = 0; i < 8; i++) {
+        var e = fx(t) - p;
+        if (Math.abs(e) < 1e-5) break;
+        var d = dfx(t);
+        if (Math.abs(d) < 1e-6) break;
+        t -= e / d;
+      }
+      return fy(Math.min(1, Math.max(0, t)));
+    };
+  }
+  var SPRING = { zeta: 0.72, w0: 20, dur: 0.4 };
+  function springAt(t) {
+    if (t <= 0) return 0;
+    var z = SPRING.zeta, w = SPRING.w0, wd = w * Math.sqrt(1 - z * z);
+    return 1 - Math.exp(-z * w * t) * (Math.cos(wd * t) + (z * w / wd) * Math.sin(wd * t));
+  }
+  function springLinear() {
+    var n = 32, out = [];
+    for (var i = 0; i <= n; i++) {
+      var p = i / n, v = i === n ? 1 : springAt(p * SPRING.dur);
+      out.push(v.toFixed(4) + (i === 0 || i === n ? '' : ' ' + (p * 100).toFixed(1) + '%'));
+    }
+    return 'linear(' + out.join(',') + ')';
+  }
+
+  /* 顿挫曲线：快推 → 爬坡减速 → 短暂停顿 → 咔哒落位（过冲 ~3%）→ 坐实 */
+  var DETENT = { dur: 0.26, pts: [[0, 0], [0.10, 0.16], [0.52, 0.80], [0.66, 0.895], [0.74, 0.925], [0.86, 1.03], [0.93, 0.995], [1, 1]] };
+  function detentAt(p) {
+    if (p <= 0) return 0;
+    var P = DETENT.pts;
+    for (var i = 1; i < P.length; i++) {
+      if (p <= P[i][0]) { var a = P[i - 1], b = P[i]; return a[1] + (b[1] - a[1]) * (p - a[0]) / (b[0] - a[0]); }
+    }
+    return 1;
+  }
+  function detentLinear() {
+    var n = 40, out = [];
+    for (var i = 0; i <= n; i++) {
+      var p = i / n;
+      out.push(detentAt(p).toFixed(4) + (i === 0 || i === n ? '' : ' ' + (p * 100).toFixed(1) + '%'));
+    }
+    return 'linear(' + out.join(',') + ')';
+  }
+
+  /* ---------- 主题色过渡色带 ---------- */
+  function parse(c) {
+    if (c.charAt(0) === '#') { var n = parseInt(c.slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255, 1]; }
+    var m = c.match(/[\d.]+/g).map(Number);
+    return [m[0], m[1], m[2], m.length > 3 ? m[3] : 1];
+  }
+  function mix(a, b, p) {
+    var A = parse(a), B = parse(b);
+    return 'rgba(' + [0, 1, 2].map(function (i) { return Math.round(A[i] + (B[i] - A[i]) * p); }).join(',') + ',' + (A[3] + (B[3] - A[3]) * p).toFixed(3) + ')';
+  }
+  var RAMP = {
+    light: { g: ['#287854', 'rgba(40,120,84,.34)', '#e1ece7'], s: ['#9340ad', 'rgba(147,64,173,.30)', '#f0e4f4'] },
+    dark: { g: ['#6fdcab', 'rgba(111,220,171,.34)', '#1f342a'], s: ['#dfa6ff', 'rgba(223,166,255,.34)', '#2f2d36'] }
+  };
+  function ramp(t) {
+    var R = RAMP[t];
+    return [0, 0.25, 0.5, 0.75, 1].map(function (p, i) {
+      return '<span class="rp" style="background:' + mix(R.g[2], R.s[2], p) + ';border-color:' + mix(R.g[1], R.s[1], p) + ';color:' + mix(R.g[0], R.s[0], p) + '">' + (i === 0 ? '插件' : i === 4 ? '技能' : '') + '</span>';
+    }).join('');
+  }
+
+  /* ---------- 画板 1：三个推荐组合 ---------- */
+  var COMBOS = [
+    { id: 'A', name: '精致工具感', en: 'Linear / macOS 风', cls: COMBO.A, final: true,
+      chips: ['Segmented Control', 'Soft Elevation', 'Mini Dual Icon', 'Detent Snap', 'Accent Morph'],
+      note: '最贴家族现有质感：滑块微浮起，只有选中项上模块色，克制耐看。已加上 D 的顿挫手感：爬坡减速 → 停顿 → 咔哒落位；可拖拽，两端硬限位。' },
+    { id: 'B', name: '高辨识双色灵动风', en: 'Dual-Tone · 灵动', cls: COMBO.B, lead: 'dot',
+      chips: ['Sliding Pill', 'Dual-Tone Tinted Glow', 'Glowing Dot', 'Spring'],
+      note: '两个模块各有主色，一眼分清；存在感最强，顶栏视觉重量也最重。' },
+    { id: 'C', name: '极简减负风', en: 'Minimal · 最省顶栏', cls: COMBO.C, fit: 'inner',
+      chips: ['Underline Ink Bar', 'Mini Dual Icon', 'Crisp Ease'],
+      note: '去掉外框，模块色只剩 2px 短杠与选中图标；顶栏最轻盈。' },
+    { id: 'D', name: '极简发丝线拨块', en: 'Minimal Hairline · 极简', cls: COMBO.D,
+      chips: ['Sliding Pill', 'Minimal Hairline', 'Mini Dual Icon', 'Detent Snap'],
+      note: '槽完全透明，滑块只是一圈 1px 模块色发丝线：无填充、无阴影、无质感；模块色同时留在选中图标上，层次只靠细线与字重拉开。滑动带顿挫：爬坡减速 → 停顿 → 咔哒落位。' }
+  ];
+  function ctx(c, theme, active) {
+    return '<div class="ctx t-' + theme + '" data-active="' + active + '" data-variant="' + (c.fit ? 'ink' : '') + '">' +
+      '<div class="ctx-top"><span class="ctx-mark">' + G.plugins + G.skills + '</span>' +
+      '<span class="ctx-title">轻装 · <i class="m-plugins">插件</i><i class="m-skills">技能</i></span>' +
+      sw(c.cls, active, { lead: c.lead, fit: c.fit }) +
+      '<span class="ctx-spacer"></span><span class="ctx-actions"><span class="ctx-btn">撤销</span><span class="ctx-btn">重新体检</span></span></div>' +
+      '<div class="ctx-body"><span class="ctx-tile"></span><span class="ctx-tile"></span><span class="ctx-tile"></span></div></div>';
+  }
+  function cu(c, theme, active) {
+    var ink = !!c.fit;
+    return '<div class="cu t-' + theme + '"><div class="cu-cap"><b>' + (theme === 'light' ? '浅色' : '深色') + '</b><span>' + (active === 'plugins' ? '插件态' : '技能态') + ' · ×2.2</span></div>' +
+      '<div class="cu-stage' + (ink ? ' cu-stage--ink' : '') + '" style="--k:2.2">' + zoom(2.2, strip(sw(c.cls, active, { lead: c.lead, fit: c.fit }), ink ? 'strip--ink' : '')) + '</div></div>';
+  }
+  var legend = function () {
+    return '<div class="legend">' +
+      '<span class="lg"><i style="background:#287854"></i><i style="background:#6fdcab"></i>插件 · 翠绿<code>#287854 / #6fdcab</code></span>' +
+      '<span class="lg"><i style="background:#9340ad"></i><i style="background:#dfa6ff"></i>技能 · 暮山兰紫<code>#9340ad / #dfa6ff</code></span></div>';
+  };
+  function sheetCombos() {
+    var bands = COMBOS.map(function (c) {
+      return '<section class="band"><div class="band-id"><div class="band-title"><span class="band-letter">' + c.id + '</span><div><b>' + c.name + (c.final ? '<span class="final">定稿</span>' : '') + '</b><em>' + c.en + '</em></div></div>' +
+        '<div class="chips">' + c.chips.map(function (t) { return '<span class="chip">' + t + '</span>'; }).join('') + '</div><p class="band-note">' + c.note + '</p></div>' +
+        ctx(c, 'light', 'plugins') + ctx(c, 'dark', 'skills') +
+        '<div class="band-cu">' + cu(c, 'light', 'plugins') + cu(c, 'light', 'skills') + cu(c, 'dark', 'plugins') + cu(c, 'dark', 'skills') + '</div></section>';
+    }).join('');
+    return '<div class="sheet-wrap"><div class="sheet" id="sheet-combos"><header class="sheet-h"><div><h1>「插件 / 技能」家族切换器 · 选型参考</h1>' +
+      '<p>A 已定稿（顿挫手感）· B / C / D 保留为对照 · 真实 CSS 渲染 · DSH 0.3 面板 Token · 上排为顶栏实景 1:1，下排为 ×2.2 特写</p></div>' + legend() + '</header>' + bands + '</div></div>';
+  }
+
+  /* ---------- 单张组合卡（1000px 宽，适合直接看图） ---------- */
+  function sheetCard(c) {
+    return '<div class="sheet-wrap sheet-wrap--card"><div class="sheet sheet--card">' +
+      '<div class="card-h"><div class="band-title"><span class="band-letter">' + c.id + '</span><div><b>' + c.name + (c.final ? '<span class="final">定稿</span>' : '') + '</b><em>' + c.en + '</em></div></div>' +
+      '<div class="chips">' + c.chips.map(function (t) { return '<span class="chip">' + t + '</span>'; }).join('') + '</div><p class="band-note">' + c.note + '</p></div>' +
+      '<div class="card-cu">' + cu(c, 'light', 'plugins') + cu(c, 'light', 'skills') + cu(c, 'dark', 'plugins') + cu(c, 'dark', 'skills') + '</div>' +
+      '<div class="card-ctx"><div><div class="card-cap">顶栏实景 1:1 · 浅色（插件态）</div>' + ctx(c, 'light', 'plugins') + '</div>' +
+      '<div><div class="card-cap">顶栏实景 1:1 · 深色（技能态）</div>' + ctx(c, 'dark', 'skills') + '</div></div>' +
+      '</div></div>';
+  }
+
+  /* ---------- 画板 2：零件对照 ---------- */
+  function mini(k, inner, cls) { return '<div class="mini t-light' + (cls ? ' ' + cls : '') + '" style="--k:' + k + '">' + zoom(k, inner) + '</div>'; }
+  var FORMS = [
+    { en: 'Segmented Control', cn: '分段控制器', note: '圆角槽 + 实体小滑块，macOS / iOS / Linear 的经典做法。',
+      html: function () { return mini(1.6, strip(sw('sw--seg sw--soft', 'skills'))); } },
+    { en: 'Sliding Pill', cn: '全圆角药丸滑块', note: '两端 999px 全半圆，整体更轻盈现代。',
+      html: function () { return mini(1.6, strip(sw('sw--pill sw--soft', 'skills'))); } },
+    { en: 'Dual-Tone Switcher', cn: '双色模式切换器', note: '滑块直接吃满模块主色：插件偏翠绿，技能转暮山兰紫（上：插件态 / 下：技能态）。',
+      html: function () { return mini(1.6, strip(sw('sw--seg sw--dual', 'plugins'))) + mini(1.6, strip(sw('sw--seg sw--dual', 'skills'))); } },
+    { en: 'Underline / Ink Bar', cn: '底部墨水指示条', note: '去掉外框，选中项下方一条 2px 主题色短杠平滑移动。',
+      html: function () { return mini(1.6, strip(sw('sw--ink', 'skills', { fit: 'inner' }), 'strip--ink'), 'mini--ink'); } },
+    { en: 'Folder / Browser Tab', cn: '文件夹页签', note: '选中页签底部敞开，直接与下方内容区融为一体。',
+      html: function () { return '<div class="mini mini--bare t-light">' + zoom(1.6, '<span class="folder-demo">' + sw('sw--folder', 'skills') + '<span class="folder-panel"><i></i><i></i></span></span>') + '</div>'; } }
+  ];
+  var MATS = [
+    { cls: 'sw--seg sw--soft', en: 'Soft Elevation', cn: '轻浮起立体滑块', note: '外槽微内凹，滑块微浮起（柔和阴影 + 顶部 1px 高光细线）。' },
+    { cls: 'sw--seg sw--glow', en: 'Tinted Glow', cn: '主题柔光 / 氛围微晕', note: '低饱和主题色柔底 + 1px 主题色描边 + 极克制的外发光。' },
+    { cls: 'sw--seg sw--glass', en: 'Frosted Glass', cn: '磨砂毛玻璃', glass: true, note: '半透明底 + 轻微高光描边，深色模式下尤为通透。' },
+    { cls: 'sw--seg sw--hair', en: 'Minimal Hairline', cn: '极简发丝线', note: '完全平面、零阴影，只靠细线与字重拉开层次。' }
+  ];
+  function gl(key, name, sub) {
+    return '<div class="gl"><span class="gl-big">' + G[key] + '</span><b>' + name + '</b><em>' + sub + '</em><span class="gl-real">' + G[key] + '<span>' + name + '</span></span></div>';
+  }
+  function dt(cls, cap) { return '<div class="dt"><span class="dt-big ' + cls + '"></span><em>' + cap + '</em></div>'; }
+  var IDENT = [
+    { en: 'Mini Glyph / Dual Icon', cn: '迷你双图标', note: '14px 线性微标：插件「叶 + 风纹」翠绿，技能「叶 + 星芒」暮山兰紫。',
+      html: function (t) { return '<div class="row row--id row--pad t-' + t + '">' + gl('plugins', '插件', '叶 + 风纹') + gl('skills', '技能', '叶 + 星芒') + '</div>'; } },
+    { en: 'Color Pip / Glowing Dot', cn: '主题色微光点', note: '6px 圆点标明模块色，选中时亮起并带一圈微弱光环（放大示意）。',
+      html: function (t) { return '<div class="row row--id row--pad t-' + t + '">' + dt('is-g', '插件 · 选中') + dt('is-s', '技能 · 选中') + dt('is-off', '未选中') + '</div>'; } },
+    { en: 'Accent Morph', cn: '主题色平滑过渡', note: '切换时滑块底色 / 描边 / 文字从翠绿丝滑过渡到暮山兰紫（0 → 100%）。',
+      html: function (t) { return '<div class="row row--id row--pad t-' + t + '"><div class="ramp">' + ramp(t) + '</div></div>'; } },
+    { en: 'Subtle Counter Badge', cn: '轻数字角标', note: '右侧极小的淡色数量胶囊（如 插件 12 / 技能 7），选中时跟主题色。',
+      html: function (t) { return '<div class="row row--id t-' + t + '">' + zoom(1.7, strip(sw('sw--seg sw--soft sw--accentline', 'skills', { count: { plugins: 12, skills: 7 } }))) + '</div>'; } }
+  ];
+  function cell(h, stage, note) {
+    return '<div class="cell"><div class="cell-h"><b>' + h[0] + '</b><span>' + h[1] + '</span></div>' + stage + '<div class="cell-note">' + note + '</div></div>';
+  }
+  var MOTIONS = [
+    { name: 'Sliding Thumb', cn: '真滑动指示块', css: 'transform 240ms linear', dur: 240, f: function (p) { return p; }, marks: [0, 60, 120, 180, 240],
+      tip: '机制：底层独立滑块位移，而非瞬间换背景色（此处用 linear 便于看清位移）。' },
+    { name: 'Crisp Ease', cn: '克制丝滑过渡', css: 'cubic-bezier(.2,.8,.2,1) · 220ms', dur: 220, f: bezier(0.2, 0.8, 0.2, 1), marks: [0, 55, 110, 165, 220],
+      tip: '快启慢停、无过冲；家族现有 --ps-ease 同款手感。' },
+    { name: 'Spring Physics', cn: '轻微弹性回弹', css: 'linear(…) 弹簧 · 400ms', dur: 400, f: function (p) { return springAt(p * SPRING.dur); }, marks: [0, 100, 200, 300, 400],
+      tip: 'ζ≈0.72 欠阻尼弹簧：约 226ms 到位并过冲 ~4%，随后回落。' },
+    { name: 'Detent Snap', cn: '顿挫到位', css: 'linear(…) 顿挫 · 260ms', dur: 260, f: detentAt, marks: [0, 110, 172, 224, 260],
+      tip: '快推 → 爬坡减速 → 短暂停顿 → 咔哒落位（过冲 ~3%）→ 坐实；落位瞬间滑块下沉 1px、整体提亮一闪。' }
+  ];
+  function curve(mo) {
+    var W = 150, H = 64, px = 9, py = 10;
+    var X = function (p) { return px + p * (W - 2 * px); }, Y = function (v) { return H - py - v * (H - 2 * py); };
+    var d = '';
+    for (var i = 0; i <= 80; i++) { var p = i / 80; d += (i ? 'L' : 'M') + X(p).toFixed(1) + ' ' + Y(mo.f(p)).toFixed(1); }
+    var dots = mo.marks.map(function (ms) { var q = ms / mo.dur; return '<circle cx="' + X(q).toFixed(1) + '" cy="' + Y(mo.f(q)).toFixed(1) + '" r="2.6"/>'; }).join('');
+    return '<svg class="curve" viewBox="0 0 ' + W + ' ' + H + '" width="' + W + '" height="' + H + '" aria-hidden="true"><line class="ax" x1="' + px + '" y1="' + Y(1) + '" x2="' + (W - px) + '" y2="' + Y(1) + '"/><path class="ln" d="' + d + '"/>' + dots + '</svg>';
+  }
+  function moRow(mo, idx) {
+    var frames = mo.marks.map(function (ms) { return '<div class="fr t-light">' + zoom(1.2, strip(sw('sw--seg sw--soft', 'plugins', { extra: 'is-frame' }))) + '<time>' + ms + 'ms</time></div>'; }).join('');
+    return '<div class="mo" data-mo="' + idx + '"><div class="mo-id"><div class="mo-t"><b>' + mo.name + '</b><span>' + mo.cn + '</span></div><code>' + mo.css + '</code><p>' + mo.tip + '</p></div>' + curve(mo) + '<div class="frames">' + frames + '</div></div>';
+  }
+  function pressRow() {
+    var a = sw('sw--seg sw--soft sw--accentline', 'skills', { extra: 'has-ghost' });
+    var b = sw('sw--seg sw--soft sw--accentline', 'skills', { extra: 'has-ghost is-press' });
+    var pulse = '<svg class="curve" viewBox="0 0 150 64" width="150" height="64" aria-hidden="true"><line class="ax" x1="9" y1="30" x2="141" y2="30"/><path class="ln" d="M9 30 L42 30 L54 40 L80 40 L98 30 L141 30"/></svg>';
+    return '<div class="mo"><div class="mo-id"><div class="mo-t"><b>Tactile Press</b><span>微按压反馈</span></div><code>scale(.98) · 110ms</code><p>按下瞬间极轻微内收，松手即回弹；与滑动互不干扰（独立 scale 属性）。</p></div>' + pulse +
+      '<div class="frames frames--press"><div class="fr fr--press t-light"><div class="fr-zoom">' + zoom(2, strip(a)) + '</div><time>静止 · scale(1)</time></div>' +
+      '<div class="fr fr--press t-light"><div class="fr-zoom">' + zoom(2, strip(b)) + '</div><time>按下 · scale(.98)</time></div>' +
+      '<div class="fr-note">虚线框是静止时的滑块轮廓：按下时四周各内收约 2%。</div></div></div>';
+  }
+  function sheetParts() {
+    var g1 = FORMS.map(function (f) { return cell([f.en, f.cn], '<div class="cell-stage">' + f.html() + '</div>', f.note); }).join('');
+    var g2 = MATS.map(function (m) { return cell([m.en, m.cn], zoomRow('light', strip(sw(m.cls, 'skills')), 1.9, m.glass ? 'row--glass' : '') + zoomRow('dark', strip(sw(m.cls, 'skills')), 1.9, m.glass ? 'row--glass' : ''), m.note); }).join('');
+    var g3 = IDENT.map(function (d) { return cell([d.en, d.cn], d.html('light') + d.html('dark'), d.note); }).join('');
+    var g4 = MOTIONS.map(moRow).join('') + pressRow();
+    return '<div class="sheet-wrap"><div class="sheet" id="sheet-parts"><header class="sheet-h"><div><h1>零件对照 · 形态 / 材质 / 识别 / 动效</h1>' +
+      '<p>想混搭时按这四层挑：同一套面板 Token，材质与识别两栏上浅色 / 下深色</p></div>' + legend() + '</header>' +
+      '<section class="grp"><div class="grp-h"><i>1</i><b>形态</b><span>控件长什么样 · Form</span></div><div class="cells cells--5">' + g1 + '</div></section>' +
+      '<section class="grp"><div class="grp-h"><i>2</i><b>材质与质感</b><span>看起来什么材质 · Material（统一用分段控制器，只换滑块材质）</span></div><div class="cells cells--4">' + g2 + '</div></section>' +
+      '<section class="grp"><div class="grp-h"><i>3</i><b>双模块识别元素</b><span>怎么一眼区分「插件」与「技能」 · Identity</span></div><div class="cells cells--4">' + g3 + '</div></section>' +
+      '<section class="grp"><div class="grp-h"><i>4</i><b>动效手感</b><span>点下去怎么动 · Motion（虚线框 = 目标位置）</span></div>' + g4 + '</section></div></div>';
+  }
+
+  /* ---------- 装配 ---------- */
+  var q = new URLSearchParams(location.search);
+  var shot = q.get('shot');
+  var root = document.documentElement;
+  if (shot) root.classList.add('shot');
+  root.classList.add('boot');
+  var card = COMBOS.filter(function (c) { return c.id === q.get('c'); })[0] || COMBOS[0];
+  $('#app').innerHTML = shot === 'parts' ? sheetParts() : shot === 'card' ? sheetCard(card) : shot === 'combos' ? sheetCombos() : sheetCombos() + sheetParts();
+  root.style.setProperty('--spring', springLinear());
+  root.style.setProperty('--detent', detentLinear());
+
+  function placeFrames() {
+    $$('.mo[data-mo]').forEach(function (mo) {
+      var m = MOTIONS[+mo.dataset.mo];
+      $$('.fr .sw', mo).forEach(function (el, i) {
+        var items = $$('.sw-item', el), x0 = items[0].offsetLeft, x1 = items[1].offsetLeft, w = items[0].offsetWidth;
+        el.style.setProperty('--w1', w + 'px');
+        el.style.setProperty('--x1', x1 + 'px');
+        el.style.setProperty('--w', w + 'px');
+        el.style.setProperty('--x', (x0 + (x1 - x0) * m.f(m.marks[i] / m.dur)).toFixed(2) + 'px');
+      });
+    });
+  }
+  function layout() {
+    $$('.sw:not(.is-frame)').forEach(place);
+    $$('.zoom').forEach(function (z) {
+      var k = parseFloat(z.dataset.k) || 2, inner = z.firstElementChild;
+      z.style.width = inner.offsetWidth * k + 'px';
+      z.style.height = inner.offsetHeight * k + 'px';
+    });
+    placeFrames();
+  }
+  function fitSheets() {
+    $$('.sheet-wrap').forEach(function (w) {
+      var sh = w.firstElementChild, W = sh.offsetWidth;
+      var s = shot ? 1 : Math.min(1, (window.innerWidth - 16) / W);
+      sh.style.transform = s < 1 ? 'scale(' + s + ')' : '';
+      w.style.width = s < 1 ? W * s + 'px' : '';
+      w.style.height = s < 1 ? sh.offsetHeight * s + 'px' : '';
+    });
+  }
+  function init() {
+    $$('.sw:not(.is-frame)').forEach(function (el) { setActive(el, el.dataset.active); });
+    layout();
+    fitSheets();
+    requestAnimationFrame(function () { requestAnimationFrame(function () { root.classList.remove('boot'); }); });
+  }
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(init); else init();
+  window.addEventListener('resize', function () { layout(); fitSheets(); });
+
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest('.sw-item');
+    if (!b) return;
+    var el = b.closest('.sw');
+    if (suppressEl === el) { suppressEl = null; return; }
+    setActive(el, b.dataset.key);
+  });
+  document.addEventListener('keydown', function (e) {
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+    var el = e.target.closest('.sw');
+    if (!el || el.classList.contains('is-frame')) return;
+    e.preventDefault();
+    var next = e.key === 'ArrowRight' ? 'skills' : 'plugins';
+    setActive(el, next);
+    $('.sw-item[data-key="' + next + '"]', el).focus();
+  });
+  document.addEventListener('pointerdown', function (e) {
+    var el = e.target.closest('.sw');
+    if (el && !el.classList.contains('is-frame')) el.classList.add('is-press');
+  });
+  ['pointerup', 'pointercancel'].forEach(function (t) {
+    document.addEventListener(t, function () { $$('.sw.is-press').forEach(function (el) { if (!el.classList.contains('has-ghost')) el.classList.remove('is-press'); }); });
+  });
+  document.addEventListener('pointerout', function (e) {
+    var el = e.target.closest && e.target.closest('.sw.is-press');
+    if (el && !el.contains(e.relatedTarget) && !el.classList.contains('has-ghost')) el.classList.remove('is-press');
+  });
+
+  /* ---------- 拖拽：滑块跟手，两端有阻尼，松手落位 ---------- */
+  var drag = null, suppressEl = null;
+  function swScale(el) { var r = el.getBoundingClientRect(); return el.offsetWidth ? r.width / el.offsetWidth : 1; }
+  function thumbX(el) {
+    var th = $('.sw-thumb', el);
+    if (th && window.DOMMatrixReadOnly) {
+      var t = getComputedStyle(th).transform;
+      if (t && t !== 'none') { try { return new DOMMatrixReadOnly(t).m41; } catch (err) { /* 落到下面的回退 */ } }
+    }
+    return parseFloat(el.style.getPropertyValue('--x')) || 0;
+  }
+  document.addEventListener('pointerdown', function (e) {
+    var el = e.target.closest('.sw');
+    if (!el || el.classList.contains('is-frame') || e.button > 0) return;
+    drag = {
+      el: el, id: e.pointerId, sx: e.clientX, moved: false,
+      x0: thumbX(el),
+      geo: $$('.sw-item', el).map(function (b) { return { key: b.dataset.key, x: b.offsetLeft }; })
+    };
+  });
+  document.addEventListener('pointermove', function (e) {
+    if (!drag || e.pointerId !== drag.id) return;
+    var dx = (e.clientX - drag.sx) / swScale(drag.el);
+    if (!drag.moved) {
+      if (Math.abs(dx) < 3) return;
+      drag.moved = true;
+      drag.el.classList.add('is-drag');
+      /* 指针捕获：拖到窗口外松手也能收到 pointerup，不会卡在半路 */
+      try { drag.el.setPointerCapture(drag.id); } catch (err) { /* 合成事件没有可捕获的指针，忽略 */ }
+    }
+    var g = drag.geo, min = g[0].x, max = g[g.length - 1].x, x = drag.x0 + dx;
+    /* 边界：两端是硬限位，最多给 3px 弹性，滑块拉不出槽外 */
+    if (x < min) x = min - Math.min((min - x) * 0.1, 3); else if (x > max) x = max + Math.min((x - max) * 0.1, 3);
+    drag.el.style.setProperty('--x', x.toFixed(2) + 'px');
+    e.preventDefault();
+  });
+  function endDrag(e) {
+    if (!drag || (e && e.pointerId !== drag.id)) return;
+    var d = drag;
+    drag = null;
+    if (!d.moved) return;
+    d.el.classList.remove('is-drag');
+    try { d.el.releasePointerCapture(d.id); } catch (err) { /* 未捕获或已释放，忽略 */ }
+    var g = d.geo, cur = parseFloat(d.el.style.getPropertyValue('--x')) || 0;
+    var target = cur < (g[0].x + g[g.length - 1].x) / 2 ? g[0].key : g[g.length - 1].key;
+    suppressEl = d.el;
+    setTimeout(function () { if (suppressEl === d.el) suppressEl = null; }, 400);
+    setActive(d.el, target);
+  }
+  document.addEventListener('pointerup', endDrag);
+  document.addEventListener('pointercancel', endDrag);
+
+  var timer = null, tick = 0;
+  var btn = $('#autoplay');
+  btn.addEventListener('click', function () {
+    if (timer) { clearInterval(timer); timer = null; btn.textContent = '自动演示'; btn.classList.remove('on'); return; }
+    btn.textContent = '停止演示'; btn.classList.add('on');
+    var step = function () {
+      if (drag && drag.moved) return;
+      $$('.sw:not(.is-frame):not(.has-ghost)').forEach(function (el, i) {
+        if ((i + tick) % 2 === 0) setActive(el, el.dataset.active === 'plugins' ? 'skills' : 'plugins');
+      });
+      tick++;
+    };
+    step();
+    timer = setInterval(step, 800);
+  });
+  if (q.get('autoplay')) btn.click();
+})();
+</script>
+</body>
+</html>

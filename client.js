@@ -8,6 +8,7 @@
   var SLOT_MAIN = 'main'
   var SLOT_SLIM_TABS = 'plugin-slim.tabs'
   var HIDE_SISTER_KEY = 'dsh-skill-slim:hide-sister-tab'
+  var REGISTRY_RETRY_MS = 2200
 
   var FILTERS = [
     { id: 'all', label: '全部' },
@@ -26,14 +27,104 @@
     { id: 'builtin', label: '官方内置' },
   ]
 
-  var STYLE_TEXT = `
-.ss-root{--ss-f-bg:#f6f8f7;--ss-f-card:#fff;--ss-f-soft:#f0f4f1;--ss-f-text:#1c2923;--ss-f-text2:#5b6b63;--ss-f-text3:#718078;--ss-f-border:#dce4df;--ss-f-accent:#287854;--ss-f-accent2:#1f6244;--ss-f-onaccent:#fff;--ss-f-focus:#3b956d;--ss-f-warn:#945708;--ss-f-warnbg:#fff6e5;--ss-f-warnline:#eed8ae;--ss-f-info:#326c9b;--ss-f-infobg:#eef6fc;--ss-f-success:#23724d;--ss-f-successbg:#edf8f1;--ss-f-danger:#a13f3f;--ss-f-dangerbg:#fff2f1;--ss-f-brandtint:rgba(40,120,84,.12);--ss-bg:var(--bg-primary,var(--dsw-alias-bg-base,var(--ss-f-bg)));--ss-card:var(--bg-secondary,var(--ss-f-card));--ss-soft:var(--bg-tertiary,var(--ss-f-soft));--ss-text:var(--text-primary,var(--dsw-alias-label-primary,var(--ss-f-text)));--ss-text2:var(--text-secondary,var(--dsw-alias-label-secondary,var(--ss-f-text2)));--ss-text3:var(--text-tertiary,var(--dsw-alias-label-tertiary,var(--ss-f-text3)));--ss-border:var(--border-color,var(--dsw-alias-border-l2,var(--ss-f-border)));--ss-accent:var(--accent-color,var(--dsw-alias-state-business-primary,var(--ss-f-accent)));--ss-focus:var(--focus-ring-color,var(--ss-f-focus));display:flex;flex-direction:column;gap:14px;box-sizing:border-box;width:100%;max-width:1180px;min-width:0;min-height:100%;margin:0 auto;padding:24px;color:var(--ss-text);background:var(--ss-bg);font:13px/1.55 var(--font-family,var(--dsw-font-family,-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif));container-type:inline-size;container-name:skill-slim;overflow-x:hidden}
-:root[data-theme="dark"] .ss-root,:root.dark .ss-root,.ss-root[data-theme="dark"]{--ss-f-bg:#111713;--ss-f-card:#18201b;--ss-f-soft:#202a23;--ss-f-text:#e5ede8;--ss-f-text2:#a8b8ae;--ss-f-text3:#8fa096;--ss-f-border:#344239;--ss-f-accent:#79c9a1;--ss-f-accent2:#9bdcb9;--ss-f-onaccent:#10271b;--ss-f-focus:#8fd7b2;--ss-f-warn:#efbe6a;--ss-f-warnbg:#302719;--ss-f-warnline:#66502a;--ss-f-info:#8abde4;--ss-f-infobg:#1b2a36;--ss-f-success:#8bd2ac;--ss-f-successbg:#1b2d23;--ss-f-danger:#efa3a0;--ss-f-dangerbg:#352220;--ss-f-brandtint:rgba(121,201,161,.14)}
-@media(prefers-color-scheme:dark){:root:not([data-theme="light"]):not(.light) .ss-root{--ss-f-bg:#111713;--ss-f-card:#18201b;--ss-f-soft:#202a23;--ss-f-text:#e5ede8;--ss-f-text2:#a8b8ae;--ss-f-text3:#8fa096;--ss-f-border:#344239;--ss-f-accent:#79c9a1;--ss-f-accent2:#9bdcb9;--ss-f-onaccent:#10271b;--ss-f-focus:#8fd7b2;--ss-f-warn:#efbe6a;--ss-f-warnbg:#302719;--ss-f-warnline:#66502a;--ss-f-info:#8abde4;--ss-f-infobg:#1b2a36;--ss-f-success:#8bd2ac;--ss-f-successbg:#1b2d23;--ss-f-danger:#efa3a0;--ss-f-dangerbg:#352220;--ss-f-brandtint:rgba(121,201,161,.14)}}
-.ss-root *{box-sizing:border-box}.ss-root button,.ss-root input{font:inherit}.ss-root button{cursor:pointer}.ss-root button:disabled{cursor:not-allowed;opacity:.55}.ss-root button:focus-visible,.ss-root input:focus-visible,.ss-root summary:focus-visible,.ss-root [tabindex]:focus-visible{outline:2px solid var(--ss-focus);outline-offset:2px}.ss-root .ss-icon{display:block;flex:0 0 auto}.ss-root .ss-header{display:flex;align-items:flex-start;justify-content:space-between;gap:16px}.ss-root .ss-brand{display:flex;align-items:flex-start;gap:12px;min-width:0}.ss-root .ss-brandmark{display:grid;place-items:center;width:36px;height:36px;flex:0 0 36px;border-radius:10px;color:var(--ss-f-accent);background:var(--ss-f-brandtint)}.ss-root .ss-titleline{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.ss-root h1{margin:0;font-size:21px;line-height:1.3;letter-spacing:.02em}.ss-root .ss-subtitle{margin:4px 0 0;color:var(--ss-text2);font-size:12px}.ss-root .ss-zerobadge{display:inline-flex;align-items:center;gap:5px;padding:2px 8px;border-radius:999px;color:var(--ss-f-success);background:var(--ss-f-successbg);font-size:12px;font-weight:650}.ss-root .ss-zerobadge:before{content:"";width:5px;height:5px;border-radius:50%;background:currentColor}.ss-root .ss-headactions{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}.ss-root .ss-btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:36px;padding:8px 12px;border:1px solid var(--ss-border);border-radius:9px;color:var(--ss-text);background:var(--ss-card);font-weight:600;line-height:1.35;transition:background .16s ease,border-color .16s ease,transform .16s ease}.ss-root .ss-btn:hover:not(:disabled){background:var(--ss-soft);border-color:var(--ss-f-text3)}.ss-root .ss-btn:active:not(:disabled){transform:translateY(1px)}.ss-root .ss-btn-primary{border-color:var(--ss-accent);color:var(--ss-f-onaccent);background:var(--ss-accent)}.ss-root .ss-btn-primary:hover:not(:disabled){border-color:var(--ss-f-accent2);background:var(--ss-f-accent2)}.ss-root .ss-btn-quiet{border-color:transparent;background:transparent;color:var(--ss-text2)}.ss-root .ss-btn-small{min-height:32px;padding:5px 11px;font-size:12px}.ss-root .ss-sistertabs{display:flex;gap:4px;width:max-content;max-width:100%;padding:4px;border:1px solid var(--ss-border);border-radius:10px;background:var(--ss-soft)}.ss-root .ss-sistertab{min-height:30px;padding:4px 14px;border:0;border-radius:7px;color:var(--ss-text2);background:transparent}.ss-root .ss-sistertab[aria-selected="true"]{color:var(--ss-text);background:var(--ss-card);font-weight:650;box-shadow:0 1px 4px rgba(20,40,28,.08)}.ss-root .ss-hero{overflow:hidden;border:1px solid var(--ss-border);border-radius:16px;background:var(--ss-card);box-shadow:0 8px 26px rgba(24,48,35,.045)}.ss-root .ss-herobody{padding:22px}.ss-root .ss-eyebrow{display:flex;align-items:center;gap:8px;margin-bottom:8px;color:var(--ss-accent);font-size:12px;font-weight:700;letter-spacing:.08em}.ss-root .ss-conclusion{max-width:940px;margin:0;font-size:17px;line-height:1.65;font-weight:650}.ss-root .ss-heronote{margin:8px 0 0;color:var(--ss-text2);font-size:12px}.ss-root .ss-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:18px}.ss-root .ss-stat{min-width:0;padding:13px 15px;border:1px solid var(--ss-border);border-radius:11px;background:var(--ss-soft)}.ss-root .ss-statlabel{color:var(--ss-text2);font-size:12px}.ss-root .ss-statvalue{margin-top:4px;font-size:27px;line-height:1.3;font-weight:720;font-variant-numeric:tabular-nums;letter-spacing:-.02em}.ss-root .ss-statvalue small{font-size:12px;font-weight:550;letter-spacing:0}.ss-root .ss-statnote{margin-top:4px;color:var(--ss-text2);font-size:12px;line-height:1.5;overflow-wrap:anywhere}.ss-root .ss-truncation{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:11px 14px;border-top:1px solid var(--ss-f-warnline);color:var(--ss-f-warn);background:var(--ss-f-warnbg)}.ss-root .ss-truncation span{flex:1;min-width:220px}.ss-root .ss-banner{display:flex;align-items:flex-start;gap:9px;padding:12px 14px;border:1px solid var(--ss-border);border-radius:11px;background:var(--ss-card);color:var(--ss-text2)}.ss-root .ss-banner-success{background:var(--ss-f-successbg)}.ss-root .ss-banner-error{border-color:var(--ss-f-danger);background:var(--ss-f-dangerbg);color:var(--ss-f-danger)}.ss-root .ss-banner-body{flex:1;min-width:0}.ss-root .ss-banner-title{color:var(--ss-text);font-weight:650}.ss-root .ss-banner-error .ss-banner-title{color:var(--ss-f-danger)}.ss-root .ss-banner-hint{margin-top:4px;font-size:12px;overflow-wrap:anywhere}.ss-root .ss-banner-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:9px}.ss-root .ss-banner details{margin-top:6px;font-size:12px}.ss-root .ss-banner summary,.ss-root .ss-details summary{cursor:pointer}.ss-root .ss-banner pre{margin:6px 0 0;white-space:pre-wrap;overflow-wrap:anywhere}.ss-root .ss-listhead{display:flex;align-items:flex-end;justify-content:space-between;gap:12px}.ss-root .ss-sectiontitle{margin:0;font-size:15px}.ss-root .ss-sectionnote{margin:4px 0 0;color:var(--ss-text2);font-size:12px}.ss-root .ss-search{position:relative;flex:0 1 310px;min-width:200px}.ss-root .ss-search .ss-icon{position:absolute;left:12px;top:50%;transform:translateY(-50%);color:var(--ss-text3);pointer-events:none}.ss-root .ss-search input{width:100%;height:38px;padding:8px 12px 8px 36px;border:1px solid var(--ss-border);border-radius:9px;color:var(--ss-text);background:var(--ss-card)}.ss-root .ss-search input::placeholder{color:var(--ss-text3)}.ss-root .ss-search input:focus{border-color:var(--ss-focus)}.ss-root .ss-tabs{display:flex;gap:5px;flex-wrap:wrap;padding:4px;border:1px solid var(--ss-border);border-radius:11px;background:var(--ss-soft)}.ss-root .ss-tab{min-height:32px;padding:4px 11px;border:0;border-radius:7px;background:transparent;color:var(--ss-text2);font-size:12px}.ss-root .ss-tab:hover{background:var(--ss-card);color:var(--ss-text)}.ss-root .ss-tab[aria-selected="true"]{background:var(--ss-card);color:var(--ss-text);font-weight:650;box-shadow:0 1px 4px rgba(20,40,28,.08)}.ss-root .ss-count{display:inline-block;margin-left:4px;color:var(--ss-text3);font-variant-numeric:tabular-nums}.ss-root .ss-sources{display:flex;gap:7px;flex-wrap:wrap}.ss-root .ss-source{min-height:29px;padding:3px 11px;border:1px solid var(--ss-border);border-radius:999px;color:var(--ss-text2);background:var(--ss-card);font-size:12px}.ss-root .ss-source[aria-pressed="true"]{border-color:var(--ss-accent);color:var(--ss-f-accent);background:var(--ss-f-brandtint);font-weight:650}.ss-root .ss-batch{display:flex;align-items:center;gap:9px;flex-wrap:wrap;padding:11px 13px;border:1px solid var(--ss-border);border-radius:11px;background:var(--ss-card)}.ss-root .ss-batch-label{flex:1;min-width:180px;font-weight:650}.ss-root .ss-confirm{width:100%;padding:12px;border:1px solid var(--ss-f-warnline);border-radius:9px;background:var(--ss-f-warnbg)}.ss-root .ss-confirm p{margin:0 0 7px;color:var(--ss-text2)}.ss-root .ss-confirm strong{color:var(--ss-f-warn)}.ss-root .ss-confirmactions{display:flex;gap:8px;flex-wrap:wrap}.ss-root .ss-skills{display:flex;flex-direction:column;gap:9px}.ss-root .ss-skill{overflow:hidden;border:1px solid var(--ss-border);border-radius:12px;background:var(--ss-card)}.ss-root .ss-skillmain{display:flex;align-items:flex-start;gap:12px;padding:15px 16px}.ss-root .ss-check{padding-top:3px}.ss-root .ss-check input{width:16px;height:16px;margin:0;accent-color:var(--ss-accent)}.ss-root .ss-skillbody{flex:1;min-width:0}.ss-root .ss-topline{display:flex;align-items:center;gap:7px;flex-wrap:wrap}.ss-root .ss-name{margin:0;font-size:15px;font-weight:700;overflow-wrap:anywhere}.ss-root .ss-status,.ss-root .ss-sourcebadge,.ss-root .ss-badge{display:inline-flex;align-items:center;min-height:20px;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:620;white-space:nowrap}.ss-root .ss-status-resident{color:var(--ss-f-success);background:var(--ss-f-successbg)}.ss-root .ss-status-hibernated{color:var(--ss-text2);background:var(--ss-soft)}.ss-root .ss-status-readonly{color:var(--ss-f-info);background:var(--ss-f-infobg)}.ss-root .ss-status-shadowed{color:var(--ss-f-warn);background:var(--ss-f-warnbg)}.ss-root .ss-sourcebadge{border:1px solid var(--ss-border);color:var(--ss-text2);background:var(--ss-soft);font-weight:500}.ss-root .ss-purpose{margin:8px 0 0;color:var(--ss-text2);overflow-wrap:anywhere}.ss-root .ss-badges{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}.ss-root .ss-badge{border-radius:6px;color:var(--ss-f-info);background:var(--ss-f-infobg);font-weight:500;white-space:normal}.ss-root .ss-footprints{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:12px}.ss-root .ss-footprint{min-width:0;padding:9px 11px;border-radius:8px;background:var(--ss-soft)}.ss-root .ss-footprinthead{display:flex;justify-content:space-between;gap:8px;color:var(--ss-text2);font-size:12px}.ss-root .ss-footprinthead strong{color:var(--ss-text);font-variant-numeric:tabular-nums;white-space:nowrap}.ss-root .ss-meter{height:5px;margin-top:8px;overflow:hidden;border-radius:99px;background:var(--ss-border)}.ss-root .ss-meter span{display:block;height:100%;border-radius:inherit;background:var(--ss-accent)}.ss-root .ss-meter-onDemand span{background:var(--ss-f-info)}.ss-root .ss-footprintnote{margin-top:5px;color:var(--ss-text2);font-size:11px;overflow-wrap:anywhere}.ss-root .ss-triggers{margin:9px 0 0;padding:0;display:flex;gap:5px 14px;flex-wrap:wrap;list-style:none;color:var(--ss-text2);font-size:12px}.ss-root .ss-triggers li:before{content:"↳";margin-right:4px;color:var(--ss-f-accent)}.ss-root .ss-skillactions{display:flex;flex-direction:column;align-items:stretch;gap:7px;flex:0 0 auto}.ss-root .ss-skillactions .ss-btn{white-space:nowrap}.ss-root .ss-manualnote{color:var(--ss-text3);font-size:11px;text-align:center;max-width:150px}.ss-root .ss-details{border-top:1px solid var(--ss-border);background:var(--ss-soft)}.ss-root .ss-details summary{padding:10px 16px;color:var(--ss-text2);list-style:none}.ss-root .ss-details summary::-webkit-details-marker{display:none}.ss-root .ss-details summary:after{content:"›";float:right;transform:rotate(90deg)}.ss-root .ss-details:not([open]) summary:after{transform:rotate(0)}.ss-root .ss-detailsbody{padding:0 16px 14px;color:var(--ss-text2);font-size:12px}.ss-root .ss-detailsbody h4{margin:12px 0 5px;color:var(--ss-text);font-size:12px}.ss-root .ss-detailsbody p{margin:5px 0;overflow-wrap:anywhere}.ss-root .ss-description{white-space:pre-wrap;overflow-wrap:anywhere;color:var(--ss-text)}.ss-root .ss-cutmark{display:block;margin:8px 0;padding:5px 8px;border-left:2px solid var(--ss-f-warn);color:var(--ss-f-warn);background:var(--ss-f-warnbg);font-weight:650;white-space:normal}.ss-root .ss-path{display:block;margin-top:5px;padding:7px 9px;border-radius:6px;background:var(--ss-card);color:var(--ss-text);font:11px/1.55 var(--font-family-code,ui-monospace,SFMono-Regular,Consolas,monospace);overflow-wrap:anywhere;user-select:text}.ss-root .ss-headings{margin:5px 0;padding-left:20px}.ss-root .ss-readonlynote{padding:8px 10px;border-left:2px solid var(--ss-f-info);color:var(--ss-f-info);background:var(--ss-f-infobg)}.ss-root .ss-empty{padding:32px 16px;border:1px dashed var(--ss-border);border-radius:12px;text-align:center;color:var(--ss-text2);background:var(--ss-card)}.ss-root .ss-empty strong{display:block;margin-bottom:5px;color:var(--ss-text)}.ss-root .ss-footer{padding-top:3px;color:var(--ss-text3);font-size:12px;line-height:1.75}.ss-root .ss-footer p{margin:0}.ss-root .ss-footeractions{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:4px}.ss-root .ss-footer .ss-btn{font-size:11px}.ss-root .ss-warninglist{margin:5px 0;padding-left:20px;color:var(--ss-f-warn)}.ss-root .ss-sister{max-width:720px;margin:30px auto;padding:26px;border:1px solid var(--ss-border);border-radius:15px;background:var(--ss-card)}.ss-root .ss-sister h2{margin:12px 0 8px;font-size:19px}.ss-root .ss-sister p{color:var(--ss-text2);overflow-wrap:anywhere}.ss-root .ss-command{display:block;margin:14px 0;padding:12px;border:1px solid var(--ss-border);border-radius:8px;background:var(--ss-soft);color:var(--ss-text);font:12px/1.6 var(--font-family-code,ui-monospace,SFMono-Regular,Consolas,monospace);overflow-wrap:anywhere;user-select:all}.ss-root .ss-sisteractions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.ss-root .ss-copystatus{color:var(--ss-f-success);font-size:12px}.ss-root .ss-skeleton{position:relative;overflow:hidden;background:var(--ss-soft);border-radius:7px;color:transparent!important}.ss-root .ss-skeleton:after{content:"";position:absolute;inset:0;transform:translateX(-100%);background:linear-gradient(90deg,transparent,rgba(255,255,255,.32),transparent);animation:ss-shimmer 1.4s infinite}.ss-root .ss-skeleton-title{width:min(90%,680px);height:52px}.ss-root .ss-skeleton-stat{height:105px}.ss-root .ss-loadingnote{margin-top:16px;color:var(--ss-text2);font-size:12px}@keyframes ss-shimmer{to{transform:translateX(100%)}}
-@container skill-slim (max-width: 650px){.ss-root{padding:16px 12px 24px;gap:12px}.ss-root .ss-header{flex-direction:column;gap:12px}.ss-root .ss-headactions{width:100%;justify-content:flex-start}.ss-root .ss-herobody{padding:16px}.ss-root .ss-conclusion{font-size:15px}.ss-root .ss-stats{grid-template-columns:1fr;gap:8px}.ss-root .ss-stat{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;padding:12px}.ss-root .ss-statvalue{grid-row:1/3;grid-column:2;margin:0 0 0 12px;font-size:22px;text-align:right}.ss-root .ss-listhead{align-items:stretch;flex-direction:column}.ss-root .ss-search{flex:auto;min-width:0;width:100%}.ss-root .ss-tabs{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:thin}.ss-root .ss-tab{flex:0 0 auto}.ss-root .ss-skillmain{gap:9px;padding:12px;flex-wrap:wrap}.ss-root .ss-skillbody{flex-basis:calc(100% - 30px)}.ss-root .ss-skillactions{width:100%;flex-direction:row;align-items:center;padding-left:28px}.ss-root .ss-manualnote{text-align:left;max-width:none}.ss-root .ss-footprints{grid-template-columns:1fr}.ss-root .ss-banner{flex-wrap:wrap}.ss-root .ss-sister{margin:10px auto;padding:18px}}
-@media(prefers-reduced-motion:reduce){.ss-root *{scroll-behavior:auto!important;animation:none!important;transition:none!important}}
-`
+  var SORT_OPTIONS = [
+    { id: 'resident', label: '按常驻开销' },
+    { id: 'body', label: '按按需正文' },
+    { id: 'name', label: '按名称 A-Z' },
+  ]
+
+  /* D1 · 暮山兰紫（Orchid Dusk）。--ss-accent / --ss-focus 绝不继承宿主主色。 */
+  var THEME_VARS = {
+    light: {
+      bg: '#f8f7fa', card: '#ffffff', soft: '#f2eff5', text: '#1e1826', text2: '#5d5269', text3: '#7b7089',
+      border: '#e2dbe8', hair: '#e9e3ef', accent: '#9340ad', accent2: '#76328d', onaccent: '#ffffff', focus: '#a452be',
+      brandtint: 'rgba(147,64,173,.11)', brandline: 'rgba(147,64,173,.30)',
+      success: '#23724d', successbg: '#edf8f1', warn: '#9a5a08', warnbg: '#fff6e5', warnline: '#eed8ae',
+      danger: '#a13f3f', dangerbg: '#fff2f1', info: '#326c9b', infobg: '#eef6fc',
+    },
+    dark: {
+      bg: '#0f0c14', card: '#17131e', soft: '#201a2a', text: '#ece6f2', text2: '#b3a8c0', text3: '#9086a0',
+      border: '#352c42', hair: '#2c2436', accent: '#dfa6ff', accent2: '#ecc4ff', onaccent: '#1a0d22', focus: '#e4b5ff',
+      brandtint: 'rgba(223,166,255,.15)', brandline: 'rgba(223,166,255,.34)',
+      success: '#7fd9aa', successbg: '#16261e', warn: '#f2c47c', warnbg: '#2c2416', warnline: '#5f4a26',
+      danger: '#f4a59f', dangerbg: '#32201f', info: '#8fc6ec', infobg: '#1a2633',
+    },
+  }
+
+  function themeVarsText(theme) {
+    return Object.keys(THEME_VARS[theme]).map(function (key) { return '--ss-f-' + key + ':' + THEME_VARS[theme][key] }).join(';')
+  }
+
+  var ALIAS_VARS = '--ss-bg:var(--bg-primary,var(--dsw-alias-bg-base,var(--ss-f-bg)));--ss-card:var(--bg-secondary,var(--ss-f-card));--ss-soft:var(--bg-tertiary,var(--ss-f-soft));--ss-text:var(--text-primary,var(--dsw-alias-label-primary,var(--ss-f-text)));--ss-text2:var(--text-secondary,var(--dsw-alias-label-secondary,var(--ss-f-text2)));--ss-text3:var(--text-tertiary,var(--ss-f-text3));--ss-border:var(--border-color,var(--dsw-alias-border-l2,var(--ss-f-border)));--ss-hair:var(--ss-f-hair);--ss-accent:var(--ss-f-accent);--ss-focus:var(--ss-f-focus)'
+
+  var STYLE_TEXT = [
+    '.ss-root,.ss-drawerhost{' + themeVarsText('light') + ';' + ALIAS_VARS + '}',
+    ':root[data-theme="dark"] .ss-root,:root.dark .ss-root,.ss-root[data-theme="dark"],:root[data-theme="dark"] .ss-drawerhost,:root.dark .ss-drawerhost,.ss-drawerhost[data-theme="dark"]{' + themeVarsText('dark') + '}',
+    '@media(prefers-color-scheme:dark){:root:not([data-theme="light"]):not(.light) .ss-root,:root:not([data-theme="light"]):not(.light) .ss-drawerhost{' + themeVarsText('dark') + '}}',
+    '.ss-root{display:flex;flex-direction:column;box-sizing:border-box;width:100%;height:100%;min-height:100%;max-height:100%;margin:0;padding:0;overflow:hidden;color:var(--ss-text);background:var(--ss-bg);font:13px/1.55 var(--font-family,var(--dsw-font-family,-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif));container-type:inline-size;container-name:skill-slim}',
+    '.ss-root.ss-embedded{height:100%;min-height:0;flex:1 1 auto}',
+    '.ss-root > *{flex-shrink:0}.ss-shell-body-inner > *{flex-shrink:0}.ss-skills > *{flex-shrink:0}',
+    '.ss-shell-top{flex:0 0 auto;border-bottom:1px solid var(--ss-hair);background:var(--ss-bg)}',
+    '.ss-shell-topinner{display:flex;align-items:center;justify-content:space-between;gap:12px;max-width:1120px;margin:0 auto;padding:12px 20px}',
+    '.ss-shell-body{flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain}',
+    '.ss-shell-body-inner{display:flex;flex-direction:column;gap:14px;max-width:1120px;margin:0 auto;padding:16px 20px 28px}',
+    '@media (max-height:580px),(max-width:720px){.ss-root{overflow-y:auto}.ss-root > .ss-shell-body{flex:0 0 auto;overflow:visible}}',
+    '.ss-root *,.ss-drawerhost *{box-sizing:border-box}.ss-root button,.ss-root input,.ss-drawerhost button{font:inherit}.ss-root button,.ss-drawerhost button{cursor:pointer}.ss-root button:disabled,.ss-drawerhost button:disabled{cursor:not-allowed;opacity:.55}',
+    '.ss-root button:focus-visible,.ss-root input:focus-visible,.ss-root [tabindex]:focus-visible,.ss-drawerhost button:focus-visible,.ss-drawerhost [tabindex]:focus-visible{outline:2px solid var(--ss-focus);outline-offset:2px}',
+    '.ss-icon{display:block;flex:0 0 auto}',
+    '.ss-brand{display:flex;align-items:center;gap:11px;min-width:0}.ss-brandmark{display:grid;place-items:center;width:34px;height:34px;flex:0 0 34px;border:1px solid var(--ss-f-brandline);border-radius:10px;color:var(--ss-accent);background:var(--ss-f-brandtint)}',
+    '.ss-titleline{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0}.ss-titleline h1{margin:0;font-size:17px;line-height:1.3;letter-spacing:.02em}.ss-subtitle{margin:2px 0 0;color:var(--ss-text2);font-size:12px}',
+    '.ss-zerobadge{display:inline-flex;align-items:center;gap:5px;padding:2px 8px;border-radius:999px;color:var(--ss-f-success);background:var(--ss-f-successbg);font-size:12px;font-weight:650}.ss-zerobadge:before{content:"";width:5px;height:5px;border-radius:50%;background:currentColor}',
+    '.ss-pill{display:inline-flex;align-items:center;gap:6px;padding:3px 9px;border:1px solid var(--ss-border);border-radius:999px;color:var(--ss-text2);background:var(--ss-soft);font-size:12px;white-space:nowrap}',
+    '.ss-headactions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end}',
+    '.ss-btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:36px;padding:8px 12px;border:1px solid var(--ss-border);border-radius:9px;color:var(--ss-text);background:var(--ss-card);font-weight:600;line-height:1.35;transition:background .16s ease,border-color .16s ease,transform .16s ease}',
+    '.ss-btn:hover:not(:disabled){border-color:var(--ss-f-text3);background:var(--ss-soft)}.ss-btn:active:not(:disabled){transform:translateY(1px)}',
+    '.ss-btn-primary{border-color:var(--ss-accent);color:var(--ss-f-onaccent);background:var(--ss-accent)}.ss-btn-primary:hover:not(:disabled){border-color:var(--ss-f-accent2);background:var(--ss-f-accent2)}',
+    '.ss-btn-quiet{border-color:transparent;background:transparent;color:var(--ss-text2)}.ss-btn-small{min-height:32px;padding:5px 11px;font-size:12px}',
+    '.ss-sistertabs{display:flex;gap:4px;padding:3px;border:1px solid var(--ss-border);border-radius:10px;background:var(--ss-soft)}.ss-sistertab{min-height:28px;padding:3px 12px;border:0;border-radius:7px;color:var(--ss-text2);background:transparent;font-size:12px}',
+    '.ss-sistertab[aria-selected="true"]{color:var(--ss-text);background:var(--ss-card);font-weight:650;box-shadow:0 1px 4px rgba(24,12,34,.1)}',
+    '.ss-hero{overflow:hidden;border:1px solid var(--ss-border);border-radius:16px;background:var(--ss-card);box-shadow:0 8px 26px rgba(32,16,46,.05)}.ss-herobody{padding:18px 20px}',
+    '.ss-eyebrow{display:flex;align-items:center;gap:7px;margin-bottom:6px;color:var(--ss-accent);font-size:12px;font-weight:700;letter-spacing:.06em}',
+    '.ss-conclusion{max-width:940px;margin:0;font-size:16px;line-height:1.6;font-weight:650}.ss-heronote{margin:6px 0 0;color:var(--ss-text2);font-size:12px}',
+    '.ss-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:14px}.ss-stat{min-width:0;padding:12px 14px;border:1px solid var(--ss-border);border-radius:11px;background:var(--ss-soft)}',
+    '.ss-statlabel{color:var(--ss-text2);font-size:12px}.ss-statvalue{margin-top:3px;font-size:25px;line-height:1.25;font-weight:720;font-variant-numeric:tabular-nums;letter-spacing:-.02em}.ss-statvalue small{font-size:12px;font-weight:550;letter-spacing:0}.ss-statnote{margin-top:3px;color:var(--ss-text2);font-size:12px;line-height:1.5;overflow-wrap:anywhere}',
+    '.ss-quickbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:10px 14px;border-top:1px solid var(--ss-hair);background:var(--ss-card)}.ss-quickbar span{color:var(--ss-text2);font-size:12px}',
+    '.ss-registry{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 14px;border:1px solid var(--ss-f-brandline);border-radius:11px;background:var(--ss-f-brandtint);color:var(--ss-text2)}.ss-registry strong{color:var(--ss-text)}.ss-registry span{flex:1;min-width:220px}',
+    '.ss-banner{display:flex;align-items:flex-start;gap:9px;padding:12px 14px;border:1px solid var(--ss-border);border-radius:11px;background:var(--ss-card);color:var(--ss-text2)}.ss-banner-success{background:var(--ss-f-successbg)}.ss-banner-error{border-color:var(--ss-f-danger);background:var(--ss-f-dangerbg);color:var(--ss-f-danger)}',
+    '.ss-banner-body{flex:1;min-width:0}.ss-banner-title{color:var(--ss-text);font-weight:650}.ss-banner-error .ss-banner-title{color:var(--ss-f-danger)}.ss-banner-hint{margin-top:4px;font-size:12px;overflow-wrap:anywhere}.ss-banner-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:9px}',
+    '.ss-banner details{margin-top:6px;font-size:12px}.ss-banner summary{cursor:pointer}.ss-banner pre{margin:6px 0 0;white-space:pre-wrap;overflow-wrap:anywhere}',
+    '.ss-toolbar{display:flex;flex-direction:column;gap:9px;padding:12px 14px;border:1px solid var(--ss-border);border-radius:12px;background:var(--ss-card)}.ss-toolrow{display:flex;align-items:center;gap:9px;flex-wrap:wrap}',
+    '.ss-search{position:relative;flex:1 1 260px;min-width:180px}.ss-search .ss-icon{position:absolute;left:11px;top:50%;transform:translateY(-50%);color:var(--ss-text3);pointer-events:none}.ss-search input{width:100%;height:36px;padding:7px 12px 7px 34px;border:1px solid var(--ss-border);border-radius:9px;color:var(--ss-text);background:var(--ss-card)}.ss-search input::placeholder{color:var(--ss-text3)}.ss-search input:focus{border-color:var(--ss-focus)}',
+    '.ss-tabs{display:flex;gap:4px;flex-wrap:wrap;padding:3px;border:1px solid var(--ss-border);border-radius:11px;background:var(--ss-soft)}.ss-tab{min-height:30px;padding:3px 11px;border:0;border-radius:7px;color:var(--ss-text2);background:transparent;font-size:12px}.ss-tab:hover{color:var(--ss-text);background:var(--ss-card)}.ss-tab[aria-selected="true"]{color:var(--ss-text);background:var(--ss-card);font-weight:650;box-shadow:0 1px 4px rgba(24,12,34,.1)}',
+    '.ss-count{display:inline-block;margin-left:4px;color:var(--ss-text3);font-variant-numeric:tabular-nums}.ss-sources{display:flex;gap:6px;flex-wrap:wrap}.ss-source{min-height:28px;padding:2px 11px;border:1px solid var(--ss-border);border-radius:999px;color:var(--ss-text2);background:var(--ss-card);font-size:12px}.ss-source[aria-pressed="true"]{border-color:var(--ss-accent);color:var(--ss-f-accent);background:var(--ss-f-brandtint);font-weight:650}',
+    '.ss-sorts{display:flex;gap:4px;margin-left:auto;padding:3px;border:1px solid var(--ss-border);border-radius:10px;background:var(--ss-soft)}.ss-sort{min-height:28px;padding:2px 10px;border:0;border-radius:7px;color:var(--ss-text2);background:transparent;font-size:12px}.ss-sort[aria-pressed="true"]{color:var(--ss-f-onaccent);background:var(--ss-accent);font-weight:650}',
+    '.ss-batch{display:flex;align-items:center;gap:9px;flex-wrap:wrap;padding:11px 13px;border:1px solid var(--ss-f-brandline);border-radius:11px;background:var(--ss-f-brandtint)}.ss-batch-label{flex:1;min-width:200px;font-weight:650}.ss-batch-delta{color:var(--ss-accent);font-weight:650}',
+    '.ss-confirm{width:100%;padding:12px;border:1px solid var(--ss-f-warnline);border-radius:9px;background:var(--ss-f-warnbg)}.ss-confirm p{margin:0 0 7px;color:var(--ss-text2)}.ss-confirm strong{color:var(--ss-f-warn)}.ss-confirmactions{display:flex;gap:8px;flex-wrap:wrap}',
+    '.ss-skills{display:flex;flex-direction:column;gap:9px}.ss-skill{overflow:hidden;border:1px solid var(--ss-border);border-radius:12px;background:var(--ss-card)}.ss-skillmain{display:flex;align-items:flex-start;gap:12px;padding:14px 16px}',
+    '.ss-check{padding-top:3px}.ss-check input{width:16px;height:16px;margin:0;accent-color:var(--ss-accent)}.ss-skillbody{flex:1;min-width:0}.ss-topline{display:flex;align-items:center;gap:7px;flex-wrap:wrap}',
+    '.ss-name{margin:0;padding:0;border:0;background:transparent;color:var(--ss-text);font-size:15px;font-weight:700;text-align:left;overflow-wrap:anywhere}.ss-name:hover{color:var(--ss-accent);text-decoration:underline}',
+    '.ss-status,.ss-sourcebadge,.ss-badge{display:inline-flex;align-items:center;min-height:20px;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:620;white-space:nowrap}',
+    '.ss-status-resident{color:var(--ss-f-success);background:var(--ss-f-successbg)}.ss-status-hibernated{color:var(--ss-text2);background:var(--ss-soft)}.ss-status-readonly{color:var(--ss-f-info);background:var(--ss-f-infobg)}.ss-status-shadowed{color:var(--ss-f-warn);background:var(--ss-f-warnbg)}',
+    '.ss-sourcebadge{border:1px solid var(--ss-border);color:var(--ss-text2);background:var(--ss-soft);font-weight:500}.ss-purpose{margin:7px 0 0;color:var(--ss-text2);overflow-wrap:anywhere}.ss-badges{display:flex;gap:6px;flex-wrap:wrap;margin-top:7px}.ss-badge{border-radius:6px;color:var(--ss-f-info);background:var(--ss-f-infobg);font-weight:500;white-space:normal}',
+    '.ss-footprints{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:11px}.ss-footprint{min-width:0;padding:9px 11px;border-radius:8px;background:var(--ss-soft)}.ss-footprinthead{display:flex;justify-content:space-between;gap:8px;color:var(--ss-text2);font-size:12px}.ss-footprinthead strong{color:var(--ss-text);font-variant-numeric:tabular-nums;white-space:nowrap}',
+    '.ss-meter{height:5px;margin-top:7px;overflow:hidden;border-radius:99px;background:var(--ss-border)}.ss-meter span{display:block;height:100%;border-radius:inherit;background:var(--ss-accent)}.ss-meter-onDemand span{background:var(--ss-f-info)}.ss-footprintnote{margin-top:5px;color:var(--ss-text2);font-size:11px;overflow-wrap:anywhere}',
+    '.ss-triggers{margin:8px 0 0;padding:0;display:flex;gap:5px 14px;flex-wrap:wrap;list-style:none;color:var(--ss-text2);font-size:12px}.ss-triggers li:before{content:"↳";margin-right:4px;color:var(--ss-f-accent)}',
+    '.ss-skillactions{display:flex;flex-direction:column;align-items:stretch;gap:7px;flex:0 0 auto}.ss-skillactions .ss-btn{white-space:nowrap}.ss-manualnote{color:var(--ss-text3);font-size:11px;text-align:center;max-width:150px}',
+    '.ss-empty{padding:30px 16px;border:1px dashed var(--ss-border);border-radius:12px;text-align:center;color:var(--ss-text2);background:var(--ss-card)}.ss-empty strong{display:block;margin-bottom:5px;color:var(--ss-text)}',
+    '.ss-footer{padding-top:3px;color:var(--ss-text3);font-size:12px;line-height:1.75}.ss-footer p{margin:0}.ss-footeractions{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:4px}.ss-footer .ss-btn{font-size:11px}',
+    '.ss-sister{max-width:720px;margin:6px auto;padding:22px;border:1px solid var(--ss-border);border-radius:15px;background:var(--ss-card)}.ss-sister h2{margin:10px 0 8px;font-size:18px}.ss-sister p{color:var(--ss-text2);overflow-wrap:anywhere}.ss-command{display:block;margin:12px 0;padding:12px;border:1px solid var(--ss-border);border-radius:8px;background:var(--ss-soft);color:var(--ss-text);font:12px/1.6 var(--font-family-code,ui-monospace,SFMono-Regular,Consolas,monospace);overflow-wrap:anywhere;user-select:all}',
+    '.ss-sisteractions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.ss-copystatus{color:var(--ss-f-success);font-size:12px}',
+    '.ss-drawerhost{position:fixed;inset:0;z-index:9000;display:flex;justify-content:flex-end;background:rgba(16,10,22,.4)}.ss-drawer{display:flex;flex-direction:column;width:min(520px,100vw);max-width:100%;height:100%;border-left:1px solid var(--ss-border);background:var(--ss-card);box-shadow:-12px 0 32px rgba(18,10,24,.2)}',
+    '.ss-drawerhead{flex:0 0 auto;display:flex;align-items:flex-start;gap:10px;padding:16px 18px;border-bottom:1px solid var(--ss-hair)}.ss-drawerhead h2{margin:0;font-size:17px;overflow-wrap:anywhere}',
+    '.ss-drawerbody{flex:1 1 auto;min-height:0;overflow-y:auto;padding:16px 18px;display:flex;flex-direction:column;gap:14px}.ss-drawerfoot{flex:0 0 auto;display:flex;gap:8px;flex-wrap:wrap;padding:12px 18px;border-top:1px solid var(--ss-hair);background:var(--ss-soft)}',
+    '.ss-drawersection h3{margin:0 0 6px;font-size:12px;color:var(--ss-text)}.ss-drawersection p{margin:5px 0;color:var(--ss-text2);overflow-wrap:anywhere}.ss-description{white-space:pre-wrap;overflow-wrap:anywhere;color:var(--ss-text);margin:0}',
+    '.ss-cutmark{display:block;margin:8px 0;padding:5px 8px;border-left:2px solid var(--ss-f-warn);color:var(--ss-f-warn);background:var(--ss-f-warnbg);font-weight:650;white-space:normal}.ss-path{display:block;margin-top:5px;padding:7px 9px;border-radius:6px;background:var(--ss-soft);color:var(--ss-text);font:11px/1.55 var(--font-family-code,ui-monospace,SFMono-Regular,Consolas,monospace);overflow-wrap:anywhere;user-select:text}',
+    '.ss-headings{margin:5px 0;padding-left:20px;color:var(--ss-text2)}.ss-readonlynote{padding:8px 10px;border-left:2px solid var(--ss-f-info);color:var(--ss-f-info);background:var(--ss-f-infobg)}.ss-kv{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 12px;margin:0;color:var(--ss-text2);font-size:12px}.ss-kv dt{color:var(--ss-text3)}.ss-kv dd{margin:0;overflow-wrap:anywhere}',
+    '.ss-skeleton{position:relative;overflow:hidden;border-radius:7px;background:var(--ss-soft);color:transparent!important}.ss-skeleton:after{content:"";position:absolute;inset:0;transform:translateX(-100%);background:linear-gradient(90deg,transparent,rgba(255,255,255,.3),transparent);animation:ss-shimmer 1.4s infinite}.ss-skeleton-title{width:min(90%,680px);height:44px}.ss-skeleton-stat{height:96px}.ss-loadingnote{margin-top:14px;color:var(--ss-text2);font-size:12px}@keyframes ss-shimmer{to{transform:translateX(100%)}}',
+    '@container skill-slim (max-width:650px){.ss-shell-topinner{flex-direction:column;align-items:stretch;gap:9px;padding:10px 12px}.ss-headactions{justify-content:flex-start}.ss-shell-body-inner{padding:12px 12px 24px}.ss-stats{grid-template-columns:1fr;gap:8px}.ss-stat{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;padding:11px}.ss-statvalue{grid-row:1/3;grid-column:2;margin:0 0 0 12px;font-size:21px;text-align:right}.ss-tabs{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:thin}.ss-tab{flex:0 0 auto}.ss-sorts{margin-left:0}.ss-skillmain{gap:9px;padding:12px;flex-wrap:wrap}.ss-skillbody{flex-basis:calc(100% - 30px)}.ss-skillactions{width:100%;flex-direction:row;align-items:center;padding-left:28px}.ss-manualnote{text-align:left;max-width:none}.ss-footprints{grid-template-columns:1fr}.ss-banner{flex-wrap:wrap}}',
+    '@media(prefers-reduced-motion:reduce){.ss-root *,.ss-drawerhost *{scroll-behavior:auto!important;animation:none!important;transition:none!important}}',
+    '',
+  ].join('\n')
 
   function ensureStyle() {
     if (typeof document === 'undefined' || !document.head) return
@@ -44,15 +135,14 @@
     document.head.appendChild(style)
   }
 
-  function number(value) {
-    return typeof value === 'number' && isFinite(value) ? value : 0
-  }
+  function number(value) { return typeof value === 'number' && isFinite(value) ? value : 0 }
 
   function formatNumber(value) {
     try { return new Intl.NumberFormat('zh-CN').format(number(value)) } catch (_) { return String(number(value)) }
   }
 
   function formatTokens(value) { return '~' + formatNumber(value) + ' tokens' }
+
   function formatBytes(value) {
     var bytes = number(value)
     if (bytes >= 1024 * 1024) return (bytes / 1024 / 1024).toFixed(1) + ' MB'
@@ -65,6 +155,114 @@
     return fallback || '网络连接失败，请确认 DSH 正在运行后再试。'
   }
 
+  /* DSH 0.3 准入层可能直接返回纯文本 401/403/503：按状态码映射结构化错误，绝不谎报。 */
+  function classifyHttpFailure(status) {
+    if (status === 401) return 'UNAUTHORIZED'
+    if (status === 403) return 'FORBIDDEN'
+    if (status === 503) return 'HOST_AUTH_UNAVAILABLE'
+    return ''
+  }
+
+  var SAFE_UNCHANGED_CODES = [
+    'HOST_IDENTITY_UNVERIFIED', 'UNAUTHORIZED', 'FORBIDDEN', 'HOST_AUTH_UNAVAILABLE',
+    'SKILL_CONFLICT', 'UNDO_CONFLICT', 'READONLY_SKILL', 'INVALID_FRONTMATTER',
+    'INVALID_INPUT', 'SKILL_NOT_FOUND', 'SNAPSHOT_NOT_FOUND',
+  ]
+
+  function isSafeUnchangedWriteError(code) { return SAFE_UNCHANGED_CODES.indexOf(String(code || '')) !== -1 }
+
+  function errorTitle(error) {
+    var code = error && error.code
+    if (code === 'HOST_IDENTITY_UNVERIFIED') return '无法确认宿主身份，已拒绝本次写入'
+    if (code === 'UNAUTHORIZED' || code === 'FORBIDDEN') return '当前会话未通过 DSH 身份验证，已拒绝本次操作'
+    if (code === 'HOST_AUTH_UNAVAILABLE') return 'DSH 身份验证服务暂不可用，本次未写入'
+    if (code === 'SKILL_CONFLICT') return '技能文件刚被外部修改，本次未写入'
+    if (code === 'UNDO_CONFLICT') return '撤销已停止，避免覆盖外部改动'
+    if (code === 'READONLY_SKILL') return '这个技能是只读的'
+    if (code === 'INVALID_FRONTMATTER') return 'SKILL.md 头部配置不合法'
+    if (code === 'SKILL_NOT_FOUND') return '没有找到这个技能'
+    if (code === 'SNAPSHOT_NOT_FOUND') return '没有可撤销的快照'
+    if (code === 'INVALID_INPUT') return '请求参数不完整，本次未写入'
+    return '这次操作没有完成'
+  }
+
+  function errorHint(error) {
+    var code = error && error.code
+    if (code === 'HOST_IDENTITY_UNVERIFIED') return '本次没有修改任何技能文件。请从 DSH 面板内打开本页面操作，或升级 DSH 后重试。'
+    if (code === 'UNAUTHORIZED' || code === 'FORBIDDEN') return '本次没有修改任何技能文件。请刷新 DSH 页面或重新打开面板后再试。'
+    if (code === 'HOST_AUTH_UNAVAILABLE') return '本次没有修改任何技能文件。请稍后重试。'
+    if (code === 'SKILL_CONFLICT') return '文件哈希与体检时不一致。为防止覆盖你的新编辑，本次没有写入；请重新体检后再操作。'
+    if (code === 'UNDO_CONFLICT') return '快照写入后文件又被外部编辑，不能强制整文件回滚。请保留当前文件并手动检查，或重新体检。'
+    if (code === 'READONLY_SKILL') return '插件附带、内置、运行时或符号链接技能不能用本地开关切换；请按卡片中的来源指引进插件页管理。'
+    if (code === 'INVALID_FRONTMATTER') return '文件缺少合法 YAML frontmatter，或改写后的名称、简介校验失败。本次拒绝写入，请检查 SKILL.md 头部。'
+    if (code === 'SKILL_NOT_FOUND') return '这个技能可能已被删除或移出技能目录。本次没有修改任何技能文件，请重新体检后再操作。'
+    if (code === 'SNAPSHOT_NOT_FOUND') return '没有找到对应快照，可能已被新的操作替换或已撤销。本次没有修改任何技能文件，请重新体检确认当前状态。'
+    if (code === 'INVALID_INPUT') return '请求缺少必要字段，本次没有修改任何技能文件。请重新体检后再试。'
+    return readableError(error) + '；本次操作结果待确认，请点击「重新体检」核对最新状态。'
+  }
+
+  function normalizeSort(value) {
+    for (var index = 0; index < SORT_OPTIONS.length; index += 1) {
+      if (SORT_OPTIONS[index].id === value) return value
+    }
+    return 'resident'
+  }
+
+  function visibleFiltersForCounts(counts, activeFilter) {
+    var current = counts || {}
+    return FILTERS.filter(function (item) {
+      if (item.id === 'truncated') return number(current.truncated) > 0 || activeFilter === 'truncated'
+      if (item.id === 'shadowed') return number(current.shadowed) > 0 || activeFilter === 'shadowed'
+      return true
+    })
+  }
+
+  function filterSkills(skills, options) {
+    var list = Array.isArray(skills) ? skills : []
+    var opts = options || {}
+    var filter = opts.filter || 'all'
+    var source = opts.source || 'all'
+    var needle = String(opts.query || '').trim().toLocaleLowerCase()
+    return list.filter(function (skill) {
+      var footprint = skill.footprint || {}
+      var filterMatch = filter === 'all'
+        || (filter === 'truncated' ? skill.shadowed !== true && footprint.descriptionTruncated === true : skill.status === filter)
+      var sourceMatch = source === 'all' || skill.sourceGroup === source
+      if (!filterMatch || !sourceMatch) return false
+      if (!needle) return true
+      var haystack = [skill.name, skill.purpose, skill.description, skill.sourceLabel, skill.source]
+        .concat(Array.isArray(skill.badges) ? skill.badges : []).join(' ').toLocaleLowerCase()
+      return haystack.indexOf(needle) !== -1
+    })
+  }
+
+  function sortSkills(skills, sortKey) {
+    var list = (Array.isArray(skills) ? skills : []).slice()
+    var key = normalizeSort(sortKey)
+    if (key === 'body') {
+      return list.sort(function (left, right) {
+        return number(right.footprint && right.footprint.bodyTokens) - number(left.footprint && left.footprint.bodyTokens)
+          || String(left.name).localeCompare(String(right.name))
+      })
+    }
+    if (key === 'name') return list.sort(function (left, right) { return String(left.name).localeCompare(String(right.name)) })
+    return list
+  }
+
+  function computeSelectionDelta(skills) {
+    var list = Array.isArray(skills) ? skills : []
+    var saved = 0
+    var added = 0
+    var hibernateCount = 0
+    var restoreCount = 0
+    list.forEach(function (skill) {
+      var footprint = skill.footprint || {}
+      if (skill.status === 'resident') { hibernateCount += 1; saved += number(footprint.residentTokens) }
+      else if (skill.status === 'hibernated') { restoreCount += 1; added += number(footprint.potentialResidentTokens) }
+    })
+    return { count: list.length, hibernateCount: hibernateCount, restoreCount: restoreCount, savedTokens: saved, addedTokens: added }
+  }
+
   function request(path, options) {
     var init = options || {}
     var headers = { Accept: 'application/json' }
@@ -73,24 +271,30 @@
       method: init.method || 'GET', headers: headers, body: init.body,
       cache: 'no-store', credentials: 'same-origin',
     }).then(function (response) {
-      return response.json().catch(function () {
-        throw new Error('服务返回了无法识别的内容，请重新体检。')
-      }).then(function (data) {
+      return response.text().then(function (text) {
+        var data = null
+        try { data = text ? JSON.parse(text) : null } catch (_) { data = null }
         if (!response.ok || (data && data.ok === false)) {
-          var message = data && typeof data.error === 'string' ? data.error : '操作未完成（HTTP ' + response.status + '），请稍后重试。'
+          var code = data && typeof data.code === 'string' && data.code ? data.code : classifyHttpFailure(response.status)
+          var message = data && typeof data.error === 'string' && data.error
+            ? data.error
+            : code ? errorTitle({ code: code }) : '操作未完成（HTTP ' + response.status + '），请稍后重试。'
           var error = new Error(message)
-          if (data) {
-            error.code = data.code || ''
-            error.detail = typeof data.detail === 'string' ? data.detail : data.detail ? JSON.stringify(data.detail, null, 2) : ''
-            error.snapshotId = data.snapshotId || null
-            error.failedItems = data.failedItems || data.failures || null
-          }
+          error.code = code
+          error.status = response.status
+          error.detail = data && typeof data.detail === 'string' ? data.detail : data && data.detail ? JSON.stringify(data.detail, null, 2) : ''
+          error.snapshotId = (data && data.snapshotId) || null
+          error.canForceRevert = data ? data.canForceRevert === true : false
+          error.failedItems = (data && (data.failedItems || data.failures)) || null
           throw error
         }
+        if (!data) throw new Error('服务返回了无法识别的内容，本次操作结果待确认，请重新体检核对。')
         return data
+      }, function () {
+        throw new Error('读取轻装服务响应时连接中断；本次操作结果待确认，请重新体检核对。')
       })
     }, function () {
-      throw new Error('无法连接轻装服务，请确认 DSH 正在运行，或稍后重试。')
+      throw new Error('无法连接轻装服务，请确认 DSH 正在运行；本次操作结果待确认，请重新体检核对。')
     })
   }
 
@@ -100,13 +304,31 @@
       className: 'ss-icon', width: size, height: size, viewBox: '0 0 24 24', fill: 'none',
       stroke: 'currentColor', strokeWidth: 1.8, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': 'true',
     },
-    h('path', { d: 'M8 18.8C7.8 13 10.6 7 18.5 5.1c1.2-.3 1.8.4 1.6 1.6-1.2 7.9-6.3 11.7-12.1 12.1Z', fill: 'currentColor', fillOpacity: 0.16 }),
-    h('path', { d: 'M7.5 19.2c2.6-3.2 5.4-6.3 8.8-9.3' }),
-    h('path', { d: 'm3 8 .6 1.8L5.5 10l-1.9.7L3 12.5l-.6-1.8L.5 10l1.9-.2L3 8Z', fill: 'currentColor', strokeWidth: 1.2 }),
-    h('path', { d: 'M3.2 15.8h2.6M2.2 18.8h2.6', opacity: 0.6 }))
+    h('path', { key: 'leaf', d: 'M9 20.5C8.5 14.5 12 10.2 20.2 8.6C20.8 15.2 17.4 20 9 20.5Z' }),
+    h('path', { key: 'spark', d: 'M6.4 3.2l1 2.6 2.6 1-2.6 1-1 2.6-1-2.6-2.6-1 2.6-1Z' }))
   }
 
-  function createIcon(React) { return function Icon() { return renderBrandIcon(React, 22) } }
+  function getHostService(ctx, name) {
+    if (!ctx) return null
+    try {
+      if (typeof ctx.get === 'function') {
+        var resolved = ctx.get(name)
+        if (resolved) return resolved
+      }
+    } catch (_) {}
+    try {
+      return ctx[name] || null
+    } catch (_) {
+      return null
+    }
+  }
+
+  function createIcon(React) {
+    return function Icon(props) {
+      var size = props && typeof props.size === 'number' && props.size > 0 ? props.size : 20
+      return renderBrandIcon(React, size)
+    }
+  }
 
   function createPage(React, hostCtx) {
     var h = React.createElement
@@ -121,8 +343,10 @@
       else if (name === 'undo') paths = [h('path', { key: 'a', d: 'M9 7 4 12l5 5' }), h('path', { key: 'b', d: 'M5 12h8a6 6 0 0 1 6 6v1' })]
       else if (name === 'search') paths = [h('circle', { key: 'a', cx: 10.5, cy: 10.5, r: 6.5 }), h('path', { key: 'b', d: 'm16 16 4 4' })]
       else if (name === 'check') paths = [h('path', { key: 'a', d: 'm5 12 4 4L19 6' })]
-      else if (name === 'spark') paths = [h('path', { key: 'a', d: 'm12 3 1.7 5.3L19 10l-5.3 1.7L12 17l-1.7-5.3L5 10l5.3-1.7L12 3Z' }), h('path', { key: 'b', d: 'm19 16 .7 2.3L22 19l-2.3.7L19 22l-.7-2.3L16 19l2.3-.7L19 16Z' })]
+      else if (name === 'spark') paths = [h('path', { key: 'a', d: 'm12 3 1.7 5.3L19 10l-5.3 1.7L12 17l-1.7-5.3L5 10l5.3-1.7L12 3Z' })]
       else if (name === 'lock') paths = [h('rect', { key: 'a', x: 5, y: 10, width: 14, height: 10, rx: 2 }), h('path', { key: 'b', d: 'M8 10V7a4 4 0 0 1 8 0v3' })]
+      else if (name === 'close') paths = [h('path', { key: 'a', d: 'M6 6l12 12M18 6 6 18' })]
+      else if (name === 'copy') paths = [h('rect', { key: 'a', x: 9, y: 9, width: 11, height: 11, rx: 2 }), h('path', { key: 'b', d: 'M5 15V5a2 2 0 0 1 2-2h8' })]
       return h('svg', { className: 'ss-icon', width: size || 15, height: size || 15, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.7, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': 'true' }, paths)
     }
 
@@ -150,17 +374,37 @@
       return messages[skill.readOnlyReason] || '该技能当前不可写；轻装不会伪造一个看似可用的本地开关。'
     }
 
-    function Header(report, loading, busy, onRefresh, onUndo) {
+    function ShellTop(props) {
+      var report = props.report
       var snapshot = report && report.latestSnapshot
-      return h('header', { className: 'ss-header' },
+      var summary = (report && report.summary) || {}
+      var actions = h('div', { className: 'ss-headactions' },
+        h('button', { type: 'button', className: 'ss-btn ss-btn-small', onClick: props.onUndo, disabled: props.loading || Boolean(props.busy) || !snapshot, title: snapshot ? '撤销：' + (snapshot.summary || '最近一次修改') : '当前没有可撤销的快照' }, glyph('undo', 14), props.busy === 'undo' ? '撤销中…' : '撤销'),
+        h('button', { type: 'button', className: 'ss-btn ss-btn-small', onClick: props.onRefresh, disabled: props.loading || Boolean(props.busy) }, glyph('refresh', 14), props.loading ? '体检中…' : '重新体检'))
+      if (props.embedded) {
+        return h('div', { className: 'ss-shell-topinner' },
+          h('div', { className: 'ss-titleline' },
+            h('span', { className: 'ss-brandmark' }, renderBrandIcon(React, 18)),
+            h('span', { className: 'ss-pill' }, '技能 · 常驻 ' + formatTokens(summary.totalCatalogTokens || 0)),
+            h('span', { className: 'ss-pill' }, '已休眠省下 ' + formatTokens(summary.savedResidentTokens || 0)),
+            props.registryPending ? h('span', { className: 'ss-pill' }, '注册表初始化中…') : null),
+          actions)
+      }
+      return h('div', { className: 'ss-shell-topinner' },
         h('div', { className: 'ss-brand' },
-          h('div', { className: 'ss-brandmark' }, renderBrandIcon(React, 23)),
+          h('div', { className: 'ss-brandmark' }, renderBrandIcon(React, 21)),
           h('div', null,
             h('div', { className: 'ss-titleline' }, h('h1', null, '轻装 · 技能'), h('span', { className: 'ss-zerobadge' }, '0 Agent 工具 · 不读会话')),
             h('p', { className: 'ss-subtitle' }, '双体积静态体检 · 本地技能免重启常驻休眠'))),
         h('div', { className: 'ss-headactions' },
-          h('button', { type: 'button', className: 'ss-btn ss-btn-small', onClick: onUndo, disabled: loading || Boolean(busy) || !snapshot, title: snapshot ? '撤销：' + (snapshot.summary || '最近一次修改') : '当前没有可撤销的快照' }, glyph('undo', 14), busy === 'undo' ? '撤销中…' : '撤销'),
-          h('button', { type: 'button', className: 'ss-btn ss-btn-small', onClick: onRefresh, disabled: loading || Boolean(busy) }, glyph('refresh', 14), loading ? '体检中…' : '重新体检')))
+          props.sisterTabVisible ? h('div', { className: 'ss-sistertabs', role: 'tablist', 'aria-label': '轻装家族面板', onKeyDown: function (event) {
+            if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
+            if (typeof event.preventDefault === 'function') event.preventDefault()
+            props.onTopTab(props.topTab === 'skills' ? 'sister' : 'skills')
+          } },
+          h('button', { type: 'button', id: 'ss-main-skills', className: 'ss-sistertab', role: 'tab', 'aria-selected': props.topTab === 'skills' ? 'true' : 'false', tabIndex: props.topTab === 'skills' ? 0 : -1, onClick: function () { props.onTopTab('skills') } }, '技能'),
+          h('button', { type: 'button', id: 'ss-main-sister', className: 'ss-sistertab', role: 'tab', 'aria-selected': props.topTab === 'sister' ? 'true' : 'false', tabIndex: props.topTab === 'sister' ? 0 : -1, onClick: function () { props.onTopTab('sister') } }, '插件 · 姊妹版')) : null,
+          actions))
     }
 
     function LoadingHero() {
@@ -172,9 +416,13 @@
           h('div', { className: 'ss-loadingnote' }, '只读取技能元数据与文件体积，不读取会话正文，不调用模型。')))
     }
 
-    function Hero(report, onShowTruncated) {
+    function Hero(props) {
+      var report = props.report
       var summary = report.summary || {}
       var conclusion = '当前共有 ' + formatNumber(summary.activeResidentSkills) + ' 个技能常驻在每轮技能目录中，共占约 ' + formatTokens(summary.totalCatalogTokens) + '；另有 ' + formatNumber(summary.hibernatedSkills) + ' 个本地技能已常驻休眠（省下 ' + formatTokens(summary.savedResidentTokens) + '），仍可随时输入 /技能名 手动唤起。'
+      var quick = []
+      if (number(summary.truncatedDescriptions) > 0) quick.push({ id: 'truncated', text: formatNumber(summary.truncatedDescriptions) + ' 个简介超 500 字被截断' })
+      if (number(summary.shadowedSkills) > 0) quick.push({ id: 'shadowed', text: formatNumber(summary.shadowedSkills) + ' 个同名技能被遮蔽' })
       return h('section', { className: 'ss-hero', 'aria-labelledby': 'ss-conclusion' },
         h('div', { className: 'ss-herobody' },
           h('div', { className: 'ss-eyebrow' }, glyph('spark', 14), '本次静态体检结论'),
@@ -183,37 +431,26 @@
           h('div', { className: 'ss-stats' },
             h('div', { className: 'ss-stat' }, h('div', { className: 'ss-statlabel' }, '每轮常驻目录开销'), h('div', { className: 'ss-statvalue' }, '~' + formatNumber(summary.totalCatalogTokens), ' ', h('small', null, 'tokens')), h('div', { className: 'ss-statnote' }, formatNumber(summary.totalResidentChars) + ' 字符 · 含 <available_skills> 框架 ' + formatTokens(summary.catalogWrapperTokens) + '；仅可模型调用且未遮蔽的技能计入')),
             h('div', { className: 'ss-stat' }, h('div', { className: 'ss-statlabel' }, '按需正文与附带资源'), h('div', { className: 'ss-statvalue' }, '~' + formatNumber(summary.totalBodyTokens), ' ', h('small', null, 'tokens')), h('div', { className: 'ss-statnote' }, formatBytes(summary.totalOnDemandBytes) + ' · 平时不占上下文，模型调用或 /技能名 触发时才加载')),
-            h('div', { className: 'ss-stat' }, h('div', { className: 'ss-statlabel' }, '已常驻休眠 / 可随时省下'), h('div', { className: 'ss-statvalue' }, '~' + formatNumber(summary.savedResidentTokens), ' ', h('small', null, 'tokens 已省')), h('div', { className: 'ss-statnote' }, '可写常驻技能仍有 ' + formatTokens(summary.writableResidentTokens) + ' 可管理空间；休眠不删除技能')))),
-        number(summary.truncatedDescriptions) > 0 ? h('div', { className: 'ss-truncation', role: 'note' },
-          h('span', null, formatNumber(summary.truncatedDescriptions) + ' 个技能的简介超过 500 字，超出部分不会进入每轮目录。'),
-          h('button', { type: 'button', className: 'ss-btn ss-btn-small', onClick: onShowTruncated }, '查看超长简介')) : null)
+            h('div', { className: 'ss-stat' }, h('div', { className: 'ss-statlabel' }, '休眠已省与可减负空间'), h('div', { className: 'ss-statvalue' }, '~' + formatNumber(summary.savedResidentTokens), ' ', h('small', null, 'tokens 已省')), h('div', { className: 'ss-statnote' }, '可写常驻技能仍有 ' + formatTokens(summary.writableResidentTokens) + ' 可管理空间；休眠不删除技能，仍可 /技能名 唤起')))),
+        quick.length ? h('div', { className: 'ss-quickbar', role: 'note' },
+          h('span', null, '异常速览：'),
+          quick.map(function (item) {
+            return h('button', { key: item.id, type: 'button', className: 'ss-btn ss-btn-small', onClick: function () { props.onQuickFilter(item.id) } }, item.text)
+          })) : null)
     }
 
-    function errorTitle(error) {
-      if (error.code === 'SKILL_CONFLICT') return '技能文件刚被外部修改，本次未写入'
-      if (error.code === 'UNDO_CONFLICT') return '撤销已停止，避免覆盖外部改动'
-      if (error.code === 'READONLY_SKILL') return '这个技能是只读的'
-      if (error.code === 'INVALID_FRONTMATTER') return 'SKILL.md 头部配置不合法'
-      return '这次操作没有完成'
-    }
-
-    function errorHint(error) {
-      if (error.code === 'SKILL_CONFLICT') return '文件哈希与体检时不一致。为防止覆盖你的新编辑，本次没有写入；请重新体检后再操作。'
-      if (error.code === 'UNDO_CONFLICT') return '快照写入后文件又被外部编辑，不能强制整文件回滚。请保留当前文件并手动检查，或重新体检。'
-      if (error.code === 'READONLY_SKILL') return '插件附带、内置、运行时或符号链接技能不能用本地开关切换；请按卡片中的来源指引进插件页管理。'
-      if (error.code === 'INVALID_FRONTMATTER') return '文件缺少合法 YAML frontmatter，或改写后的名称、简介校验失败。本次拒绝写入，请检查 SKILL.md 头部。'
-      return readableError(error) + '；可点击「重新体检」确认当前状态。'
-    }
-
-    function ErrorBanner(error, loading, busy, onRefresh, onClose, bannerRef) {
-      return h('div', { className: 'ss-banner ss-banner-error', role: 'alert', ref: bannerRef, tabIndex: -1 },
+    function ErrorBanner(props) {
+      var error = props.error
+      return h('div', { className: 'ss-banner ss-banner-error', role: 'alert', ref: props.bannerRef, tabIndex: -1 },
         h('div', { className: 'ss-banner-body' },
           h('div', { className: 'ss-banner-title' }, errorTitle(error)),
           h('div', { className: 'ss-banner-hint' }, errorHint(error)),
           error.detail ? h('details', null, h('summary', null, '查看技术详情'), h('pre', null, error.detail)) : null,
           error.failedItems ? h('pre', null, JSON.stringify(error.failedItems, null, 2)) : null,
-          h('div', { className: 'ss-banner-actions' }, h('button', { type: 'button', className: 'ss-btn ss-btn-small', onClick: onRefresh, disabled: loading || Boolean(busy) }, glyph('refresh', 14), '重新体检'))),
-        h('button', { type: 'button', className: 'ss-btn ss-btn-small', onClick: onClose }, '知道了'))
+          h('div', { className: 'ss-banner-actions' },
+            h('button', { type: 'button', className: 'ss-btn ss-btn-small', onClick: props.onRefresh, disabled: props.loading || Boolean(props.busy) }, glyph('refresh', 14), '重新体检'),
+            isSafeUnchangedWriteError(error.code) ? h('span', { className: 'ss-pill' }, '确定未改动任何技能文件') : h('span', { className: 'ss-pill' }, '结果待确认'))),
+        h('button', { type: 'button', className: 'ss-btn ss-btn-small', onClick: props.onClose }, '知道了'))
     }
 
     function DescriptionDetail(skill) {
@@ -222,27 +459,29 @@
       if (!truncated || description.length <= 500) return h('div', { className: 'ss-description' }, description || '未填写 description。')
       return h('div', { className: 'ss-description' },
         h('span', null, description.slice(0, 500)),
-        h('mark', { className: 'ss-cutmark' }, '↑ 前 500 字进入目录；此处之后仅在技能详情中保留，不参与每轮常驻注入 ↓'),
+        h('mark', { className: 'ss-cutmark' }, '↑ 前 500 字进入每轮目录；此处之后仅在技能详情中保留，不参与常驻注入 ↓'),
         h('span', null, description.slice(500)))
     }
 
-    function SkillCard(skill, selected, busy, onSelect, onToggle, onManagePlugin) {
+    function SkillCard(props) {
+      var skill = props.skill
       var footprint = skill.footprint || {}
-      var structure = skill.structure || {}
       var manageable = skill.canToggle === true && (skill.status === 'resident' || skill.status === 'hibernated')
       var hibernated = skill.status === 'hibernated'
-      var busyThis = busy === 'toggle:' + skill.id
+      var busyThis = props.busy === 'toggle:' + skill.id
       var resident = hibernated ? number(footprint.potentialResidentTokens) : number(footprint.residentTokens)
       var body = number(footprint.bodyTokens)
       var maximum = Math.max(resident, body, 1)
-      var headings = Array.isArray(structure.headings) ? structure.headings : []
       var hints = Array.isArray(skill.triggerHints) ? skill.triggerHints.slice(0, 3) : []
       var badges = Array.isArray(skill.badges) ? skill.badges.slice(0, 4) : []
       return h('article', { className: 'ss-skill', key: skill.id },
         h('div', { className: 'ss-skillmain' },
-          manageable ? h('label', { className: 'ss-check' }, h('input', { type: 'checkbox', checked: selected === true, onChange: function () { onSelect(skill.id) }, 'aria-label': '选择 ' + skill.name + ' 进行批量操作', disabled: Boolean(busy) })) : null,
+          manageable ? h('label', { className: 'ss-check' }, h('input', { type: 'checkbox', checked: props.selected === true, onChange: function () { props.onSelect(skill.id) }, 'aria-label': '选择 ' + skill.name + ' 进行批量操作', disabled: Boolean(props.busy) })) : null,
           h('div', { className: 'ss-skillbody' },
-            h('div', { className: 'ss-topline' }, h('h3', { className: 'ss-name' }, skill.name), h('span', { className: 'ss-sourcebadge' }, skill.sourceLabel || skill.source), h('span', { className: 'ss-status ss-status-' + skill.status }, statusLabel(skill))),
+            h('div', { className: 'ss-topline' },
+              h('button', { type: 'button', className: 'ss-name', onClick: function () { props.onOpenDetail(skill.id) }, 'aria-label': '查看 ' + skill.name + ' 详情' }, skill.name),
+              h('span', { className: 'ss-sourcebadge' }, skill.sourceLabel || skill.source),
+              h('span', { className: 'ss-status ss-status-' + skill.status }, statusLabel(skill))),
             h('p', { className: 'ss-purpose' }, skill.purpose || skill.catalogDescription || '这个技能没有填写用途摘要。'),
             badges.length ? h('div', { className: 'ss-badges' }, badges.map(function (badge, index) { return h('span', { className: 'ss-badge', key: index }, badge) })) : null,
             h('div', { className: 'ss-footprints' },
@@ -256,65 +495,122 @@
                 h('div', { className: 'ss-footprintnote' }, '附带 ' + formatNumber(footprint.extraFileCount) + ' 个文件 / ' + formatBytes(footprint.extraBytes) + ' · 总计 ' + formatBytes(footprint.totalOnDemandBytes)))),
             hints.length ? h('ul', { className: 'ss-triggers' }, hints.map(function (hint, index) { return h('li', { key: index }, hint) })) : null),
           h('div', { className: 'ss-skillactions' },
-            manageable ? h('button', { type: 'button', className: 'ss-btn' + (hibernated ? ' ss-btn-primary' : ''), onClick: function () { onToggle(skill) }, disabled: Boolean(busy), 'aria-label': (hibernated ? '恢复常驻 ' : '常驻休眠 ') + skill.name }, busyThis ? '写入中…' : hibernated ? '恢复常驻' : '常驻休眠') : null,
+            manageable ? h('button', { type: 'button', className: 'ss-btn' + (hibernated ? ' ss-btn-primary' : ''), onClick: function () { props.onToggle(skill) }, disabled: Boolean(props.busy), 'aria-label': (hibernated ? '恢复常驻 ' : '常驻休眠 ') + skill.name }, busyThis ? '写入中…' : hibernated ? '恢复常驻' : '常驻休眠') : null,
             manageable && !hibernated ? h('span', { className: 'ss-manualnote' }, '仍可 /' + skill.name + ' 手动调用') : null,
-            skill.status === 'readonly' && skill.sourceGroup === 'plugin' ? h('button', { type: 'button', className: 'ss-btn ss-btn-small', onClick: function () { onManagePlugin(skill) }, disabled: Boolean(busy) }, '去插件管理停用') : null,
-            skill.status === 'readonly' && skill.sourceGroup !== 'plugin' ? h('span', { className: 'ss-manualnote' }, glyph('lock', 13), ' 已锁定防误改') : null)),
-        h('details', { className: 'ss-details' },
-          h('summary', null, '用途、完整简介与文件详情'),
-          h('div', { className: 'ss-detailsbody' },
-            h('h4', null, '完整 description'), DescriptionDetail(skill),
-            skill.whenToUse ? h(React.Fragment, null, h('h4', null, '何时使用'), h('p', null, skill.whenToUse)) : null,
-            headings.length ? h(React.Fragment, null, h('h4', null, 'SKILL.md 章节大纲'), h('ol', { className: 'ss-headings' }, headings.map(function (heading, index) { return h('li', { key: index }, heading) }))) : null,
-            h('h4', null, '本地路径'), h('code', { className: 'ss-path', tabIndex: 0 }, skill.path || '无本地文件路径（虚拟或运行时技能）'),
-            skill.canToggle !== true ? h(React.Fragment, null, h('h4', null, '为什么只读'), h('p', { className: 'ss-readonlynote' }, readOnlyText(skill), skill.ownerPlugin ? ' 对应插件：' + skill.ownerPlugin : '')) : null,
-            h('p', null, '结构：' + (structure.layout || '未知') + ' · 文件哈希：' + (skill.fileSha256 || '不可用')))))
+            skill.canToggle !== true && skill.sourceGroup === 'plugin' && props.canManagePlugin ? h('button', { type: 'button', className: 'ss-btn ss-btn-small', onClick: function () { props.onManagePlugin(skill) }, disabled: Boolean(props.busy) }, '去插件管理停用') : null,
+            skill.canToggle !== true && (skill.sourceGroup !== 'plugin' || !props.canManagePlugin) ? h('span', { className: 'ss-manualnote' }, glyph('lock', 13), ' 已锁定防误改') : null,
+            h('button', { type: 'button', className: 'ss-btn ss-btn-quiet ss-btn-small', onClick: function () { props.onOpenDetail(skill.id) } }, '详情'))))
     }
 
-    function SisterTabs(active, onChange) {
-      function keyDown(event) {
-        if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
-        event.preventDefault()
-        onChange(active === 'skills' ? 'sister' : 'skills')
+    function SkillDetailDrawer(props) {
+      var skill = props.skill
+      var footprint = skill.footprint || {}
+      var structure = skill.structure || {}
+      var headings = Array.isArray(structure.headings) ? structure.headings : []
+      var hints = Array.isArray(skill.triggerHints) ? skill.triggerHints : []
+      var manageable = skill.canToggle === true && (skill.status === 'resident' || skill.status === 'hibernated')
+      var hibernated = skill.status === 'hibernated'
+      var pluginReadonly = skill.canToggle !== true && skill.sourceGroup === 'plugin' && props.canManagePlugin
+      function handleDrawerKeyDown(event) {
+        if (event.key === 'Escape') { props.onClose(); return }
+        if (event.key !== 'Tab' || !props.drawerRef || !props.drawerRef.current) return
+        var nodes = props.drawerRef.current.querySelectorAll('button:not([disabled]), [href], input:not([disabled]), [tabindex]:not([tabindex="-1"])')
+        if (!nodes || !nodes.length) return
+        var first = nodes[0]
+        var last = nodes[nodes.length - 1]
+        if (event.shiftKey && document.activeElement === first) {
+          if (typeof event.preventDefault === 'function') event.preventDefault()
+          last.focus()
+        } else if (!event.shiftKey && document.activeElement === last) {
+          if (typeof event.preventDefault === 'function') event.preventDefault()
+          first.focus()
+        }
       }
-      return h('div', { className: 'ss-sistertabs', role: 'tablist', 'aria-label': '轻装家族面板', onKeyDown: keyDown },
-        h('button', { type: 'button', id: 'ss-main-skills', className: 'ss-sistertab', role: 'tab', 'aria-selected': active === 'skills' ? 'true' : 'false', tabIndex: active === 'skills' ? 0 : -1, onClick: function () { onChange('skills') } }, '技能'),
-        h('button', { type: 'button', id: 'ss-main-sister', className: 'ss-sistertab', role: 'tab', 'aria-selected': active === 'sister' ? 'true' : 'false', tabIndex: active === 'sister' ? 0 : -1, onClick: function () { onChange('sister') } }, '插件 · 姊妹版'))
+      return h('div', { className: 'ss-drawerhost', role: 'presentation', onClick: function (event) { if (event.target === event.currentTarget) props.onClose() } },
+        h('aside', { className: 'ss-drawer', ref: props.drawerRef, role: 'dialog', 'aria-modal': 'true', 'aria-label': skill.name + ' 详情', onKeyDown: handleDrawerKeyDown },
+          h('div', { className: 'ss-drawerhead' },
+            h('div', { style: { flex: '1', minWidth: '0' } },
+              h('h2', null, skill.name),
+              h('div', { className: 'ss-topline', style: { marginTop: '6px' } },
+                h('span', { className: 'ss-sourcebadge' }, skill.sourceLabel || skill.source),
+                h('span', { className: 'ss-status ss-status-' + skill.status }, statusLabel(skill)))),
+            h('button', { type: 'button', className: 'ss-btn ss-btn-small', ref: props.closeRef, onClick: props.onClose, 'aria-label': '关闭详情' }, glyph('close', 14), '关闭')),
+          h('div', { className: 'ss-drawerbody' },
+            h('section', { className: 'ss-drawersection' }, h('h3', null, '完整 description（含 500 字截断点）'), DescriptionDetail(skill)),
+            skill.whenToUse || hints.length ? h('section', { className: 'ss-drawersection' },
+              h('h3', null, '何时使用与触发提示'),
+              skill.whenToUse ? h('p', null, skill.whenToUse) : null,
+              hints.length ? h('ul', { className: 'ss-triggers' }, hints.map(function (hint, index) { return h('li', { key: index }, hint) })) : null) : null,
+            headings.length ? h('section', { className: 'ss-drawersection' }, h('h3', null, 'SKILL.md 章节大纲'), h('ol', { className: 'ss-headings' }, headings.map(function (heading, index) { return h('li', { key: index }, heading) }))) : null,
+            h('section', { className: 'ss-drawersection' },
+              h('h3', null, '双体积明细'),
+              h('dl', { className: 'ss-kv' },
+                h('dt', null, '目录行'), h('dd', null, formatNumber(footprint.residentChars) + ' 字符 / ' + formatTokens(footprint.residentTokens)),
+                h('dt', null, '是否截断'), h('dd', null, footprint.descriptionTruncated === true ? '是：简介超过 500 字，超出部分不进入每轮目录' : '否'),
+                h('dt', null, '正文字符'), h('dd', null, footprint.bodyMeasured === false ? '未测得（不把未知当成 0）' : formatNumber(footprint.bodyChars) + ' 字符 / ' + formatTokens(footprint.bodyTokens)),
+                h('dt', null, '正文字节'), h('dd', null, formatBytes(footprint.bodyBytes)),
+                h('dt', null, '附带资源'), h('dd', null, formatNumber(footprint.extraFileCount) + ' 个文件 / ' + formatBytes(footprint.extraBytes)),
+                h('dt', null, '按需合计'), h('dd', null, formatBytes(footprint.totalOnDemandBytes) + ' · 平时不占每轮上下文'))),
+            h('section', { className: 'ss-drawersection' },
+              h('h3', null, '本地路径'),
+              h('code', { className: 'ss-path', tabIndex: 0 }, skill.path || '无本地文件路径（虚拟或运行时技能）'),
+              h('div', { className: 'ss-sisteractions', style: { marginTop: '8px' } },
+                h('button', { type: 'button', className: 'ss-btn ss-btn-small', onClick: function () { props.onCopy(skill.path || '') } }, glyph('copy', 13), '复制路径'),
+                props.copyStatus ? h('span', { className: 'ss-copystatus', role: 'status' }, props.copyStatus) : null)),
+            skill.canToggle !== true ? h('section', { className: 'ss-drawersection' },
+              h('h3', null, '为什么只读'),
+              h('p', { className: 'ss-readonlynote' }, readOnlyText(skill), skill.ownerPlugin ? ' 对应插件：' + skill.ownerPlugin : ''),
+              pluginReadonly && skill.ownerPlugin ? h('button', { type: 'button', className: 'ss-btn ss-btn-small', onClick: function () { props.onManagePlugin(skill) } }, '去插件页管理') : null) : null,
+            h('section', { className: 'ss-drawersection' },
+              h('h3', null, '元信息'),
+              h('dl', { className: 'ss-kv' },
+                h('dt', null, '结构形态'), h('dd', null, structure.layout || '未知'),
+                h('dt', null, '优先级 rank'), h('dd', null, String(number(skill.rank))),
+                h('dt', null, '文件 SHA-256'), h('dd', null, skill.fileSha256 || '不可用（只读或虚拟技能）'),
+                skill.shadowed ? h(React.Fragment, null, h('dt', null, '遮蔽来源'), h('dd', null, skill.shadowedBy || '更高优先级的同名技能')) : null))),
+          h('div', { className: 'ss-drawerfoot' },
+            manageable ? h('button', { type: 'button', className: 'ss-btn ss-btn-primary', onClick: function () { props.onToggle(skill) }, disabled: Boolean(props.busy) }, hibernated ? '恢复常驻' : '常驻休眠') : null,
+            manageable && !hibernated ? h('span', { className: 'ss-manualnote', style: { alignSelf: 'center' } }, '休眠后仍可 /' + skill.name + ' 唤起') : null,
+            pluginReadonly ? h('button', { type: 'button', className: 'ss-btn ss-btn-primary', onClick: function () { props.onManagePlugin(skill) }, disabled: Boolean(props.busy) }, '去插件管理停用') : null,
+            h('button', { type: 'button', className: 'ss-btn', onClick: props.onClose }, '关闭'))))
     }
 
-    function SisterPage(report, copyStatus, onCopy, onHide) {
-      var host = report && report.host || {}
+    function SisterPage(props) {
+      var host = (props.report && props.report.host) || {}
       var sister = host.sisterPlugin || {}
       var installed = sister.installed === true
       var command = sister.installCommand || 'dsh plugin --profile <你的profile名> add dsh-plugin-slim'
-      var canOpenList = hostCtx && hostCtx.pluginNavigation && typeof hostCtx.pluginNavigation.openList === 'function'
-      var canSelect = hostCtx && hostCtx.layout && typeof hostCtx.layout.selectPanel === 'function'
+      var navigation = getHostService(hostCtx, 'pluginNavigation')
+      var layout = getHostService(hostCtx, 'layout')
+      var canOpenList = Boolean(navigation && typeof navigation.openList === 'function')
+      var canSelect = Boolean(layout && typeof layout.selectPanel === 'function')
       return h('section', { className: 'ss-sister', 'aria-labelledby': 'ss-sister-title' },
-        h('div', { className: 'ss-brandmark' }, renderBrandIcon(React, 23)),
+        h('div', { className: 'ss-brandmark' }, renderBrandIcon(React, 21)),
         h('h2', { id: 'ss-sister-title' }, installed ? '已检测到轻装 · 插件版' : '再补上轻装 · 插件版'),
         installed ? h('p', null, '当前检测到的是尚未支持合并槽位的旧版。升级后，两款轻装会自动合并到同一个侧栏入口与「插件 | 技能」双 Tab，无需手动配置。') : h('p', null, 'dsh-plugin-slim 可盘点 Agent 工具常驻开销，并提供插件休眠管理。它与本工具互补：一个看插件工具，一个看技能双体积。'),
         !installed ? h(React.Fragment, null,
           h('code', { className: 'ss-command', tabIndex: 0 }, command),
           h('div', { className: 'ss-sisteractions' },
-            h('button', { type: 'button', className: 'ss-btn ss-btn-primary', onClick: function () { onCopy(command) } }, '复制安装命令'),
-            canOpenList ? h('button', { type: 'button', className: 'ss-btn', onClick: function () { hostCtx.pluginNavigation.openList() } }, '打开 DSH 插件页') : null,
-            copyStatus ? h('span', { className: 'ss-copystatus', role: 'status' }, copyStatus) : null),
+            h('button', { type: 'button', className: 'ss-btn ss-btn-primary', onClick: function () { props.onCopy(command) } }, '复制安装命令'),
+            canOpenList ? h('button', { type: 'button', className: 'ss-btn', onClick: function () { try { navigation.openList() } catch (_) {} } }, '打开 DSH 插件页') : null,
+            props.copyStatus ? h('span', { className: 'ss-copystatus', role: 'status' }, props.copyStatus) : null),
           h('p', null, '轻装只复制命令，不会替你执行安装，也不会联网。')) : null,
-        installed && canSelect ? h('button', { type: 'button', className: 'ss-btn ss-btn-primary', onClick: function () { hostCtx.layout.selectPanel('plugin-slim') } }, '打开轻装 · 插件版') : null,
-        h('div', { className: 'ss-footeractions' }, h('button', { type: 'button', className: 'ss-btn ss-btn-quiet ss-btn-small', onClick: onHide }, '隐藏此占位标签')))
+        installed && canSelect ? h('button', { type: 'button', className: 'ss-btn ss-btn-primary', onClick: function () { try { layout.selectPanel('plugin-slim') } catch (_) {} } }, '打开轻装 · 插件版') : null,
+        h('div', { className: 'ss-footeractions' }, h('button', { type: 'button', className: 'ss-btn ss-btn-quiet ss-btn-small', onClick: props.onHide }, '隐藏此占位标签')))
     }
 
-    function Footer(sisterTabVisible, embedded, onShowSister) {
+    function Footer(props) {
       return h('footer', { className: 'ss-footer' },
         h('p', null, '只做静态双体积与用途分析，不读取会话正文，不伪造使用次数。休眠只改写 SKILL.md 的 disable-model-invocation；写前快照、冲突保护，支持撤销。tokens 为估算值。'),
         h('div', { className: 'ss-footeractions' },
           h('span', null, '批量写盘共用一个快照，可一次撤销整批操作。'),
-          !embedded && !sisterTabVisible ? h('button', { type: 'button', className: 'ss-btn ss-btn-quiet ss-btn-small', onClick: onShowSister }, '重新显示姊妹标签') : null))
+          !props.embedded && !props.sisterTabVisible ? h('button', { type: 'button', className: 'ss-btn ss-btn-quiet ss-btn-small', onClick: props.onShowSister }, '重新显示姊妹标签') : null))
     }
 
     return function Page(ownerProps) {
       var props = ownerProps || {}
-      var embedded = props.embedded === true
+      var embedded = props.slimEmbedded === true || props.embedded === true
+      var switchTab = typeof props.slimSwitchTab === 'function' ? props.slimSwitchTab : typeof props.switchTab === 'function' ? props.switchTab : null
       var reportState = useState(null), report = reportState[0], setReport = reportState[1]
       var loadingState = useState(true), loading = loadingState[0], setLoading = loadingState[1]
       var loadErrorState = useState(null), loadError = loadErrorState[0], setLoadError = loadErrorState[1]
@@ -323,6 +619,7 @@
       var feedbackState = useState(null), feedback = feedbackState[0], setFeedback = feedbackState[1]
       var filterState = useState('all'), filter = filterState[0], setFilter = filterState[1]
       var sourceState = useState('all'), source = sourceState[0], setSource = sourceState[1]
+      var sortState = useState('resident'), sortKey = sortState[0], setSortKey = sortState[1]
       var queryState = useState(''), query = queryState[0], setQuery = queryState[1]
       var selectedState = useState({}), selected = selectedState[0], setSelected = selectedState[1]
       var confirmState = useState(''), batchConfirm = confirmState[0], setBatchConfirm = confirmState[1]
@@ -331,14 +628,39 @@
         try { return localStorage.getItem(HIDE_SISTER_KEY) !== '1' } catch (_) { return true }
       }), sisterTabVisible = sisterVisibleState[0], setSisterTabVisible = sisterVisibleState[1]
       var copyState = useState(''), copyStatus = copyState[0], setCopyStatus = copyState[1]
+      var drawerState = useState(''), drawerId = drawerState[0], setDrawerId = drawerState[1]
       var alive = useRef(true), requestSerial = useRef(0), feedbackRef = useRef(null), errorRef = useRef(null)
+      var retryTimer = useRef(null), registryRetried = useRef(false), drawerCloseRef = useRef(null), drawerRef = useRef(null), drawerTriggerRef = useRef(null)
 
-      function loadReport() {
+      function clearRetry() {
+        if (retryTimer.current !== null) {
+          clearTimeout(retryTimer.current)
+          retryTimer.current = null
+        }
+      }
+
+      function scheduleRegistryRetry(data) {
+        var host = data && data.host
+        if (!host || host.registryAvailable === false || host.registryComplete !== false) return
+        if (registryRetried.current) return
+        registryRetried.current = true
+        retryTimer.current = setTimeout(function () {
+          retryTimer.current = null
+          if (!alive.current) return
+          loadReport({ keepSelection: true })
+        }, REGISTRY_RETRY_MS)
+      }
+
+      function loadReport(options) {
+        var opts = options || {}
         var serial = ++requestSerial.current
+        clearRetry()
         setLoading(true); setLoadError(null)
         request('report').then(function (data) {
           if (!alive.current || serial !== requestSerial.current) return
-          setReport(data); setLoading(false); setSelected({}); setBatchConfirm(''); setActionError(null)
+          setReport(data); setLoading(false); setActionError(null)
+          if (!opts.keepSelection) { setSelected({}); setBatchConfirm('') }
+          scheduleRegistryRetry(data)
         }).catch(function (error) {
           if (!alive.current || serial !== requestSerial.current) return
           setLoadError(error); setLoading(false)
@@ -347,25 +669,61 @@
 
       useEffect(function () {
         alive.current = true
-        loadReport()
-        return function () { alive.current = false; requestSerial.current += 1 }
+        loadReport({})
+        return function () {
+          alive.current = false
+          requestSerial.current += 1
+          clearRetry()
+        }
       }, [])
+
       useEffect(function () {
         var node = feedback ? feedbackRef.current : actionError ? errorRef.current : null
         if (node && typeof node.focus === 'function') node.focus()
       }, [feedback, actionError])
 
+      function openDetail(id) {
+        if (typeof document !== 'undefined' && document.activeElement) drawerTriggerRef.current = document.activeElement
+        setCopyStatus('')
+        setDrawerId(id)
+      }
+
+      function closeDetail() {
+        setDrawerId('')
+        setCopyStatus('')
+        var trigger = drawerTriggerRef.current
+        drawerTriggerRef.current = null
+        if (trigger && typeof trigger.focus === 'function') {
+          try { trigger.focus() } catch (_) {}
+        }
+      }
+
+      useEffect(function () {
+        if (!drawerId) return undefined
+        var node = drawerCloseRef.current
+        if (node && typeof node.focus === 'function') { try { node.focus() } catch (_) {} }
+        function onKey(event) { if (event.key === 'Escape') closeDetail() }
+        if (typeof document !== 'undefined' && document.addEventListener) document.addEventListener('keydown', onKey)
+        return function () { if (typeof document !== 'undefined' && document.removeEventListener) document.removeEventListener('keydown', onKey) }
+      }, [drawerId])
+
       function refresh() {
-        setFeedback(null); setCopyStatus(''); setActionError(null); loadReport()
+        registryRetried.current = false
+        setFeedback(null); setCopyStatus(''); setActionError(null)
+        loadReport({})
       }
 
       function operate(kind, payload, busyKey) {
         if (busy) return
         requestSerial.current += 1
+        clearRetry()
         setBusy(busyKey); setActionError(null); setFeedback(null); setLoading(false)
         request(kind, { method: 'POST', body: JSON.stringify(payload) }).then(function (data) {
           if (!alive.current) return
-          if (data.report) setReport(data.report)
+          if (data.report) {
+            setReport(data.report)
+            scheduleRegistryRetry(data.report)
+          }
           var message = '操作已完成'
           if (kind === 'toggle' && data.applied) message = data.changed === false ? data.applied.name + ' 本来就是这个状态，无需写入' : data.applied.name + (data.applied.hibernated ? ' 已常驻休眠，仍可 /' + data.applied.name + ' 手动调用' : ' 已恢复每轮常驻')
           else if (kind === 'batch-toggle') message = (payload.hibernated ? '已批量常驻休眠 ' : '已批量恢复常驻 ') + formatNumber(data.changedCount) + ' 个技能'
@@ -386,11 +744,11 @@
         operate('undo', snapshotId ? { snapshotId: snapshotId } : {}, 'undo')
       }
 
-      function copyCommand(command) {
+      function copyText(text, label) {
         function fallbackCopy() {
           if (typeof document !== 'undefined' && document.body && typeof document.execCommand === 'function') {
             var textarea = document.createElement('textarea')
-            textarea.value = command
+            textarea.value = text
             textarea.setAttribute('readonly', '')
             textarea.style.position = 'fixed'
             textarea.style.opacity = '0'
@@ -399,13 +757,14 @@
             var copied = false
             try { copied = document.execCommand('copy') } catch (_) {}
             document.body.removeChild(textarea)
-            setCopyStatus(copied ? '安装命令已复制' : '复制失败，请手动选中命令复制')
+            setCopyStatus(copied ? label + '已复制' : '复制失败，请手动选中复制')
             return
           }
-          setCopyStatus('请手动选中上方命令复制')
+          setCopyStatus('请手动选中上方内容复制')
         }
+        if (!text) { setCopyStatus('没有可复制的内容'); return }
         if (typeof navigator !== 'undefined' && navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
-          navigator.clipboard.writeText(command).then(function () { setCopyStatus('安装命令已复制') }).catch(fallbackCopy)
+          navigator.clipboard.writeText(text).then(function () { setCopyStatus(label + '已复制') }).catch(fallbackCopy)
         } else fallbackCopy()
       }
 
@@ -419,28 +778,32 @@
         setSisterTabVisible(true)
       }
 
-      function managePlugin() {
-        if (embedded && typeof props.switchTab === 'function') {
-          props.switchTab('plugins')
+      /* 跨插件嵌入协议 v1：嵌入态回传 ownerPlugin，独立态按优先级引导。 */
+      function managePlugin(skill) {
+        var ownerPlugin = skill && skill.ownerPlugin ? skill.ownerPlugin : null
+        if (drawerId) closeDetail()
+        if (embedded) {
+          if (switchTab) {
+            try { switchTab('plugins', ownerPlugin ? { ownerPlugin: ownerPlugin } : {}) } catch (_) {}
+          }
           return
         }
-        var installed = report && report.host && report.host.sisterPlugin && report.host.sisterPlugin.installed === true
-        if (!embedded && installed && hostCtx && hostCtx.layout && typeof hostCtx.layout.selectPanel === 'function') {
-          hostCtx.layout.selectPanel('plugin-slim')
-          return
-        }
-        if (!embedded) {
-          if (sisterTabVisible) {
-            setTopTab('sister')
-            return
+        var installed = Boolean(report && report.host && report.host.sisterPlugin && report.host.sisterPlugin.installed === true)
+        if (installed) {
+          var layout = getHostService(hostCtx, 'layout')
+          if (layout && typeof layout.selectPanel === 'function') {
+            try { layout.selectPanel('plugin-slim'); return } catch (_) {}
           }
-          if (hostCtx && hostCtx.pluginNavigation && typeof hostCtx.pluginNavigation.openList === 'function') {
-            hostCtx.pluginNavigation.openList()
-            return
-          }
-          showSister()
-          setTopTab('sister')
         }
+        var navigation = getHostService(hostCtx, 'pluginNavigation')
+        if (ownerPlugin && navigation && typeof navigation.openBundle === 'function') {
+          try { navigation.openBundle(ownerPlugin); return } catch (_) {}
+        }
+        if (sisterTabVisible) { setTopTab('sister'); return }
+        if (navigation && typeof navigation.openList === 'function') {
+          try { navigation.openList(); return } catch (_) {}
+        }
+        showSister(); setTopTab('sister')
       }
 
       var skills = useMemo(function () { return report && Array.isArray(report.skills) ? report.skills : [] }, [report])
@@ -454,31 +817,29 @@
           shadowed: skills.filter(function (skill) { return skill.status === 'shadowed' }).length,
         }
       }, [skills])
+      var filters = useMemo(function () { return visibleFiltersForCounts(counts, filter) }, [counts, filter])
       var visible = useMemo(function () {
-        var needle = query.trim().toLocaleLowerCase()
-        return skills.filter(function (skill) {
-          var filterMatch = filter === 'all' || (filter === 'truncated' ? skill.shadowed !== true && skill.footprint && skill.footprint.descriptionTruncated === true : skill.status === filter)
-          var sourceMatch = source === 'all' || skill.sourceGroup === source
-          if (!filterMatch || !sourceMatch) return false
-          if (!needle) return true
-          var haystack = [skill.name, skill.purpose, skill.description, skill.sourceLabel, skill.source].concat(Array.isArray(skill.badges) ? skill.badges : []).join(' ').toLocaleLowerCase()
-          return haystack.indexOf(needle) !== -1
-        })
-      }, [skills, filter, source, query])
+        return sortSkills(filterSkills(skills, { filter: filter, source: source, query: query }), sortKey)
+      }, [skills, filter, source, query, sortKey])
       var chosen = useMemo(function () {
         return skills.filter(function (skill) { return selected[skill.id] === true && skill.canToggle === true && (skill.status === 'resident' || skill.status === 'hibernated') })
       }, [skills, selected])
+      var delta = useMemo(function () { return computeSelectionDelta(chosen) }, [chosen])
       var confirmTargets = chosen.filter(function (skill) { return batchConfirm === 'hibernate' ? skill.status === 'resident' : skill.status === 'hibernated' })
       var activeFilter = FILTERS.filter(function (item) { return item.id === filter })[0] || FILTERS[0]
       var initialFailure = !report && !loading && loadError
+      var registryPending = Boolean(report && report.host && report.host.registryAvailable !== false && report.host.registryComplete === false)
+      var canManagePlugin = !embedded || Boolean(switchTab)
+      var drawerSkill = drawerId ? skills.filter(function (skill) { return skill.id === drawerId })[0] || null : null
 
       function tabKeyDown(event, index) {
         if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
-        event.preventDefault()
-        var next = (index + (event.key === 'ArrowRight' ? 1 : -1) + FILTERS.length) % FILTERS.length
-        setFilter(FILTERS[next].id); setBatchConfirm('')
+        if (typeof event.preventDefault === 'function') event.preventDefault()
+        var next = (index + (event.key === 'ArrowRight' ? 1 : -1) + filters.length) % filters.length
+        if (!filters[next]) return
+        setFilter(filters[next].id); setBatchConfirm('')
         if (typeof document !== 'undefined') {
-          var tab = document.getElementById('ss-tab-' + FILTERS[next].id)
+          var tab = document.getElementById('ss-tab-' + filters[next].id)
           if (tab && typeof tab.focus === 'function') tab.focus()
         }
       }
@@ -490,42 +851,91 @@
       }
 
       function runBatch() {
-        var hibernated = batchConfirm === 'hibernate'
-        operate('batch-toggle', { ids: confirmTargets.map(function (skill) { return skill.id }), hibernated: hibernated }, 'batch')
+        operate('batch-toggle', { ids: confirmTargets.map(function (skill) { return skill.id }), hibernated: batchConfirm === 'hibernate' }, 'batch')
       }
 
-      return h('main', { className: 'ss-root' },
-        Header(report, loading, busy, refresh, function () { undo(null) }),
-        !embedded && sisterTabVisible ? SisterTabs(topTab, function (next) { setTopTab(next); setActionError(null); setFeedback(null) }) : null,
-        !embedded && topTab === 'sister' && sisterTabVisible ? h(React.Fragment, null,
-          SisterPage(report, copyStatus, copyCommand, hideSister), Footer(sisterTabVisible, embedded, showSister)) : h(React.Fragment, null,
-          loadError && report ? h('div', { className: 'ss-banner ss-banner-error', role: 'alert' }, h('div', { className: 'ss-banner-body' }, h('div', { className: 'ss-banner-title' }, '重新体检失败'), h('div', { className: 'ss-banner-hint' }, readableError(loadError))), h('button', { type: 'button', className: 'ss-btn ss-btn-small', onClick: refresh }, '重试')) : null,
-          actionError ? ErrorBanner(actionError, loading, busy, refresh, function () { setActionError(null) }, errorRef) : null,
-          feedback ? h('div', { className: 'ss-banner ss-banner-success', role: 'status', ref: feedbackRef, tabIndex: -1 }, glyph('check', 17), h('div', { className: 'ss-banner-body' }, h('div', { className: 'ss-banner-title' }, feedback.message), feedback.hint ? h('div', { className: 'ss-banner-hint' }, feedback.hint) : null), feedback.snapshotId ? h('button', { type: 'button', className: 'ss-btn ss-btn-small', onClick: function () { undo(feedback.snapshotId) }, disabled: Boolean(busy) }, '撤销') : null, h('button', { type: 'button', className: 'ss-btn ss-btn-small', onClick: function () { setFeedback(null) }, 'aria-label': '关闭操作成功提示' }, '关闭')) : null,
-          loading && !report ? LoadingHero() : null,
-          initialFailure ? h('section', { className: 'ss-hero' }, h('div', { className: 'ss-herobody' }, h('div', { className: 'ss-eyebrow' }, '暂时无法完成体检'), h('p', { className: 'ss-conclusion' }, '没有拿到技能报告，也未修改任何文件。'), h('p', { className: 'ss-heronote' }, readableError(loadError)), h('div', { className: 'ss-sisteractions' }, h('button', { type: 'button', className: 'ss-btn ss-btn-primary', onClick: refresh }, '重新体检')))) : null,
-          report ? h(React.Fragment, null,
-            Hero(report, function () { setFilter('truncated'); setSource('all'); setQuery(''); setTopTab('skills') }),
-            Array.isArray(report.warnings) && report.warnings.length ? h('details', { className: 'ss-details' }, h('summary', null, '体检附带 ' + report.warnings.length + ' 条说明'), h('div', { className: 'ss-detailsbody' }, h('ul', { className: 'ss-warninglist' }, report.warnings.map(function (warning, index) { return h('li', { key: index }, String(warning)) })))) : null,
-            h('section', { 'aria-labelledby': 'ss-list-title' },
-              h('div', { className: 'ss-listhead' }, h('div', null, h('h2', { className: 'ss-sectiontitle', id: 'ss-list-title' }, '技能清单'), h('p', { className: 'ss-sectionnote' }, '共 ' + formatNumber(skills.length) + ' 个 · 当前显示 ' + formatNumber(visible.length) + ' 个 · 点击卡片底部可查看完整静态详情')), h('label', { className: 'ss-search' }, glyph('search', 15), h('input', { type: 'search', value: query, placeholder: '搜索技能、用途、来源或标签', 'aria-label': '搜索技能、用途、来源或标签', onChange: function (event) { setQuery(event.target.value) } }))),
-              h('div', { className: 'ss-tabs', role: 'tablist', 'aria-label': '按状态筛选技能' }, FILTERS.map(function (item, index) {
-                return h('button', { key: item.id, id: 'ss-tab-' + item.id, type: 'button', className: 'ss-tab', role: 'tab', 'aria-selected': filter === item.id ? 'true' : 'false', 'aria-controls': 'ss-tabpanel', tabIndex: filter === item.id ? 0 : -1, onClick: function () { setFilter(item.id); setBatchConfirm('') }, onKeyDown: function (event) { tabKeyDown(event, index) } }, item.label, h('span', { className: 'ss-count' }, counts[item.id]))
-              })),
-              h('div', { className: 'ss-sources', 'aria-label': '按来源筛选技能' }, SOURCES.map(function (item) { return h('button', { key: item.id, type: 'button', className: 'ss-source', 'aria-pressed': source === item.id ? 'true' : 'false', onClick: function () { setSource(item.id); setBatchConfirm('') } }, item.label) }))),
-            chosen.length ? h('div', { className: 'ss-batch', role: 'region', 'aria-label': '批量操作' },
-              h('span', { className: 'ss-batch-label' }, '已选 ' + chosen.length + ' 个本地可写技能'),
-              chosen.some(function (skill) { return skill.status === 'resident' }) ? h('button', { type: 'button', className: 'ss-btn ss-btn-small', disabled: Boolean(busy), onClick: function () { setBatchConfirm('hibernate') } }, '批量常驻休眠') : null,
-              chosen.some(function (skill) { return skill.status === 'hibernated' }) ? h('button', { type: 'button', className: 'ss-btn ss-btn-small', disabled: Boolean(busy), onClick: function () { setBatchConfirm('restore') } }, '批量恢复常驻') : null,
-              h('button', { type: 'button', className: 'ss-btn ss-btn-quiet ss-btn-small', disabled: Boolean(busy), onClick: function () { setSelected({}); setBatchConfirm('') } }, '清空选择'),
-              batchConfirm ? h('div', { className: 'ss-confirm', role: 'group' },
-                h('p', null, h('strong', null, batchConfirm === 'hibernate' ? '确认批量常驻休眠？' : '确认批量恢复常驻？'), ' 将处理 ' + confirmTargets.length + ' 个技能：' + confirmTargets.map(function (skill) { return skill.name }).join('、')),
-                h('p', null, batchConfirm === 'hibernate' ? '休眠后每轮目录开销为 0，仍可用 /技能名 手动唤起；不会删除文件。整批只生成一个快照。' : '恢复后技能会重新进入每轮技能目录。整批只生成一个快照。'),
-                h('div', { className: 'ss-confirmactions' }, h('button', { type: 'button', className: 'ss-btn ss-btn-primary ss-btn-small', onClick: runBatch, disabled: Boolean(busy) || confirmTargets.length === 0 }, busy === 'batch' ? '写入中…' : '确认执行'), h('button', { type: 'button', className: 'ss-btn ss-btn-small', onClick: function () { setBatchConfirm('') }, disabled: Boolean(busy) }, '取消'))) : null) : null,
-            h('div', { className: 'ss-skills', id: 'ss-tabpanel', role: 'tabpanel', 'aria-labelledby': 'ss-tab-' + filter }, visible.length ? visible.map(function (skill) {
-              return SkillCard(skill, selected[skill.id] === true, busy, selectSkill, toggleSkill, managePlugin)
-            }) : h('div', { className: 'ss-empty' }, h('strong', null, query.trim() ? '没有找到匹配的技能' : '「' + activeFilter.label + '」分类现在是空的'), query.trim() ? '可清空搜索或切换来源、状态筛选。' : '切到「全部」查看其他技能。')),
-            Footer(sisterTabVisible, embedded, showSister)) : null))
+      function quickFilter(id) {
+        setFilter(id); setSource('all'); setQuery(''); setTopTab('skills'); setBatchConfirm('')
+      }
+
+      var batchDeltaText = delta.hibernateCount > 0 && delta.restoreCount === 0
+        ? '预计每轮省下 ' + formatTokens(delta.savedTokens)
+        : delta.restoreCount > 0 && delta.hibernateCount === 0
+          ? '预计每轮增加 ' + formatTokens(delta.addedTokens)
+          : '休眠省 ' + formatTokens(delta.savedTokens) + ' · 恢复增 ' + formatTokens(delta.addedTokens)
+
+      var body = h('div', { className: 'ss-shell-body' },
+        h('div', { className: 'ss-shell-body-inner' },
+          !embedded && topTab === 'sister' && sisterTabVisible ? h(React.Fragment, null,
+            SisterPage({ report: report, copyStatus: copyStatus, onCopy: function (text) { copyText(text, '安装命令') }, onHide: hideSister }),
+            Footer({ sisterTabVisible: sisterTabVisible, embedded: embedded, onShowSister: showSister })) : h(React.Fragment, null,
+            registryPending ? h('div', { className: 'ss-registry', role: 'status' },
+              h('span', null, h('strong', null, '技能注册表仍在初始化'), '，当前清单可能还不完整。轻装会自动重拉一次，也可以立即手动重试。'),
+              h('button', { type: 'button', className: 'ss-btn ss-btn-small', onClick: refresh, disabled: loading || Boolean(busy) }, glyph('refresh', 13), loading ? '重拉中…' : '立即重新体检')) : null,
+            loadError && report ? h('div', { className: 'ss-banner ss-banner-error', role: 'alert' },
+              h('div', { className: 'ss-banner-body' }, h('div', { className: 'ss-banner-title' }, '重新体检失败'), h('div', { className: 'ss-banner-hint' }, readableError(loadError))),
+              h('button', { type: 'button', className: 'ss-btn ss-btn-small', onClick: refresh }, '重试')) : null,
+            actionError ? ErrorBanner({ error: actionError, loading: loading, busy: busy, onRefresh: refresh, onClose: function () { setActionError(null) }, bannerRef: errorRef }) : null,
+            feedback ? h('div', { className: 'ss-banner ss-banner-success', role: 'status', ref: feedbackRef, tabIndex: -1 },
+              glyph('check', 17),
+              h('div', { className: 'ss-banner-body' }, h('div', { className: 'ss-banner-title' }, feedback.message), feedback.hint ? h('div', { className: 'ss-banner-hint' }, feedback.hint) : null),
+              feedback.snapshotId ? h('button', { type: 'button', className: 'ss-btn ss-btn-small', onClick: function () { undo(feedback.snapshotId) }, disabled: Boolean(busy) }, '撤销') : null,
+              h('button', { type: 'button', className: 'ss-btn ss-btn-small', onClick: function () { setFeedback(null) }, 'aria-label': '关闭操作成功提示' }, '关闭')) : null,
+            loading && !report ? LoadingHero() : null,
+            initialFailure ? h('section', { className: 'ss-hero' }, h('div', { className: 'ss-herobody' },
+              h('div', { className: 'ss-eyebrow' }, '暂时无法完成体检'),
+              h('p', { className: 'ss-conclusion' }, '没有拿到技能报告，也未修改任何文件。'),
+              h('p', { className: 'ss-heronote' }, readableError(loadError)),
+              h('div', { className: 'ss-sisteractions', style: { marginTop: '12px' } }, h('button', { type: 'button', className: 'ss-btn ss-btn-primary', onClick: refresh }, '重新体检')))) : null,
+            report ? h(React.Fragment, null,
+              Hero({ report: report, onQuickFilter: quickFilter }),
+              Array.isArray(report.warnings) && report.warnings.length ? h('details', { className: 'ss-banner' },
+                h('summary', null, '体检附带 ' + report.warnings.length + ' 条说明'),
+                h('div', { className: 'ss-banner-body' }, h('ul', { className: 'ss-headings' }, report.warnings.map(function (warning, index) { return h('li', { key: index }, String(warning)) })))) : null,
+              h('section', { className: 'ss-toolbar', 'aria-label': '技能清单工具条' },
+                h('div', { className: 'ss-toolrow' },
+                  h('label', { className: 'ss-search' }, glyph('search', 15),
+                    h('input', { type: 'search', value: query, placeholder: '搜索技能、用途、来源或标签', 'aria-label': '搜索技能、用途、来源或标签', onChange: function (event) { setQuery(event.target.value) } })),
+                  h('div', { className: 'ss-sorts', role: 'group', 'aria-label': '排序方式' }, SORT_OPTIONS.map(function (item) {
+                    return h('button', { key: item.id, type: 'button', className: 'ss-sort', 'aria-pressed': sortKey === item.id ? 'true' : 'false', onClick: function () { setSortKey(item.id) } }, item.label)
+                  }))),
+                h('div', { className: 'ss-toolrow' },
+                  h('div', { className: 'ss-tabs', role: 'tablist', 'aria-label': '按状态筛选技能' }, filters.map(function (item, index) {
+                    return h('button', { key: item.id, id: 'ss-tab-' + item.id, type: 'button', className: 'ss-tab', role: 'tab', 'aria-selected': filter === item.id ? 'true' : 'false', 'aria-controls': 'ss-tabpanel', tabIndex: filter === item.id ? 0 : -1, onClick: function () { setFilter(item.id); setBatchConfirm('') }, onKeyDown: function (event) { tabKeyDown(event, index) } }, item.label, h('span', { className: 'ss-count' }, counts[item.id]))
+                  }))),
+                h('div', { className: 'ss-toolrow' },
+                  h('div', { className: 'ss-sources', role: 'group', 'aria-label': '按来源筛选技能' }, SOURCES.map(function (item) {
+                    return h('button', { key: item.id, type: 'button', className: 'ss-source', 'aria-pressed': source === item.id ? 'true' : 'false', onClick: function () { setSource(item.id); setBatchConfirm('') } }, item.label)
+                  })),
+                  h('span', { className: 'ss-pill' }, '共 ' + formatNumber(skills.length) + ' 个 · 显示 ' + formatNumber(visible.length) + ' 个'))),
+              chosen.length ? h('div', { className: 'ss-batch', role: 'region', 'aria-label': '批量减负' },
+                h('span', { className: 'ss-batch-label' }, '已选 ' + chosen.length + ' 个本地可写技能 · ', h('span', { className: 'ss-batch-delta' }, batchDeltaText)),
+                chosen.some(function (skill) { return skill.status === 'resident' }) ? h('button', { type: 'button', className: 'ss-btn ss-btn-small', disabled: Boolean(busy), onClick: function () { setBatchConfirm('hibernate') } }, '批量常驻休眠') : null,
+                chosen.some(function (skill) { return skill.status === 'hibernated' }) ? h('button', { type: 'button', className: 'ss-btn ss-btn-small', disabled: Boolean(busy), onClick: function () { setBatchConfirm('restore') } }, '批量恢复常驻') : null,
+                h('button', { type: 'button', className: 'ss-btn ss-btn-quiet ss-btn-small', disabled: Boolean(busy), onClick: function () { setSelected({}); setBatchConfirm('') } }, '清空选择'),
+                batchConfirm ? h('div', { className: 'ss-confirm', role: 'group' },
+                  h('p', null, h('strong', null, batchConfirm === 'hibernate' ? '确认批量常驻休眠？' : '确认批量恢复常驻？'), ' 将处理 ' + confirmTargets.length + ' 个技能：' + confirmTargets.map(function (skill) { return skill.name }).join('、')),
+                  h('p', null, batchConfirm === 'hibernate' ? '休眠后每轮目录开销为 0，仍可用 /技能名 手动唤起；不会删除文件。整批只生成一个快照，可一次撤销。' : '恢复后技能会重新进入每轮技能目录。整批只生成一个快照，可一次撤销。'),
+                  h('div', { className: 'ss-confirmactions' },
+                    h('button', { type: 'button', className: 'ss-btn ss-btn-primary ss-btn-small', onClick: runBatch, disabled: Boolean(busy) || confirmTargets.length === 0 }, busy === 'batch' ? '写入中…' : '确认执行'),
+                    h('button', { type: 'button', className: 'ss-btn ss-btn-small', onClick: function () { setBatchConfirm('') }, disabled: Boolean(busy) }, '取消'))) : null) : null,
+              h('div', { className: 'ss-skills', id: 'ss-tabpanel', role: 'tabpanel', 'aria-labelledby': 'ss-tab-' + filter }, visible.length ? visible.map(function (skill) {
+                return SkillCard({ skill: skill, selected: selected[skill.id] === true, busy: busy, canManagePlugin: canManagePlugin, onSelect: selectSkill, onToggle: toggleSkill, onManagePlugin: managePlugin, onOpenDetail: openDetail })
+              }) : h('div', { className: 'ss-empty' }, h('strong', null, query.trim() ? '没有找到匹配的技能' : '「' + activeFilter.label + '」分类现在是空的'), query.trim() ? '可清空搜索或切换来源、状态筛选。' : '切到「全部」查看其他技能。')),
+              Footer({ sisterTabVisible: sisterTabVisible, embedded: embedded, onShowSister: showSister })) : null)))
+
+      return h(React.Fragment, null,
+        h('main', { className: 'ss-root' + (embedded ? ' ss-embedded' : '') },
+          h('div', { className: 'ss-shell-top' }, ShellTop({
+            report: report, loading: loading, busy: busy, embedded: embedded, topTab: topTab, sisterTabVisible: sisterTabVisible,
+            registryPending: registryPending, onRefresh: refresh, onUndo: function () { undo(null) }, onTopTab: function (next) { setTopTab(next); setActionError(null); setFeedback(null) },
+          })),
+          body),
+        drawerSkill ? SkillDetailDrawer({
+          skill: drawerSkill, busy: busy, canManagePlugin: canManagePlugin, closeRef: drawerCloseRef, drawerRef: drawerRef, copyStatus: copyStatus,
+          onClose: closeDetail, onToggle: toggleSkill, onManagePlugin: managePlugin,
+          onCopy: function (text) { copyText(text, '路径') },
+        }) : null)
     }
   }
 
@@ -540,12 +950,27 @@
         }
         ensureStyle()
         var Page = createPage(React, ctx)
-        function StandaloneSkillPage(props) { return Page(Object.assign({}, props, { embedded: false })) }
-        function EmbeddedSkillPage(props) { return Page(Object.assign({}, props, { embedded: true })) }
+        function StandaloneSkillPage(props) { return Page(Object.assign({}, props, { slimEmbedded: false })) }
+        function EmbeddedSkillPage(props) { return Page(Object.assign({}, props, { slimEmbedded: true })) }
         var standaloneDisposers = []
         var mergeDisposer = null
         var mergedActive = false
         var stopped = false
+
+        function selectPluginPanelIfViewingSelf() {
+          try {
+            var layout = getHostService(ctx, 'layout')
+            if (!layout || typeof layout.selectPanel !== 'function') return
+            var activeId = null
+            if (layout.panelInfo && typeof layout.panelInfo.getSnapshot === 'function') {
+              var snap = layout.panelInfo.getSnapshot()
+              activeId = snap && snap.activePanelId
+            } else if (typeof layout.activePanelId === 'string') {
+              activeId = layout.activePanelId
+            }
+            if (activeId === PANEL_ID) layout.selectPanel('plugin-slim')
+          } catch (_) {}
+        }
 
         function disposeStandalone() {
           standaloneDisposers.forEach(function (dispose) {
@@ -573,23 +998,31 @@
 
         try {
           mergeDisposer = ctx.slots.inject(SLOT_SLIM_TABS, function () {
-            mergedActive = true
-            disposeStandalone()
-            var unregister = null
             try {
-              unregister = ctx.slots.register({ name: SLOT_SLIM_TABS, id: 'skills', order: 20, label: function () { return '技能' } }, EmbeddedSkillPage)
+              var hadStandalone = standaloneDisposers.length > 0
+              mergedActive = true
+              disposeStandalone()
+              var unregister = null
+              try {
+                unregister = ctx.slots.register({ name: SLOT_SLIM_TABS, id: 'skills', order: 20, label: function () { return '技能' } }, EmbeddedSkillPage)
+              } catch (error) {
+                mergedActive = false
+                mountStandalone()
+                console.warn('[skill-slim] merged tab registration failed', error)
+                return function () {}
+              }
+              if (hadStandalone) selectPluginPanelIfViewingSelf()
+              return function () {
+                if (typeof unregister === 'function') {
+                  try { unregister() } catch (_) {}
+                }
+                mergedActive = false
+                mountStandalone()
+              }
             } catch (error) {
               mergedActive = false
-              mountStandalone()
-              console.warn('[skill-slim] merged tab registration failed', error)
+              console.warn('[skill-slim] merged slot callback failed', error)
               return function () {}
-            }
-            return function () {
-              if (typeof unregister === 'function') {
-                try { unregister() } catch (_) {}
-              }
-              mergedActive = false
-              mountStandalone()
             }
           })
         } catch (error) {
@@ -614,6 +1047,28 @@
         })
       },
     }
+  }
+
+  if (typeof window !== 'undefined') {
+    /* 只读纯函数测试钩子：不暴露任何写盘或改宿主状态的能力。 */
+    try {
+      var frozenTheme = Object.freeze({ light: Object.freeze(Object.assign({}, THEME_VARS.light)), dark: Object.freeze(Object.assign({}, THEME_VARS.dark)) })
+      var frozenSorts = Object.freeze(SORT_OPTIONS.map(function (item) { return Object.freeze(Object.assign({}, item)) }))
+      window.__skillSlimTestExports = Object.freeze({
+        THEME_VARS: frozenTheme,
+        STYLE_TEXT: STYLE_TEXT,
+        SORT_OPTIONS: frozenSorts,
+        normalizeSort: normalizeSort,
+        classifyHttpFailure: classifyHttpFailure,
+        errorTitle: errorTitle,
+        errorHint: errorHint,
+        isSafeUnchangedWriteError: isSafeUnchangedWriteError,
+        filterSkills: filterSkills,
+        sortSkills: sortSkills,
+        computeSelectionDelta: computeSelectionDelta,
+        visibleFiltersForCounts: visibleFiltersForCounts,
+      })
+    } catch (_) {}
   }
 
   if (typeof window !== 'undefined' && window.__ModuleLoader__ && typeof window.__ModuleLoader__.load === 'function') {

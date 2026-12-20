@@ -1,9 +1,10 @@
 # 当前交接（HANDOFF）
 
 > 本文件是 `dsh-skill-slim`（轻装 · 技能）的**最新交接入口**，用于接续 2026-12-20 在 `dsh-plugin-slim` 仓完成的路线拍板与 DSH 0.3 实测结论。
-> 历史立项交接见 `docs/archive/CONTROL_TOWER_HANDOFF_2026-12-08.md`，原始规格见 `docs/HANDOFF_SPEC.md`（注意：原规格基于 DSH `0.2.2-rc.5`，DSH `0.3.x` 差异以下文实测为准）。
+> **当前活路线图与嵌入协议 v1**：见 [docs/ROADMAP.md](./ROADMAP.md)（已落盘 M1 摸底结论、一步到位工作台 + 主题色区分与 M2–M5 里程碑）。
+> 历史立项交接见 `docs/archive/CONTROL_TOWER_HANDOFF_2026-12-08.md`，原始规格见 `docs/HANDOFF_SPEC.md`（注意：原规格基于 DSH `0.2.2-rc.5`，DSH `0.3.x` 差异以本文件与 `docs/ROADMAP.md` 实测为准）。
 
-最后更新：2026-12-20
+最后更新：2026-12-21
 
 ---
 
@@ -24,10 +25,10 @@
 
 | 项 | 现状 |
 |---|---|
-| 单测门禁 | `node scripts/verify.cjs` exit 0：91 项单测（89 通过 / 0 失败 / 2 因 Windows 符号链接权限跳过），禁用模式 0 命中 |
+| 单测门禁 | `npm run verify` exit 0：23 文件语法通过、禁用模式 0 命中、**95 项单测（93 通过 / 0 失败 / 2 因 Windows 符号链接权限跳过）**，含新增 `test/client.test.js` |
 | 真机冒烟 | `node scripts/smoke-dsh.mjs --dsh "F:\DSH_offical\resources\runtime\cli\bin\dsh.cmd" --require-dsh` exit 0：隔离 `$DSH_HOME` 下 DSH `0.3.0-rc.4` **27/27 项全通过**（首次即 `complete=true`、9 条技能全齐、0 告警、休眠/3s 热更新复核/409 冲突/逐字节撤销全通） |
-| 宿主契约 | 后端已完成 DSH `0.3.0-rc.4` 适配（`ctx.inject(['skills'])` / `agentPresets.acquireScope` 租约释放 / `SkillSummary.invocation` / `complete: false` 短退避重试 / 写路由 `auth: 'required'` + `403 HOST_IDENTITY_UNVERIFIED` 宿主身份门禁） |
-| 打包清单 | `npm pack --dry-run` 精确 15 个文件（72.3 kB，`scripts/smoke-dsh.mjs` 不打入） |
+| 宿主契约 | 后端已完成 DSH `0.3.0-rc.4` 适配；前端已完成 M2 需求驱动重构（D1 暮山兰紫 × 叶与星芒、`SkillDetailDrawer` 兄弟节点挂载、定高容器防坍缩、`registryComplete: false` 自动重拉、0.3 门禁错误码诚实分级、嵌入协议 v1 兼容），并通过 DeepSeek 独立只读审计 + 真实浏览器 760px 定高视口 7 项实测 |
+| 打包清单 | `npm pack --dry-run` 精确 15 个文件（78.9 kB，`scripts/smoke-dsh.mjs` 与 `test/` 不打入） |
 | Git 与远端 | 已推送 `origin/master`（`https://github.com/fanyingnie2163663/dsh-skill-slim`），历史任务单与回执均已归档至 `docs/archive/` |
 | 已实现核心 | 双通道扫描、八档来源优先级、同名遮蔽、只读标注、双体积账（常驻目录 vs 按需正文）、手术式改写 `disable-model-invocation`（保留 BOM/换行/权限 + 原子写 + 哈希乐观锁 + 快照撤销）、合体 + 独立双模式前端 |
 
@@ -53,21 +54,21 @@
 
 ## 4. 尚未验证的盲区（开工前须知）
 
-1. **前端 UI 适配尚未开工**：`client.js` 尚未适配 `host.registryComplete === false` 提示/温和重试及 `HOST_IDENTITY_UNVERIFIED` / `UNAUTHORIZED` / `HOST_AUTH_UNAVAILABLE` 新错误码文案。
-2. **SlotRegistry 合体槽位未在 0.3 实测**：`children: { 'plugin-slim.tabs': { kind: 'list', scope: 'root' } }` 及 `ctx.slots.inject('plugin-slim.tabs', ...)` 在 DSH `0.3.0-rc.4` 的真实行为尚未验证。
-3. **真实 Electron 窗口渲染验收未做**：目前后端真机冒烟已通过，但 `client.js` 尚未在真实 DSH Electron 固定视口容器下目视验收。
+1. **双仓合体真机实测尚未做（M3 范围）**：`dsh-plugin-slim` 侧尚未声明 `plugin-slim.tabs` 槽位；目前已在预览台模拟 `slimEmbedded` / `slimSwitchTab` 与 `ownerPlugin` 回传，仍需 M3 在隔离 `$DSH_HOME` + 真实浏览器实测 5 种双装加载顺序与卸载回退。
+2. **真实 DSH Electron 窗口目视验收未做（M4 范围）**：已在真实浏览器 760px 定高容器下实测通过零坍缩/抽屉/5 场景/浅深双色，但尚未在真实 DSH Desktop Electron 宿主内做最终目视验收与旧版 `localStorage` 冷启动升级验收。
 
 ---
 
-## 5. 分阶段推进清单（给新会话的起点）
+## 5. 分阶段推进清单（详细路线与嵌入协议见 `docs/ROADMAP.md`）
 
-### 阶段 P0：把旧仓收尾到 DSH 0.3 可发布（先独立可用）
+### 阶段 P0：收尾到 DSH 0.3 可发布 + 双插件合体
 1. **Git 基线收敛**：✅ 已完成 v0.1.0 基线提交、历史文档归档、GitHub 建库并推送至 `origin/master`。
 2. **适配 DSH 0.3 漂移（后端）**：✅ 已完成并通过 Track C 独立审计与 DSH `0.3.0-rc.4` 真机冒烟（9 条技能全齐、0 告警）。
-3. **补齐安全与门禁（后端）**：✅ 已完成宿主身份门禁对齐（`peer` / `admit` / `requestRejection` / `auth: 'required'` / `HOST_IDENTITY_UNVERIFIED`）与隔离 `$DSH_HOME` 冒烟脚本 `scripts/smoke-dsh.mjs`。
-4. **前端 0.3 适配（Track B）**：待派发 MiniMax（`client.js` 处理 `registryComplete: false` 与新门禁错误码文案，更新离线预览台）。
-5. **验证 0.3 槽位合体**：在隔离 DSH 0.3 上用最小验证确认 SlotRegistry `children` / `plugin-slim.tabs` 机制是否仍有效（确认后再去 `dsh-plugin-slim` 开工加槽位声明）。
-6. **发布准备**：对齐 `peerDependencies` / `engines.dsh`（`>=0.3.0-rc.1 <0.4.0`）、本地真机 UI 目视验收、发 npm 并提 dshopen 收录。
+3. **补齐安全与门禁（后端）**：✅ 已完成宿主身份门禁对齐与隔离 `$DSH_HOME` 冒烟脚本 `scripts/smoke-dsh.mjs`。
+4. **M1 摸底与路线图落盘**：✅ 已完成 DSH `0.3.0-rc.4` 槽位与容器源码摸底，落盘 `docs/ROADMAP.md`（锁定 D1 暮山兰紫 × 叶与星芒、按 Skill 需求驱动单工作区、M3 跨仓授权）。
+5. **M2 前端需求驱动升级与 0.3 适配**：✅ 已完成 MiniMax Track B 重构 + DeepSeek Track C 跨厂只读审计 + P1/P2 全量修完 + `test/client.test.js` 单测 + 真实浏览器 760px 定高 7 项实测，并已定稿 M3 家族切换器 **方案 A**（精致工具感 + Detent Snap 顿挫手感 + 可拖拽硬限位，参考稿保留 `docs/design-refs/switcher-ref.html` 与 `switcher-ref-card-A.png`）。
+6. **M3 双仓合体联调（下一步）**：在 `dsh-plugin-slim` 声明 `plugin-slim.tabs` 槽位、按方案 A 落盘顶栏家族切换器并做隔离真机双装 5 场景实测。
+7. **M4 发布准备**：核对 `peerDependencies` / `engines.dsh`、本地真机 UI 目视验收、收尾归档，待用户拍板后发 npm 并提 dshopen 收录。
 
 ### 阶段 P1：顺着 `plugin-slim` 思路做深（体检与诊断）
 - **触发/描述重合检测**（对标 `plugin-slim` 的 `overlap.js`）：检测不同 Skill 的 `description` / `whenToUse` 高度相似、容易互相抢触发或重复占坑的情况；

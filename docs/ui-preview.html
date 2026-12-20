@@ -11,7 +11,7 @@
     *{box-sizing:border-box}body{margin:0}.preview-bar{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:12px;min-height:54px;padding:8px 18px;border-bottom:1px solid #d5dfd8;background:rgba(248,250,248,.96);backdrop-filter:blur(12px);font-size:12px}:root[data-theme="dark"] .preview-bar{border-color:#334139;background:rgba(20,28,23,.96)}
     .preview-label{display:flex;align-items:center;gap:7px;margin-right:auto;white-space:nowrap;font-weight:650}.preview-dot{width:7px;height:7px;border-radius:50%;background:#3c936b}.preview-group{display:flex;align-items:center;gap:4px;flex-wrap:wrap}.preview-group>span{margin-right:3px;color:#6d7c73}:root[data-theme="dark"] .preview-group>span{color:#a4b3aa}
     .preview-bar button{min-height:30px;padding:4px 9px;border:1px solid #d1dcd5;border-radius:7px;color:inherit;background:#fff;cursor:pointer;font:inherit;white-space:nowrap}:root[data-theme="dark"] .preview-bar button{border-color:#3a493f;background:#1b251f}.preview-bar button:hover{border-color:#62987c}.preview-bar button:focus-visible{outline:2px solid #4f9e77;outline-offset:2px}.preview-bar button[aria-pressed="true"]{border-color:#38825e;background:#e7f4eb;color:#216443}:root[data-theme="dark"] .preview-bar button[aria-pressed="true"]{border-color:#72b793;background:#233e2e;color:#a0dfba}
-    .preview-stage{min-height:calc(100vh - 54px);margin:0 auto;transition:max-width .2s ease}.preview-stage[data-width="narrow"]{max-width:620px;border-left:1px solid #d5dfd8;border-right:1px solid #d5dfd8}:root[data-theme="dark"] .preview-stage[data-width="narrow"]{border-color:#334139}.preview-stage .ss-root{min-height:calc(100vh - 54px)}
+    .preview-stage{min-height:calc(100vh - 54px);margin:0 auto;transition:max-width .2s ease}.preview-stage[data-width="narrow"]{max-width:620px;border-left:1px solid #d5dfd8;border-right:1px solid #d5dfd8}:root[data-theme="dark"] .preview-stage[data-width="narrow"]{border-color:#334139}.preview-stage .ss-root{min-height:calc(100vh - 54px)}#preview-root{display:block}#preview-root[data-viewport="fixed"]{display:flex;flex-direction:column;height:760px;min-height:0;overflow:hidden}#preview-root[data-viewport="fixed"] > .ss-root{flex:1 1 auto;min-height:0;height:100%}
     .owner-tabs{display:flex;gap:6px;width:100%;max-width:1180px;margin:0 auto;padding:14px 24px 0}.owner-tabs span{padding:6px 18px;border:1px solid #dce4df;border-radius:8px;color:#6d7c73;background:#fff}.owner-tabs span[aria-selected="true"]{border-color:#38825e;color:#216443;background:#e7f4eb;font-weight:650}:root[data-theme="dark"] .owner-tabs span{border-color:#344239;background:#18201b;color:#a8b8ae}:root[data-theme="dark"] .owner-tabs span[aria-selected="true"]{border-color:#79c9a1;color:#9bdcb9;background:#233e2e}.owner-tabs[hidden]{display:none}
     .preview-status{position:fixed;right:16px;bottom:16px;z-index:30;max-width:min(480px,calc(100vw - 32px));padding:10px 13px;border-radius:8px;background:#edf8f1;color:#216443;box-shadow:0 5px 20px #0002;display:none}.preview-status[data-kind="error"]{background:#fff0ed;color:#9b3e35}
     :root[data-clean="1"] .preview-bar{display:none}:root[data-clean="1"] .preview-stage,:root[data-clean="1"] .preview-stage .ss-root{min-height:100vh}
@@ -184,8 +184,16 @@
         root.pendingEffects = []
         activeRoot = root
         var savedFocus = captureFocus()
+        var bodyEl = root.container.querySelector('.ss-shell-body')
+        var drawerEl = root.container.querySelector('.ss-drawerbody')
+        var bodyScroll = bodyEl ? bodyEl.scrollTop : 0
+        var drawerScroll = drawerEl ? drawerEl.scrollTop : 0
         var dom = toDom(createElement(root.Component, {}), false)
         root.container.replaceChildren(dom)
+        var nextBody = root.container.querySelector('.ss-shell-body')
+        if (nextBody && bodyScroll > 0) nextBody.scrollTop = bodyScroll
+        var nextDrawer = root.container.querySelector('.ss-drawerbody')
+        if (nextDrawer && drawerScroll > 0) nextDrawer.scrollTop = drawerScroll
         restoreFocus(savedFocus)
         activeRoot = null
         root.pendingEffects.forEach(function (pending) {
@@ -215,7 +223,7 @@
   <script>
   (function () {
     'use strict'
-    var scenarios = ['standard', 'merged', 'uninstalled', 'conflict']
+    var scenarios = ['standard', 'merged', 'uninstalled', 'incomplete', 'conflict']
     var params = new URLSearchParams(window.location.search)
     var scenario = params.get('scenario')
     try { if (scenarios.indexOf(scenario) === -1) scenario = localStorage.getItem('dsh-skill-slim:preview-scenario') || 'standard' } catch (_) { scenario = scenario || 'standard' }
@@ -262,7 +270,7 @@
                 if (metadata.name === 'main' && metadata.key === 'skill-slim') window.__previewMount(Component, document.getElementById('preview-root'))
                 if (metadata.name === 'plugin-slim.tabs' && metadata.id === 'skills') {
                   function EmbeddedOwner() {
-                    return window.React.createElement(Component, { embedded: true, switchTab: function (id) { window.__skillSlimPreviewMessage('主壳收到 switchTab(\'' + id + '\')：合体模式下会直接切到插件 Tab。') } })
+                    return window.React.createElement(Component, { slimEmbedded: true, slimSwitchTab: function (id, payload) { window.__skillSlimPreviewMessage('主壳收到 switchTab(\'' + id + '\')，ownerPlugin = ' + ((payload && payload.ownerPlugin) || '（无）') + '：合体模式下会切到插件 Tab 并定位该插件。') } })
                   }
                   document.getElementById('owner-tabs').hidden = false
                   window.__previewMount(EmbeddedOwner, document.getElementById('preview-root'))
@@ -270,7 +278,15 @@
                 return function () {}
               },
             },
-            pluginNavigation: { openList: function () { window.__skillSlimPreviewMessage('演示：已调用 ctx.pluginNavigation.openList()，未打开外部页面。') } },
+            get: function (serviceName) {
+              if (serviceName === 'pluginNavigation') return ctx.pluginNavigation
+              if (serviceName === 'layout') return ctx.layout
+              return null
+            },
+            pluginNavigation: {
+              openList: function () { window.__skillSlimPreviewMessage('演示：已调用 ctx.get("pluginNavigation").openList()，未打开外部页面。') },
+              openBundle: function (pkg) { window.__skillSlimPreviewMessage('演示：已调用 ctx.get("pluginNavigation").openBundle("' + pkg + '")，直达插件详情。') },
+            },
             layout: { selectPanel: function (id) { window.__skillSlimPreviewMessage('演示：已请求切换到 ' + id + ' 面板。') } },
             effect: function () {},
           }
@@ -289,11 +305,12 @@
     'use strict'
     if (window.location.protocol !== 'file:') return
     var scenario = window.__skillSlimPreviewScenario
-    var scenarios = ['standard', 'merged', 'uninstalled', 'conflict']
+    var scenarios = ['standard', 'merged', 'uninstalled', 'incomplete', 'conflict']
     var snapshots = []
     var serial = 0
     var skillConflictArmed = scenario === 'conflict'
     var undoConflictArmed = scenario === 'conflict'
+    var registryComplete = scenario !== 'incomplete'
 
     function clone(value) { return JSON.parse(JSON.stringify(value)) }
     function fp(resident, body, extra, truncated) {
@@ -342,6 +359,8 @@
       skills[0].modelInvocable = false
     }
     function buildReport() {
+      var complete = registryComplete
+      registryComplete = true
       var views = skills.map(function (skill) {
         var view = clone(skill)
         view.status = statusFor(view)
@@ -354,9 +373,9 @@
       snapshots.forEach(function (item) { if (!item.restored) latest = { id: item.id, createdAt: item.createdAt, count: item.changes.length, summary: item.summary } })
       var totalResident = resident.reduce(function (sum, skill) { return sum + skill.footprint.residentTokens }, 0)
       return {
-        generatedAt: new Date().toISOString(), host: { profileName: 'desktop', sisterPlugin: { packageName: 'dsh-plugin-slim', installed: scenario !== 'uninstalled', installCommand: 'dsh plugin --profile desktop add dsh-plugin-slim' } },
+        generatedAt: new Date().toISOString(), host: { profileName: 'desktop', registryComplete: complete, sisterPlugin: { packageName: 'dsh-plugin-slim', installed: scenario !== 'uninstalled', installCommand: 'dsh plugin --profile desktop add dsh-plugin-slim' } },
         summary: { totalSkills: views.length, activeResidentSkills: resident.length, hibernatedSkills: hibernated.length, shadowedSkills: views.filter(function (skill) { return skill.shadowed }).length, writableSkills: views.filter(function (skill) { return skill.canToggle }).length, readOnlySkills: views.filter(function (skill) { return !skill.canToggle }).length, truncatedDescriptions: views.filter(function (skill) { return skill.footprint.descriptionTruncated }).length, totalResidentChars: resident.reduce(function (sum, skill) { return sum + skill.footprint.residentChars }, 0), totalResidentTokens: totalResident, catalogWrapperChars: resident.length ? 612 : 0, catalogWrapperTokens: resident.length ? 185 : 0, totalCatalogTokens: totalResident + (resident.length ? 185 : 0), writableResidentTokens: resident.filter(function (skill) { return skill.canToggle }).reduce(function (sum, skill) { return sum + skill.footprint.residentTokens }, 0), savedResidentTokens: hibernated.reduce(function (sum, skill) { return sum + skill.footprint.potentialResidentTokens }, 0), totalBodyChars: views.reduce(function (sum, skill) { return sum + skill.footprint.bodyChars }, 0), totalBodyTokens: views.reduce(function (sum, skill) { return sum + skill.footprint.bodyTokens }, 0), totalOnDemandBytes: views.reduce(function (sum, skill) { return sum + skill.footprint.totalOnDemandBytes }, 0) },
-        roots: [], skills: views, latestSnapshot: latest, warnings: scenario === 'conflict' ? ['离线演示：下一次写入与下一次撤销分别触发 409。'] : [],
+        roots: [], skills: complete ? views : views.slice(0, 3), latestSnapshot: latest, warnings: scenario === 'conflict' ? ['离线演示：下一次写入与下一次撤销分别触发 409。'] : [],
       }
     }
     function payload(value, status) { return new Response(JSON.stringify(value), { status: status || 200, headers: { 'Content-Type': 'application/json; charset=utf-8' } }) }
@@ -364,6 +383,9 @@
     function success(value) { return payload(Object.assign({ ok: true, hotReloadHint: '离线演示：已在内存更新，无需重启；仍可 /技能名 手动唤起。', report: buildReport() }, value || {})) }
     function find(id) { return skills.filter(function (skill) { return skill.id === id })[0] }
     function post(route, body) {
+      if (scenario === 'conflict' && route === 'batch-toggle') {
+        return payload({ ok: false, code: 'HOST_IDENTITY_UNVERIFIED', error: '无法确认宿主身份，已拒绝本次写入；请从 DSH 面板内操作，或升级 DSH 后重试。' }, 403)
+      }
       if (route === 'toggle') {
         var target = find(body.id)
         if (!target) return failure(404, 'SKILL_NOT_FOUND', '没有找到这个技能。')
@@ -425,7 +447,7 @@
   (function () {
     'use strict'
     var root = document.documentElement
-    var scenarios = ['standard', 'merged', 'uninstalled', 'conflict']
+    var scenarios = ['standard', 'merged', 'uninstalled', 'incomplete', 'conflict']
     var scenario = window.__skillSlimPreviewScenario
     var params = new URLSearchParams(window.location.search)
     var theme = params.get('theme') === 'dark' ? 'dark' : 'light'
@@ -458,20 +480,52 @@
       scenario = next
       window.__skillSlimPreviewScenario = next
       try { localStorage.setItem('dsh-skill-slim:preview-scenario', next) } catch (_) {}
-      var query = reset ? '?reset=1' : '?scenario=' + encodeURIComponent(next)
+      var targetUrl = new URL(window.location.href)
+      if (reset) targetUrl.searchParams.delete('scenario')
+      else targetUrl.searchParams.set('scenario', next)
+      var query = reset ? '?reset=1&prepare=1' : '?scenario=' + encodeURIComponent(next) + '&prepare=1'
       window.fetch('api/skill-slim/report' + query, { cache: 'no-store' }).then(function (response) {
         if (!response.ok) throw new Error('场景切换失败（HTTP ' + response.status + '）')
         return response.json()
-      }).then(function () { window.location.reload() }).catch(function (error) { window.__skillSlimPreviewMessage(error.message, 'error') })
+      }).then(function () {
+        if (window.location.protocol !== 'file:' && window.history && typeof window.history.replaceState === 'function') {
+          try { window.history.replaceState(null, '', targetUrl.pathname + targetUrl.search + targetUrl.hash) } catch (_) {}
+        }
+        window.location.reload()
+      }).catch(function (error) { window.__skillSlimPreviewMessage(error.message, 'error') })
     }
     document.getElementById('theme-light').addEventListener('click', function () { setTheme('light') })
     document.getElementById('theme-dark').addEventListener('click', function () { setTheme('dark') })
     document.getElementById('width-wide').addEventListener('click', function () { setWidth('wide') })
     document.getElementById('width-narrow').addEventListener('click', function () { setWidth('narrow') })
+    var bar = document.querySelector('.preview-bar')
+    var anchor = document.getElementById('scenario-standard')
+    if (anchor && anchor.parentNode && !document.getElementById('scenario-incomplete')) {
+      var extra = document.createElement('button')
+      extra.type = 'button'; extra.id = 'scenario-incomplete'; extra.textContent = '注册表初始化中'
+      anchor.parentNode.appendChild(extra)
+    }
+    if (bar && !document.getElementById('viewport-toggle')) {
+      var toggle = document.createElement('button')
+      toggle.type = 'button'; toggle.id = 'viewport-toggle'
+      bar.appendChild(toggle)
+      toggle.addEventListener('click', function () { setViewport(viewport === 'fixed' ? 'free' : 'fixed') })
+    }
+    function setViewport(next) {
+      viewport = next
+      var rootNode = document.getElementById('preview-root')
+      if (rootNode) rootNode.setAttribute('data-viewport', next)
+      var button = document.getElementById('viewport-toggle')
+      if (button) { button.setAttribute('aria-pressed', next === 'fixed' ? 'true' : 'false'); button.textContent = next === 'fixed' ? '定高 Electron 视口（760px）' : '自由高度' }
+      try { localStorage.setItem('dsh-skill-slim:preview-viewport', next) } catch (_) {}
+    }
+    var viewport = 'fixed'
+    try { viewport = localStorage.getItem('dsh-skill-slim:preview-viewport') === 'free' ? 'free' : 'fixed' } catch (_) {}
     scenarios.forEach(function (item) { document.getElementById('scenario-' + item).addEventListener('click', function () { reloadWith(item, false) }) })
     document.getElementById('demo-reset').addEventListener('click', function () { reloadWith('standard', true) })
     setTheme(theme)
     setWidth(width)
+    setViewport(viewport)
     syncScenario()
   })()
   </script>
