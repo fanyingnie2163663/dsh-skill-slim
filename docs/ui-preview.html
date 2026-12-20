@@ -1,0 +1,479 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>轻装 · 技能｜零外网交互预览</title>
+  <style>
+    :root{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;color:#213029;background:#eef2ef;font-synthesis:none;color-scheme:light}
+    :root[data-theme="dark"]{color:#e5ede8;background:#0d120f;color-scheme:dark}
+    *{box-sizing:border-box}body{margin:0}.preview-bar{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:12px;min-height:54px;padding:8px 18px;border-bottom:1px solid #d5dfd8;background:rgba(248,250,248,.96);backdrop-filter:blur(12px);font-size:12px}:root[data-theme="dark"] .preview-bar{border-color:#334139;background:rgba(20,28,23,.96)}
+    .preview-label{display:flex;align-items:center;gap:7px;margin-right:auto;white-space:nowrap;font-weight:650}.preview-dot{width:7px;height:7px;border-radius:50%;background:#3c936b}.preview-group{display:flex;align-items:center;gap:4px;flex-wrap:wrap}.preview-group>span{margin-right:3px;color:#6d7c73}:root[data-theme="dark"] .preview-group>span{color:#a4b3aa}
+    .preview-bar button{min-height:30px;padding:4px 9px;border:1px solid #d1dcd5;border-radius:7px;color:inherit;background:#fff;cursor:pointer;font:inherit;white-space:nowrap}:root[data-theme="dark"] .preview-bar button{border-color:#3a493f;background:#1b251f}.preview-bar button:hover{border-color:#62987c}.preview-bar button:focus-visible{outline:2px solid #4f9e77;outline-offset:2px}.preview-bar button[aria-pressed="true"]{border-color:#38825e;background:#e7f4eb;color:#216443}:root[data-theme="dark"] .preview-bar button[aria-pressed="true"]{border-color:#72b793;background:#233e2e;color:#a0dfba}
+    .preview-stage{min-height:calc(100vh - 54px);margin:0 auto;transition:max-width .2s ease}.preview-stage[data-width="narrow"]{max-width:620px;border-left:1px solid #d5dfd8;border-right:1px solid #d5dfd8}:root[data-theme="dark"] .preview-stage[data-width="narrow"]{border-color:#334139}.preview-stage .ss-root{min-height:calc(100vh - 54px)}
+    .owner-tabs{display:flex;gap:6px;width:100%;max-width:1180px;margin:0 auto;padding:14px 24px 0}.owner-tabs span{padding:6px 18px;border:1px solid #dce4df;border-radius:8px;color:#6d7c73;background:#fff}.owner-tabs span[aria-selected="true"]{border-color:#38825e;color:#216443;background:#e7f4eb;font-weight:650}:root[data-theme="dark"] .owner-tabs span{border-color:#344239;background:#18201b;color:#a8b8ae}:root[data-theme="dark"] .owner-tabs span[aria-selected="true"]{border-color:#79c9a1;color:#9bdcb9;background:#233e2e}.owner-tabs[hidden]{display:none}
+    .preview-status{position:fixed;right:16px;bottom:16px;z-index:30;max-width:min(480px,calc(100vw - 32px));padding:10px 13px;border-radius:8px;background:#edf8f1;color:#216443;box-shadow:0 5px 20px #0002;display:none}.preview-status[data-kind="error"]{background:#fff0ed;color:#9b3e35}
+    :root[data-clean="1"] .preview-bar{display:none}:root[data-clean="1"] .preview-stage,:root[data-clean="1"] .preview-stage .ss-root{min-height:100vh}
+    @media(max-width:900px){.preview-bar{align-items:flex-start;flex-wrap:wrap;padding:8px 12px;gap:7px}.preview-label{width:100%}.preview-group>span{display:none}.preview-group[aria-label="演示场景切换"]{flex:1 1 100%}.owner-tabs{padding:12px 12px 0}}
+    @media(prefers-reduced-motion:reduce){.preview-stage{transition:none}}
+  </style>
+</head>
+<body>
+  <nav class="preview-bar" aria-label="本地预览工具栏">
+    <div class="preview-label"><span class="preview-dot"></span>轻装 · 技能｜真实 client.js 离线预览（不碰真实配置）</div>
+    <div class="preview-group" aria-label="演示场景切换">
+      <span>场景</span>
+      <button id="scenario-standard" type="button" aria-pressed="true">标准多来源体检</button>
+      <button id="scenario-merged" type="button" aria-pressed="false">已合体双 Tab</button>
+      <button id="scenario-uninstalled" type="button" aria-pressed="false">未装姊妹插件</button>
+      <button id="scenario-conflict" type="button" aria-pressed="false">冲突与只读</button>
+    </div>
+    <div class="preview-group" aria-label="主题切换">
+      <span>主题</span><button id="theme-light" type="button" aria-pressed="true">浅色</button><button id="theme-dark" type="button" aria-pressed="false">深色</button>
+    </div>
+    <div class="preview-group" aria-label="预览宽度切换">
+      <span>宽度</span><button id="width-wide" type="button" aria-pressed="true">宽屏</button><button id="width-narrow" type="button" aria-pressed="false">窄屏</button>
+    </div>
+    <button id="demo-reset" type="button" title="恢复标准场景并清空内存操作记录">重置演示</button>
+  </nav>
+  <div id="preview-stage" class="preview-stage" data-width="wide">
+    <div id="owner-tabs" class="owner-tabs" role="tablist" aria-label="轻装主壳双 Tab" hidden><span role="tab" aria-selected="false">插件</span><span role="tab" aria-selected="true">技能（真实嵌入面板）</span></div>
+    <div id="preview-root"></div>
+  </div>
+  <div id="preview-status" class="preview-status" role="status"></div>
+
+  <script>
+  (function () {
+    'use strict'
+    var Fragment = Symbol('Fragment')
+    var activeRoot = null
+    var svgNamespace = 'http://www.w3.org/2000/svg'
+
+    function createElement(type, config) {
+      var props = {}
+      var source = config || {}
+      Object.keys(source).forEach(function (key) { props[key] = source[key] })
+      props.children = Array.prototype.slice.call(arguments, 2)
+      return { type: type, props: props }
+    }
+
+    function flatten(children, output) {
+      children.forEach(function (child) {
+        if (Array.isArray(child)) flatten(child, output)
+        else if (child !== null && child !== undefined && child !== false && child !== true) output.push(child)
+      })
+      return output
+    }
+
+    function setProperty(node, name, value, isSvg) {
+      if (name === 'key' || name === 'children') return
+      if (name === 'ref') {
+        if (typeof value === 'function') value(node)
+        else if (value && typeof value === 'object') value.current = node
+        return
+      }
+      if (/^on[A-Z]/.test(name) && typeof value === 'function') {
+        var eventName = name.slice(2).toLowerCase()
+        if (name === 'onChange' && (node.tagName === 'INPUT' || node.tagName === 'TEXTAREA')) eventName = 'input'
+        node.addEventListener(eventName, value)
+        return
+      }
+      if (name === 'style' && value && typeof value === 'object') {
+        Object.keys(value).forEach(function (key) { node.style[key] = value[key] })
+        return
+      }
+      if (name === 'value') { node.value = value === null || value === undefined ? '' : String(value); return }
+      if (name === 'checked' || name === 'disabled' || name === 'selected' || name === 'open') { node[name] = Boolean(value); return }
+      if (name === 'className') { node.setAttribute('class', value || ''); return }
+      if (name === 'htmlFor') { node.setAttribute('for', value || ''); return }
+      if (value === null || value === undefined || value === false) return
+      var svgNames = { strokeWidth: 'stroke-width', strokeLinecap: 'stroke-linecap', strokeLinejoin: 'stroke-linejoin', fillOpacity: 'fill-opacity', strokeOpacity: 'stroke-opacity' }
+      node.setAttribute(isSvg && svgNames[name] ? svgNames[name] : name, value === true ? '' : String(value))
+    }
+
+    function toDom(vnode, insideSvg) {
+      if (typeof vnode === 'string' || typeof vnode === 'number') return document.createTextNode(String(vnode))
+      if (vnode.type === Fragment) {
+        var fragment = document.createDocumentFragment()
+        flatten(vnode.props.children || [], []).forEach(function (child) { fragment.appendChild(toDom(child, insideSvg)) })
+        return fragment
+      }
+      if (typeof vnode.type === 'function') return toDom(vnode.type(vnode.props), insideSvg)
+      var isSvg = insideSvg || vnode.type === 'svg'
+      var node = isSvg ? document.createElementNS(svgNamespace, vnode.type) : document.createElement(vnode.type)
+      Object.keys(vnode.props).forEach(function (name) { setProperty(node, name, vnode.props[name], isSvg) })
+      flatten(vnode.props.children || [], []).forEach(function (child) { node.appendChild(toDom(child, isSvg)) })
+      return node
+    }
+
+    function sameDeps(left, right) {
+      if (!left || !right || left.length !== right.length) return false
+      return left.every(function (value, index) { return Object.is(value, right[index]) })
+    }
+
+    function currentHook() {
+      if (!activeRoot) throw new Error('Hooks can only run while rendering the preview.')
+      var index = activeRoot.cursor++
+      if (!activeRoot.hooks[index]) activeRoot.hooks[index] = {}
+      return { root: activeRoot, hook: activeRoot.hooks[index] }
+    }
+
+    function useState(initialValue) {
+      var current = currentHook()
+      if (!('state' in current.hook)) current.hook.state = typeof initialValue === 'function' ? initialValue() : initialValue
+      function setState(nextValue) {
+        var next = typeof nextValue === 'function' ? nextValue(current.hook.state) : nextValue
+        if (Object.is(next, current.hook.state)) return
+        current.hook.state = next
+        current.root.schedule()
+      }
+      return [current.hook.state, setState]
+    }
+
+    function useRef(initialValue) {
+      var current = currentHook()
+      if (!current.hook.ref) current.hook.ref = { current: initialValue }
+      return current.hook.ref
+    }
+
+    function useMemo(factory, deps) {
+      var current = currentHook()
+      if (!current.hook.memo || !sameDeps(current.hook.deps, deps)) {
+        current.hook.memo = factory()
+        current.hook.deps = deps
+      }
+      return current.hook.memo
+    }
+
+    function useEffect(effect, deps) {
+      var current = currentHook()
+      if (!current.hook.hasEffect || !sameDeps(current.hook.deps, deps)) current.root.pendingEffects.push({ hook: current.hook, effect: effect, deps: deps })
+    }
+
+    function mount(Component, container) {
+      if (window.__skillSlimPreviewRoot) window.__skillSlimPreviewRoot.container.replaceChildren()
+      var root = { Component: Component, container: container, hooks: [], cursor: 0, pendingEffects: [], queued: false, rendering: false, composing: false }
+      window.__skillSlimPreviewRoot = root
+      function captureFocus() {
+        var element = document.activeElement
+        if (!element || !root.container.contains(element)) return null
+        var ariaLabel = element.getAttribute('aria-label')
+        if (!ariaLabel && !element.id) return null
+        return { id: element.id, ariaLabel: ariaLabel, selectionStart: typeof element.selectionStart === 'number' ? element.selectionStart : null, selectionEnd: typeof element.selectionEnd === 'number' ? element.selectionEnd : null }
+      }
+      function restoreFocus(saved) {
+        if (!saved) return
+        var candidates = root.container.querySelectorAll('[aria-label], [id]')
+        var replacement = null
+        candidates.forEach(function (element) {
+          if (replacement) return
+          if (saved.ariaLabel && element.getAttribute('aria-label') === saved.ariaLabel) replacement = element
+          else if (!saved.ariaLabel && saved.id && element.id === saved.id) replacement = element
+        })
+        if (!replacement) return
+        try { replacement.focus({ preventScroll: true }) } catch (_) { replacement.focus() }
+        if (saved.selectionStart !== null && typeof replacement.setSelectionRange === 'function') {
+          try { replacement.setSelectionRange(saved.selectionStart, saved.selectionEnd) } catch (_) {}
+        }
+      }
+      root.render = function () {
+        if (root.composing) { root.queued = true; return }
+        root.queued = false
+        root.cursor = 0
+        root.pendingEffects = []
+        activeRoot = root
+        var savedFocus = captureFocus()
+        var dom = toDom(createElement(root.Component, {}), false)
+        root.container.replaceChildren(dom)
+        restoreFocus(savedFocus)
+        activeRoot = null
+        root.pendingEffects.forEach(function (pending) {
+          if (typeof pending.hook.cleanup === 'function') pending.hook.cleanup()
+          pending.hook.deps = pending.deps
+          pending.hook.hasEffect = true
+          pending.hook.cleanup = pending.effect()
+        })
+      }
+      root.schedule = function () {
+        if (root.composing) { root.queued = true; return }
+        if (root.queued) return
+        root.queued = true
+        Promise.resolve().then(root.render)
+      }
+      container.addEventListener('compositionstart', function () { root.composing = true })
+      container.addEventListener('compositionend', function () { root.composing = false; if (root.queued) { root.queued = false; root.schedule() } })
+      root.render()
+      return root
+    }
+
+    window.React = { createElement: createElement, Fragment: Fragment, useState: useState, useEffect: useEffect, useMemo: useMemo, useRef: useRef }
+    window.__previewMount = mount
+  })()
+  </script>
+
+  <script>
+  (function () {
+    'use strict'
+    var scenarios = ['standard', 'merged', 'uninstalled', 'conflict']
+    var params = new URLSearchParams(window.location.search)
+    var scenario = params.get('scenario')
+    try { if (scenarios.indexOf(scenario) === -1) scenario = localStorage.getItem('dsh-skill-slim:preview-scenario') || 'standard' } catch (_) { scenario = scenario || 'standard' }
+    if (scenarios.indexOf(scenario) === -1) scenario = 'standard'
+    window.__skillSlimPreviewScenario = scenario
+    window.__skillSlimPreviewMessage = function (message, kind) {
+      var status = document.getElementById('preview-status')
+      status.textContent = message
+      status.setAttribute('data-kind', kind || 'info')
+      status.style.display = 'block'
+    }
+    if (window.location.protocol !== 'file:') {
+      var nativeFetch = window.fetch.bind(window)
+      window.fetch = function (input, init) {
+        var raw = String(input)
+        if (raw.indexOf('api/skill-slim/report') === 0 && raw.indexOf('scenario=') === -1 && raw.indexOf('reset=1') === -1) {
+          raw += (raw.indexOf('?') === -1 ? '?' : '&') + 'scenario=' + encodeURIComponent(window.__skillSlimPreviewScenario)
+        }
+        return nativeFetch(raw, init)
+      }
+    }
+  })()
+  </script>
+
+  <script>
+  (function () {
+    'use strict'
+    window.__ModuleLoader__ = {
+      load: function (definition) {
+        try {
+          var plugin = definition.factory(function (name) {
+            if (name === 'react') return window.React
+            throw new Error('Preview has no module: ' + name)
+          })
+          var ctx = {
+            slots: {
+              spec: function (seat) { return seat === 'plugin-slim.tabs' && window.__skillSlimPreviewScenario === 'merged' ? { kind: 'list', scope: 'root' } : null },
+              inject: function (seat, callback) {
+                if (seat === 'plugin-slim.tabs' && window.__skillSlimPreviewScenario !== 'merged') return function () {}
+                var dispose = callback()
+                return typeof dispose === 'function' ? dispose : function () {}
+              },
+              register: function (metadata, Component) {
+                if (metadata.name === 'main' && metadata.key === 'skill-slim') window.__previewMount(Component, document.getElementById('preview-root'))
+                if (metadata.name === 'plugin-slim.tabs' && metadata.id === 'skills') {
+                  function EmbeddedOwner() {
+                    return window.React.createElement(Component, { embedded: true, switchTab: function (id) { window.__skillSlimPreviewMessage('主壳收到 switchTab(\'' + id + '\')：合体模式下会直接切到插件 Tab。') } })
+                  }
+                  document.getElementById('owner-tabs').hidden = false
+                  window.__previewMount(EmbeddedOwner, document.getElementById('preview-root'))
+                }
+                return function () {}
+              },
+            },
+            pluginNavigation: { openList: function () { window.__skillSlimPreviewMessage('演示：已调用 ctx.pluginNavigation.openList()，未打开外部页面。') } },
+            layout: { selectPanel: function (id) { window.__skillSlimPreviewMessage('演示：已请求切换到 ' + id + ' 面板。') } },
+            effect: function () {},
+          }
+          plugin.apply(ctx)
+        } catch (error) {
+          window.__skillSlimPreviewMessage('面板挂载失败：' + error.message, 'error')
+          console.error(error)
+        }
+      },
+    }
+  })()
+  </script>
+
+  <script>
+  (function () {
+    'use strict'
+    if (window.location.protocol !== 'file:') return
+    var scenario = window.__skillSlimPreviewScenario
+    var scenarios = ['standard', 'merged', 'uninstalled', 'conflict']
+    var snapshots = []
+    var serial = 0
+    var skillConflictArmed = scenario === 'conflict'
+    var undoConflictArmed = scenario === 'conflict'
+
+    function clone(value) { return JSON.parse(JSON.stringify(value)) }
+    function fp(resident, body, extra, truncated) {
+      return { residentChars: resident * 2, residentTokens: resident, potentialResidentChars: resident * 2, potentialResidentTokens: resident, descriptionOriginalChars: truncated ? 642 : 160, descriptionRenderedChars: truncated ? 500 : 160, descriptionTruncated: truncated === true, bodyChars: body * 3, bodyTokens: body, bodyBytes: body * 3, extraBytes: extra, extraFileCount: extra ? 3 : 0, totalOnDemandBytes: body * 3 + extra, bodyMeasured: true }
+    }
+    function makeSkill(id, name, group, status, resident, body, extra) {
+      var readonly = status === 'readonly'
+      var hibernated = status === 'hibernated'
+      var shadowed = status === 'shadowed'
+      var plugin = group === 'plugin'
+      return {
+        id: id, name: name, source: plugin ? 'superpowers-dsh' : group === 'builtin' ? 'bundled' : group === 'workspace' ? 'project-dsh' : 'user-dsh', sourceLabel: plugin ? '插件附带 · superpowers-dsh' : group === 'builtin' ? 'DSH 官方内置' : group === 'workspace' ? '工作区技能' : '全局技能', sourceGroup: group, provider: plugin ? 'superpowers-dsh' : 'filesystem', ownerPlugin: plugin ? 'superpowers-dsh' : null, rank: 400,
+        path: 'C:\\demo\\' + name + '\\SKILL.md（离线演示）', fileSha256: readonly ? null : 'file-' + id + '-v1', modelInvocable: !hibernated, userInvocable: true, shadowed: shadowed, shadowedBy: shadowed ? 'project-dsh' : null, canToggle: !readonly && !shadowed, readOnlyReason: readonly ? plugin ? 'plugin-provided' : 'bundled' : null, readOnlyMessage: readonly ? plugin ? '请前往插件页休眠 superpowers-dsh。' : '内置技能只读，但如实计入常驻账单。' : null, isSymlink: false,
+        description: '用于' + name + '的离线演示技能，展示真实面板中的用途、状态和双体积。', catalogDescription: '用于' + name + '的离线演示技能。', whenToUse: '需要演示 ' + name + ' 时。', purpose: '演示 ' + name + ' 的用途与静态体积。', triggerHints: ['需要演示时', '手动输入 /' + name], structure: { layout: 'directory', hasScripts: true, hasReferences: true, hasAssets: false, headings: ['使用说明', '检查清单'] }, badges: [plugin ? '插件附带' : group === 'builtin' ? '内置核心' : '带脚本', '含参考文档'], footprint: fp(resident, body, extra, false),
+      }
+    }
+    function baseSkills() {
+      var items = [
+        makeSkill('user-dsh::ui-ux-pro-max', 'ui-ux-pro-max', 'user', 'resident', 218, 5150, 38900),
+        makeSkill('project-dsh::release-check', 'release-check', 'workspace', 'resident', 96, 1680, 8200),
+        makeSkill('user-dsh::meeting-notes', 'meeting-notes', 'user', 'hibernated', 74, 920, 0),
+        makeSkill('superpowers-dsh::brainstorming', 'brainstorming', 'plugin', 'readonly', 112, 2380, 12600),
+        makeSkill('bundled::office', 'office', 'builtin', 'readonly', 86, 3260, 24800),
+        makeSkill('project-agents::release-check', 'release-check', 'workspace', 'shadowed', 0, 680, 0),
+      ]
+      items[0].description = '创建或改版 Web UI 时使用，覆盖设计原则、色彩系统、组件规范与可访问性。'.repeat(15)
+      items[0].catalogDescription = items[0].description.slice(0, 500)
+      items[0].purpose = '创建或改版 Web UI，并检查设计系统与可访问性。'
+      items[0].footprint.descriptionTruncated = true
+      items[0].footprint.descriptionOriginalChars = items[0].description.length
+      items[0].footprint.descriptionRenderedChars = 500
+      items[0].badges = ['简介超 500 字会被截断', '带脚本', '含参考文档']
+      items[5].canToggle = true
+      return items
+    }
+    var skills = baseSkills()
+    function statusFor(skill) { if (skill.shadowed) return 'shadowed'; if (!skill.modelInvocable) return 'hibernated'; return skill.canToggle ? 'resident' : 'readonly' }
+    function snapshot(changes, summary) {
+      serial += 1
+      var item = { id: 'snap-file-' + serial, createdAt: new Date().toISOString(), changes: clone(changes), summary: summary, restored: false }
+      snapshots.push(item)
+      return item
+    }
+    if (scenario === 'conflict') {
+      snapshot([{ id: 'user-dsh::ui-ux-pro-max', hibernated: false }], '常驻休眠 ui-ux-pro-max')
+      skills[0].modelInvocable = false
+    }
+    function buildReport() {
+      var views = skills.map(function (skill) {
+        var view = clone(skill)
+        view.status = statusFor(view)
+        if (view.status === 'hibernated' || view.status === 'shadowed') { view.footprint.residentTokens = 0; view.footprint.residentChars = 0 }
+        return view
+      })
+      var resident = views.filter(function (skill) { return !skill.shadowed && skill.modelInvocable })
+      var hibernated = views.filter(function (skill) { return skill.status === 'hibernated' })
+      var latest = null
+      snapshots.forEach(function (item) { if (!item.restored) latest = { id: item.id, createdAt: item.createdAt, count: item.changes.length, summary: item.summary } })
+      var totalResident = resident.reduce(function (sum, skill) { return sum + skill.footprint.residentTokens }, 0)
+      return {
+        generatedAt: new Date().toISOString(), host: { profileName: 'desktop', sisterPlugin: { packageName: 'dsh-plugin-slim', installed: scenario !== 'uninstalled', installCommand: 'dsh plugin --profile desktop add dsh-plugin-slim' } },
+        summary: { totalSkills: views.length, activeResidentSkills: resident.length, hibernatedSkills: hibernated.length, shadowedSkills: views.filter(function (skill) { return skill.shadowed }).length, writableSkills: views.filter(function (skill) { return skill.canToggle }).length, readOnlySkills: views.filter(function (skill) { return !skill.canToggle }).length, truncatedDescriptions: views.filter(function (skill) { return skill.footprint.descriptionTruncated }).length, totalResidentChars: resident.reduce(function (sum, skill) { return sum + skill.footprint.residentChars }, 0), totalResidentTokens: totalResident, catalogWrapperChars: resident.length ? 612 : 0, catalogWrapperTokens: resident.length ? 185 : 0, totalCatalogTokens: totalResident + (resident.length ? 185 : 0), writableResidentTokens: resident.filter(function (skill) { return skill.canToggle }).reduce(function (sum, skill) { return sum + skill.footprint.residentTokens }, 0), savedResidentTokens: hibernated.reduce(function (sum, skill) { return sum + skill.footprint.potentialResidentTokens }, 0), totalBodyChars: views.reduce(function (sum, skill) { return sum + skill.footprint.bodyChars }, 0), totalBodyTokens: views.reduce(function (sum, skill) { return sum + skill.footprint.bodyTokens }, 0), totalOnDemandBytes: views.reduce(function (sum, skill) { return sum + skill.footprint.totalOnDemandBytes }, 0) },
+        roots: [], skills: views, latestSnapshot: latest, warnings: scenario === 'conflict' ? ['离线演示：下一次写入与下一次撤销分别触发 409。'] : [],
+      }
+    }
+    function payload(value, status) { return new Response(JSON.stringify(value), { status: status || 200, headers: { 'Content-Type': 'application/json; charset=utf-8' } }) }
+    function failure(status, code, error) { return payload({ ok: false, code: code, error: error }, status) }
+    function success(value) { return payload(Object.assign({ ok: true, hotReloadHint: '离线演示：已在内存更新，无需重启；仍可 /技能名 手动唤起。', report: buildReport() }, value || {})) }
+    function find(id) { return skills.filter(function (skill) { return skill.id === id })[0] }
+    function post(route, body) {
+      if (route === 'toggle') {
+        var target = find(body.id)
+        if (!target) return failure(404, 'SKILL_NOT_FOUND', '没有找到这个技能。')
+        if (!target.canToggle) return failure(403, 'READONLY_SKILL', target.readOnlyMessage || '这个技能是只读的。')
+        if ((scenario === 'conflict' && skillConflictArmed) || (body.expectedSha256 && body.expectedSha256 !== target.fileSha256)) { skillConflictArmed = false; return failure(409, 'SKILL_CONFLICT', '文件已被外部编辑，本次未写入。') }
+        if (target.modelInvocable === !body.hibernated) return success({ snapshotId: null, applied: { id: target.id, name: target.name, hibernated: body.hibernated }, changed: false })
+        var one = snapshot([{ id: target.id, hibernated: !target.modelInvocable }], body.hibernated ? '常驻休眠 ' + target.name : '恢复常驻 ' + target.name)
+        target.modelInvocable = !body.hibernated
+        target.fileSha256 += '-next'
+        return success({ snapshotId: one.id, applied: { id: target.id, name: target.name, hibernated: body.hibernated }, changed: true })
+      }
+      if (route === 'batch-toggle') {
+        if (!Array.isArray(body.ids) || !body.ids.length || typeof body.hibernated !== 'boolean') return failure(400, 'INVALID_INPUT', '批量参数不合法。')
+        var targets = body.ids.map(find)
+        if (targets.some(function (item) { return !item })) return failure(404, 'SKILL_NOT_FOUND', '有技能不存在，整批未修改。')
+        if (targets.some(function (item) { return !item.canToggle })) return failure(403, 'READONLY_SKILL', '有只读技能，整批未修改。')
+        if (scenario === 'conflict' && skillConflictArmed) { skillConflictArmed = false; return failure(409, 'SKILL_CONFLICT', '检测到外部修改，整批未写入。') }
+        var changing = targets.filter(function (item) { return item.modelInvocable !== !body.hibernated })
+        if (!changing.length) return success({ snapshotId: null, applied: [], changedCount: 0 })
+        var batch = snapshot(changing.map(function (item) { return { id: item.id, hibernated: !item.modelInvocable } }), '批量切换 ' + changing.length + ' 个技能')
+        changing.forEach(function (item) { item.modelInvocable = !body.hibernated; item.fileSha256 += '-next' })
+        return success({ snapshotId: batch.id, applied: changing.map(function (item) { return { id: item.id, name: item.name, hibernated: body.hibernated } }), changedCount: changing.length })
+      }
+      if (route === 'undo') {
+        var targetSnapshot = body.snapshotId ? snapshots.filter(function (item) { return item.id === body.snapshotId })[0] : null
+        if (!body.snapshotId) snapshots.forEach(function (item) { if (!item.restored) targetSnapshot = item })
+        if (!targetSnapshot) return failure(404, 'SNAPSHOT_NOT_FOUND', '没有可撤销的快照。')
+        if (scenario === 'conflict' && undoConflictArmed && !targetSnapshot.restored) { undoConflictArmed = false; return failure(409, 'UNDO_CONFLICT', '文件在快照后又被外部修改，已拒绝回滚。') }
+        targetSnapshot.changes.forEach(function (change) { var item = find(change.id); if (item) { item.modelInvocable = !change.hibernated; item.fileSha256 += '-undo' } })
+        targetSnapshot.restored = true
+        return success({ restoredSnapshotId: targetSnapshot.id, restoredCount: targetSnapshot.changes.length })
+      }
+      return failure(404, 'NOT_FOUND', '未知离线接口。')
+    }
+    window.fetch = function (input, init) {
+      var raw = String(input)
+      if (raw.indexOf('api/skill-slim/') === -1) return Promise.reject(new Error('离线预览仅拦截轻装 Mock API。'))
+      var parts = raw.split('?')
+      var route = parts[0].slice(parts[0].indexOf('api/skill-slim/') + 'api/skill-slim/'.length)
+      var params = new URLSearchParams(parts[1] || '')
+      if (route === 'report') {
+        var requested = params.get('scenario')
+        if (params.get('reset') === '1' || (scenarios.indexOf(requested) !== -1 && requested !== scenario)) {
+          scenario = params.get('reset') === '1' ? 'standard' : requested
+          skills = baseSkills(); snapshots = []; serial = 0
+          skillConflictArmed = scenario === 'conflict'; undoConflictArmed = scenario === 'conflict'
+          if (scenario === 'conflict') { snapshot([{ id: 'user-dsh::ui-ux-pro-max', hibernated: false }], '常驻休眠 ui-ux-pro-max'); skills[0].modelInvocable = false }
+        }
+        return Promise.resolve(payload(buildReport()))
+      }
+      var body = {}
+      try { body = init && init.body ? JSON.parse(init.body) : {} } catch (_) { return Promise.resolve(failure(400, 'INVALID_JSON', '请求体必须是 JSON。')) }
+      return Promise.resolve().then(function () { return post(route, body) })
+    }
+  })()
+  </script>
+  <script src="../client.js"></script>
+  <script>
+  (function () {
+    'use strict'
+    var root = document.documentElement
+    var scenarios = ['standard', 'merged', 'uninstalled', 'conflict']
+    var scenario = window.__skillSlimPreviewScenario
+    var params = new URLSearchParams(window.location.search)
+    var theme = params.get('theme') === 'dark' ? 'dark' : 'light'
+    var width = 'wide'
+    try {
+      if (params.get('theme') !== 'dark' && params.get('theme') !== 'light') theme = localStorage.getItem('dsh-skill-slim:preview-theme') === 'dark' ? 'dark' : 'light'
+      width = localStorage.getItem('dsh-skill-slim:preview-width') === 'narrow' ? 'narrow' : 'wide'
+    } catch (_) {}
+    if (params.get('clean') === '1') root.setAttribute('data-clean', '1')
+
+    function setTheme(next) {
+      theme = next
+      root.setAttribute('data-theme', next)
+      document.getElementById('theme-light').setAttribute('aria-pressed', next === 'light' ? 'true' : 'false')
+      document.getElementById('theme-dark').setAttribute('aria-pressed', next === 'dark' ? 'true' : 'false')
+      try { localStorage.setItem('dsh-skill-slim:preview-theme', next) } catch (_) {}
+    }
+    function setWidth(next) {
+      width = next
+      document.getElementById('preview-stage').setAttribute('data-width', next)
+      document.getElementById('width-wide').setAttribute('aria-pressed', next === 'wide' ? 'true' : 'false')
+      document.getElementById('width-narrow').setAttribute('aria-pressed', next === 'narrow' ? 'true' : 'false')
+      try { localStorage.setItem('dsh-skill-slim:preview-width', next) } catch (_) {}
+    }
+    function syncScenario() {
+      scenarios.forEach(function (item) { document.getElementById('scenario-' + item).setAttribute('aria-pressed', item === scenario ? 'true' : 'false') })
+      document.getElementById('owner-tabs').hidden = scenario !== 'merged'
+    }
+    function reloadWith(next, reset) {
+      scenario = next
+      window.__skillSlimPreviewScenario = next
+      try { localStorage.setItem('dsh-skill-slim:preview-scenario', next) } catch (_) {}
+      var query = reset ? '?reset=1' : '?scenario=' + encodeURIComponent(next)
+      window.fetch('api/skill-slim/report' + query, { cache: 'no-store' }).then(function (response) {
+        if (!response.ok) throw new Error('场景切换失败（HTTP ' + response.status + '）')
+        return response.json()
+      }).then(function () { window.location.reload() }).catch(function (error) { window.__skillSlimPreviewMessage(error.message, 'error') })
+    }
+    document.getElementById('theme-light').addEventListener('click', function () { setTheme('light') })
+    document.getElementById('theme-dark').addEventListener('click', function () { setTheme('dark') })
+    document.getElementById('width-wide').addEventListener('click', function () { setWidth('wide') })
+    document.getElementById('width-narrow').addEventListener('click', function () { setWidth('narrow') })
+    scenarios.forEach(function (item) { document.getElementById('scenario-' + item).addEventListener('click', function () { reloadWith(item, false) }) })
+    document.getElementById('demo-reset').addEventListener('click', function () { reloadWith('standard', true) })
+    setTheme(theme)
+    setWidth(width)
+    syncScenario()
+  })()
+  </script>
+</body>
+</html>
