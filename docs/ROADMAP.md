@@ -14,7 +14,8 @@
 | **产品载体** | 独立姊妹包 `dsh-skill-slim` + 槽位合体 | 不物理合并代码仓；双装自动合体，单装自动退回独立侧栏入口 |
 | **UI 改造深度** | **按 Skill 自身需求一步到位**：紧凑双体积账本 + 单工作区一气呵成 + 右侧滑出详情抽屉 + 异常按需浮现 | 不强行照搬 `plugin-slim` 的多 Tab 工作台壳子；保持同家族工程质感与定高防坍缩，界面完全顺着 Skill 真实使用流走 |
 | **主题色与图标（已锁定）** | **配色 D · 暮山兰紫（Orchid Dusk）× 造型 1 · 叶与星芒** | 与 `dsh-plugin-slim`（翠绿 `#287854` / `#6fdcab`）清晰分野：浅 `#9340ad` / 深 `#dfa6ff`，色环距翠绿与红/黄/绿语义告警均 ≥ 60° |
-| **家族切换器（已定稿）** | **方案 A · 精致工具感（Linear / macOS 风）+ Detent Snap 顿挫手感** | 滑块微浮起、仅选中项上模块色（插件翠绿 / 技能暮山兰紫）+ 迷你双图标；叠加爬坡减速→停顿→咔哒落位、微按压 `scale(.98)`、指针捕获拖拽（两端 3px 硬限位 + 过半吸附）与左右方向键；M3 参照 `docs/design-refs/switcher-ref.html` 与 `switcher-ref-card-A.png` 落盘 |
+| **家族切换器与顶栏换装（已定稿）** | **方案 A · 精致工具感 + Detent Snap 顿挫手感 + 风味 2 Split-Flap 机械翻牌** | 滑块微浮起、仅选中项上模块色（插件翠绿 / 技能暮山兰紫）+ 迷你双图标；叠加爬坡减速→停顿→咔哒落位、微按压 `scale(.98)`、指针捕获拖拽（两端 3px 硬限位 + 过半吸附）与左右方向键；联动左上徽章 3D 翻折（翠绿叶 ↔ 紫星芒）、标题双字 Split-Flap 错峰翻牌（`插→技` / `件→能`）、右侧动作区 `slimSetTopActions` 同位换装与二级 Tab 栏闸板收合；单装 `skill-slim` 维持轻量导流胶囊；参考稿 `docs/design-refs/switcher-ref.html` 与 `switcher-ref-card-A.png` |
+| **合体扫描策略（已拍板）** | **双模式扫描 + 跨页写变更静默联动** | 默认「仅体检当前页」（互不拖慢），合体态顶栏提供双模式切换「联合体检（插件 + 技能）」（持久化 `plugin-slim:family-scan-mode:v1`）；同时插件页发生写操作（休眠/唤醒/撤销/升级）后递增 `slimHostRevision`，切到或停留在技能页时自动静默重拉 `api/skill-slim/report` |
 | **跨仓权限** | 已授权在 M3 阶段同步修改 `f:\工作区\dsh-plugin-slim` | 严禁触碰真实 `~/.dsh`；跨仓变更走独立文件白名单与门禁 |
 | **不可妥协红线** | 0 Agent 工具、不读会话正文、零构建 ES2020 IIFE、数据诚实、写前快照可逆 | 任何视觉或嵌入改造均不得突破红线 |
 
@@ -87,28 +88,41 @@
 
 ---
 
-## 3. 跨插件嵌入协议 v1（`plugin-slim.tabs`）
+## 3. 跨插件嵌入协议 v1.1（`plugin-slim.tabs`）
 
 ### 3.1 `dsh-plugin-slim`（宿主壳）契约
 - 注册 `main[key='plugin-slim']` 时声明 `children: { 'plugin-slim.tabs': { kind: 'list', scope: 'root' } }`。
 - 监听 `ctx.slots.subscribe('plugin-slim.tabs', ...)`，读取 `ctx.slots.entriesOfSlot('plugin-slim.tabs')`。
-- **单装（无外部 Tab）**：顶栏与页面结构保持与 `0.4.5` 完全一致。
+- **单装（无外部 Tab）**：顶栏与页面结构保持与 `0.4.5` 完全一致，零额外 UI、零行为回退。
 - **合体（有外部 Tab）**：
-  - 在 `.ps-shell-top` 顶部呈现已定稿的 **方案 A 家族切换器**（Segmented Control + 滑块微浮起 + 迷你双图标：插件翠绿 `#287854`/`#6fdcab`、技能暮山兰紫 `#9340ad`/`#dfa6ff`；叠加 Detent Snap 顿挫动效、`scale(.98)` 微按压、指针捕获拖拽两端 3px 硬限位、以及左右方向键切换；详见 `docs/design-refs/switcher-ref.html` 与 `docs/design-refs/switcher-ref-card-A.png`）。
+  - 在 `.ps-shell-top` 顶部呈现已定稿的 **方案 A 家族切换器**（Segmented Control + Soft Elevation 轻浮起滑块 + 迷你双图标：插件翠绿 `#287854`/`#6fdcab`、技能暮山兰紫 `#9340ad`/`#dfa6ff`；叠加 Detent Snap 260ms 顿挫动效与落位 1px 轻沉提亮、`scale(.98)` 微按压、指针捕获拖拽两端 3px 硬限位 + 过半吸附、左右方向键切换、`prefers-reduced-motion` 降级；详见 `docs/design-refs/switcher-ref.html`）。
+  - **顶栏 Split-Flap 机械翻牌联动**：切换「插件 ↔ 技能」时，左上徽章上下半片 3D 翻折（翠绿叶 ↔ 紫星芒）、标题后缀「插件 ↔ 技能」双字错峰翻牌（`插→技`、`件→能` 错峰 ~45ms，静止干净现代字形、翻动时现细中缝与阴影 + 2° 轻回弹）、插件二级 Tab 栏（`ViewNav`）像闸板一样平滑折叠收合、右侧动作区通过 `slimSetTopActions` 同位换装，顶栏始终保持单排无重复按钮；下方主工作台仅做克制顺向微滑落位。
+  - **双模式扫描与写操作联动**：
+    - 宿主维护 `familyScanMode`（`'current'` 默认仅体检当前页 / `'both'` 联合体检插件与技能，持久化 `plugin-slim:family-scan-mode:v1`），合体态在顶栏「重新体检」旁提供紧凑 Split Button 切换双模式或单次一并体检；单装态隐藏下拉；
+    - 宿主维护 `hostRevision`（插件页任一写操作成功后递增）与 `syncScanToken`（触发联合体检时递增），并透传 `slimRequestHostRefresh()` 供子插件在联合模式下联动刷新插件页。
   - 切到外部 Tab（如 `skills`）时，隐藏插件视图导航与 `.ps-shell-body`，渲染 `.ps-slot-host` 并调用：
     ```js
     props.renderSlot('plugin-slim.tabs', {
       slimEmbedded: true,
       slimHostVersion: selfVersion,
       slimSwitchTab: switchFamilyTab,
+      slimSetTopActions: setEmbeddedTopActions,
+      slimHostRevision: hostRevision,
+      slimSyncScanToken: syncScanToken,
+      slimScanMode: familyScanMode,
+      slimRequestHostRefresh: requestHostRefresh,
     }, { only: activeFamilyTab })
     ```
-  - `slimSwitchTab('plugins', { ownerPlugin })`：切回插件 Tab；若携带 `ownerPlugin`，自动定位该插件并打开 `PluginDetailDrawer`（或填搜索框定位）。
+    （所有自定义 prop 统一 `slim` 前缀，严防触发 DSH `SlotOutlet` 的 `assertNoPropOverlap` 报错。）
+  - `slimSwitchTab('plugins', { ownerPlugin })`：切回插件 Tab；若携带 `ownerPlugin`，按 `packageName` / `name` / `entryId` 精准定位对应插件并打开 `PluginDetailDrawer`；未命中或报告未就绪时自动切到「全部插件」并预填搜索框（报告到达后再补定位）。
 
 ### 3.2 `dsh-skill-slim`（子插件）契约
 - 通过 `ctx.slots.inject('plugin-slim.tabs', ...)` 订阅槽位声明：
   - **声明存在**：撤除独立侧栏与独立 `main` 面板，注册 `{ name: 'plugin-slim.tabs', id: 'skills', order: 20, label: () => '技能' }` 指向 `EmbeddedSkillPage`；若当前正停留在独立 `skill-slim` 面板，安全尝试 `ctx.get('layout')?.selectPanel('plugin-slim')` 避免白屏。
   - **声明不存在或被卸载**：立即挂载独立侧栏（`id: 'skill-slim'`，`order: 22`）与独立 `main`（`key: 'skill-slim'`），顶部显示姊妹插件导流 Tab（支持隐藏并持久化 `dsh-skill-slim:hide-sister-tab`）。
+- **单排顶栏接力与双模式联动**：
+  - 收到 `props.slimSetTopActions` 时，将嵌入态的摘要状态、撤销（`onUndo` / `canUndo` / `undoSummary` / `busy`）与刷新（`onRefresh` / `loading`）描述符上报宿主顶栏，自身隐藏重复的 `.ss-shell-top` 按钮行；未传 `slimSetTopActions` 时平滑回退为自带紧凑动作条。
+  - 监听 `props.slimHostRevision` 与 `props.slimSyncScanToken` 变化，静默重新拉取 `api/skill-slim/report`；在 `slimScanMode === 'both'` 且用户触发技能页刷新时调用 `props.slimRequestHostRefresh()` 同步刷新插件页。
 - **兼容旧版 props**：`EmbeddedSkillPage` 同时识别 `props.slimEmbedded === true || props.embedded === true` 与 `props.slimSwitchTab || props.switchTab`。
 
 ---
@@ -168,3 +182,4 @@
 |---|---|
 | 2026-12-20 | 初始定稿：落盘 M1 DSH `0.3.0-rc.4` 源码摸底结论、嵌入协议 v1 与 M2–M5 推进计划 |
 | 2026-12-20 | M2 收口完成：D1 图标与需求驱动单工作区 + 右侧抽屉上线，过 DeepSeek 跨厂独立审计与 P1/P2 修复、补齐 `test/client.test.js`（95 项单测全绿）、真实浏览器 760px 定高 7 项实测通过；执行单与回执已归档至 `docs/archive/` |
+| 2026-12-21 | M3-a & M3-b 收口完成：`dsh-plugin-slim` 落地 `plugin-slim.tabs` 宿主壳与方案 A 切换器；`dsh-skill-slim` 接入协议 v1.1 并协同修完 Track C 审计 P1-1（写盘 `busy` 竞态）与 6 项 P2；两仓单测全绿（`plugin-slim` 592/592、`skill-slim` 104 项 0 失败）、760px 定高浏览器 7 项实测通过，过程文档均已归档至 `docs/archive/` |

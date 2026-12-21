@@ -263,6 +263,69 @@
     return { count: list.length, hibernateCount: hibernateCount, restoreCount: restoreCount, savedTokens: saved, addedTokens: added }
   }
 
+  /* 跨插件嵌入协议 v1.1：宿主扫描模式归一（仅 'both' 视为联合体检，其余一律 'current'）。 */
+  function normalizeScanMode(value) { return value === 'both' ? 'both' : 'current' }
+
+  /* 顶栏描述符展示签名：仅当展示字段或禁用状态真正变化时才允许重新上报，避免无限重渲染循环。 */
+  function embeddedTopActionsSignature(descriptor) {
+    if (!descriptor || !Array.isArray(descriptor.actions)) return ''
+    var parts = [descriptor.summary, descriptor.summaryTitle, descriptor.loading ? '1' : '0', String(descriptor.busy || '')]
+    descriptor.actions.forEach(function (action) {
+      parts.push(action.key, action.label, action.disabled ? '1' : '0', action.title || '')
+    })
+    return parts.join('\u0001')
+  }
+
+  /* 纯函数：按协议 v1.1 构造顶栏动作描述符（无副作用、不触碰宿主状态）。 */
+  function buildEmbeddedTopActionsDescriptor(input) {
+    var source = input || {}
+    var loading = source.loading === true
+    var busy = typeof source.busy === 'string' ? source.busy : ''
+    var hasReport = source.hasReport === true
+    var loadError = source.loadError === true
+    var registryPending = source.registryPending === true
+    var summary = source.summary || {}
+    var snapshot = source.snapshot || null
+    var refresh = typeof source.refresh === 'function' ? source.refresh : function () {}
+    var undoAction = typeof source.undo === 'function' ? source.undo : function () {}
+    var text
+    if (loading && !hasReport) text = '加载中…'
+    else if (registryPending) text = '注册表初始化中…'
+    else if (hasReport) text = '常驻 ' + formatTokens(summary.totalCatalogTokens || 0) + ' · 已省 ' + formatTokens(summary.savedResidentTokens || 0)
+    else if (loadError) text = '体检失败 · 可重新体检'
+    else text = '暂无技能报告'
+    var title
+    if (hasReport) {
+      title = '常驻 ' + formatNumber(summary.activeResidentSkills || 0) + ' 个技能 · 已休眠 ' + formatNumber(summary.hibernatedSkills || 0) + ' 个 · 共 ' + formatNumber(summary.totalSkills || 0) + ' 个 · 每轮技能目录约 ' + formatTokens(summary.totalCatalogTokens || 0) + '（含框架提示 ' + formatTokens(summary.catalogWrapperTokens || 0) + '）' + (registryPending ? ' · 技能注册表仍在初始化，清单可能不完整' : '')
+    } else if (loading) title = '正在静态读取技能目录…'
+    else if (loadError) title = '没有拿到技能报告，也未修改任何文件；可点击重新体检重试'
+    else title = '尚未取得技能报告'
+    return {
+      summary: text,
+      summaryTitle: title,
+      loading: loading,
+      busy: busy,
+      refresh: refresh,
+      actions: [
+        {
+          key: 'undo',
+          icon: 'undo',
+          label: busy === 'undo' ? '撤销中…' : '撤销',
+          disabled: loading || Boolean(busy) || !snapshot,
+          title: snapshot ? '撤销：' + (snapshot.summary || '最近一次修改') : '当前没有可撤销的快照',
+          onClick: undoAction,
+        },
+        {
+          key: 'refresh',
+          icon: 'refresh',
+          label: loading ? '体检中…' : '重新体检',
+          disabled: loading || Boolean(busy),
+          onClick: refresh,
+        },
+      ],
+    }
+  }
+
   function request(path, options) {
     var init = options || {}
     var headers = { Accept: 'application/json' }
@@ -611,6 +674,11 @@
       var props = ownerProps || {}
       var embedded = props.slimEmbedded === true || props.embedded === true
       var switchTab = typeof props.slimSwitchTab === 'function' ? props.slimSwitchTab : typeof props.switchTab === 'function' ? props.switchTab : null
+      var setTopActions = embedded && typeof props.slimSetTopActions === 'function' ? props.slimSetTopActions : null
+      var hostRevision = typeof props.slimHostRevision === 'number' && isFinite(props.slimHostRevision) ? props.slimHostRevision : 0
+      var syncScanToken = typeof props.slimSyncScanToken === 'number' && isFinite(props.slimSyncScanToken) ? props.slimSyncScanToken : 0
+      var scanMode = normalizeScanMode(props.slimScanMode)
+      var requestHostRefresh = embedded && typeof props.slimRequestHostRefresh === 'function' ? props.slimRequestHostRefresh : null
       var reportState = useState(null), report = reportState[0], setReport = reportState[1]
       var loadingState = useState(true), loading = loadingState[0], setLoading = loadingState[1]
       var loadErrorState = useState(null), loadError = loadErrorState[0], setLoadError = loadErrorState[1]
@@ -631,6 +699,16 @@
       var drawerState = useState(''), drawerId = drawerState[0], setDrawerId = drawerState[1]
       var alive = useRef(true), requestSerial = useRef(0), feedbackRef = useRef(null), errorRef = useRef(null)
       var retryTimer = useRef(null), registryRetried = useRef(false), drawerCloseRef = useRef(null), drawerRef = useRef(null), drawerTriggerRef = useRef(null)
+      var reportRef = useRef(null), busyRef = useRef('')
+      var lastHostRevisionRef = useRef(hostRevision), lastSyncScanTokenRef = useRef(syncScanToken)
+      var sameTurnScanSourceRef = useRef(''), sameTurnScanTimerRef = useRef(null)
+      var setTopActionsRef = useRef(null), topActionsSetterRef = useRef(null), topActionsSignatureRef = useRef('')
+      var hostRefreshRef = useRef(null), undoRef = useRef(null), requestHostRefreshRef = useRef(null)
+      var stableHostRefreshRef = useRef(null), stableUndoRef = useRef(null)
+      if (!stableHostRefreshRef.current) stableHostRefreshRef.current = function () { if (typeof hostRefreshRef.current === 'function') hostRefreshRef.current() }
+      if (!stableUndoRef.current) stableUndoRef.current = function () { if (typeof undoRef.current === 'function') undoRef.current() }
+      reportRef.current = report
+      busyRef.current = busy
 
       function clearRetry() {
         if (retryTimer.current !== null) {
@@ -654,11 +732,14 @@
       function loadReport(options) {
         var opts = options || {}
         var serial = ++requestSerial.current
+        /* silent：已有报告时静默重拉，不重置为 loading 骨架，保留筛选 / 勾选 / 抽屉 / 成功反馈。 */
+        var silent = opts.silent === true && Boolean(reportRef.current)
         clearRetry()
-        setLoading(true); setLoadError(null)
+        if (!silent) { setLoading(true); setLoadError(null) }
         request('report').then(function (data) {
           if (!alive.current || serial !== requestSerial.current) return
-          setReport(data); setLoading(false); setActionError(null)
+          setReport(data); setLoading(false); setLoadError(null)
+          if (!silent) setActionError(null)
           if (!opts.keepSelection) { setSelected({}); setBatchConfirm('') }
           scheduleRegistryRetry(data)
         }).catch(function (error) {
@@ -708,9 +789,48 @@
       }, [drawerId])
 
       function refresh() {
+        if (busyRef.current) return
         registryRetried.current = false
         setFeedback(null); setCopyStatus(''); setActionError(null)
         loadReport({})
+        notifyHostRefresh()
+      }
+
+      /* 技能页内部主动刷新：仅嵌入态 + 联合体检模式下通知宿主同步刷新插件页。 */
+      function notifyHostRefresh() {
+        if (!embedded || scanMode !== 'both') return
+        var notify = requestHostRefreshRef.current
+        if (typeof notify !== 'function') return
+        try { notify() } catch (_) {}
+      }
+
+      /* 同轮跨源去重：宿主 runFamilyScan('both') 会同轮触发 token 递增与 descriptor.refresh()，120ms 窗口覆盖 React passive effect 调度。 */
+      function markScanSource(source) {
+        if (sameTurnScanSourceRef.current && sameTurnScanSourceRef.current !== source) {
+          sameTurnScanSourceRef.current = ''
+          if (sameTurnScanTimerRef.current !== null) { clearTimeout(sameTurnScanTimerRef.current); sameTurnScanTimerRef.current = null }
+          return false
+        }
+        sameTurnScanSourceRef.current = source
+        if (sameTurnScanTimerRef.current !== null) clearTimeout(sameTurnScanTimerRef.current)
+        sameTurnScanTimerRef.current = setTimeout(function () {
+          sameTurnScanTimerRef.current = null
+          sameTurnScanSourceRef.current = ''
+        }, 120)
+        return true
+      }
+
+      /* 宿主发起的刷新统一入口（descriptor.refresh / slimSyncScanToken）：busy 保护 + 同轮去重 + 两种顺序语义一致，且绝不反调宿主。 */
+      function runHostTriggeredScan(source) {
+        if (busyRef.current) return
+        if (!markScanSource(source)) return
+        registryRetried.current = false
+        setCopyStatus(''); setActionError(null)
+        loadReport({ keepSelection: true, silent: true })
+      }
+
+      function hostRefresh() {
+        runHostTriggeredScan('hostRefresh')
       }
 
       function operate(kind, payload, busyKey) {
@@ -720,6 +840,7 @@
         setBusy(busyKey); setActionError(null); setFeedback(null); setLoading(false)
         request(kind, { method: 'POST', body: JSON.stringify(payload) }).then(function (data) {
           if (!alive.current) return
+          requestSerial.current += 1
           if (data.report) {
             setReport(data.report)
             scheduleRegistryRetry(data.report)
@@ -732,6 +853,7 @@
           setSelected({}); setBatchConfirm(''); setBusy(''); setLoadError(null)
         }).catch(function (error) {
           if (!alive.current) return
+          requestSerial.current += 1
           setActionError(error); setBusy('')
         })
       }
@@ -874,7 +996,7 @@
               h('button', { type: 'button', className: 'ss-btn ss-btn-small', onClick: refresh, disabled: loading || Boolean(busy) }, glyph('refresh', 13), loading ? '重拉中…' : '立即重新体检')) : null,
             loadError && report ? h('div', { className: 'ss-banner ss-banner-error', role: 'alert' },
               h('div', { className: 'ss-banner-body' }, h('div', { className: 'ss-banner-title' }, '重新体检失败'), h('div', { className: 'ss-banner-hint' }, readableError(loadError))),
-              h('button', { type: 'button', className: 'ss-btn ss-btn-small', onClick: refresh }, '重试')) : null,
+              h('button', { type: 'button', className: 'ss-btn ss-btn-small', onClick: refresh, disabled: loading || Boolean(busy) }, '重试')) : null,
             actionError ? ErrorBanner({ error: actionError, loading: loading, busy: busy, onRefresh: refresh, onClose: function () { setActionError(null) }, bannerRef: errorRef }) : null,
             feedback ? h('div', { className: 'ss-banner ss-banner-success', role: 'status', ref: feedbackRef, tabIndex: -1 },
               glyph('check', 17),
@@ -924,9 +1046,74 @@
               }) : h('div', { className: 'ss-empty' }, h('strong', null, query.trim() ? '没有找到匹配的技能' : '「' + activeFilter.label + '」分类现在是空的'), query.trim() ? '可清空搜索或切换来源、状态筛选。' : '切到「全部」查看其他技能。')),
               Footer({ sisterTabVisible: sisterTabVisible, embedded: embedded, onShowSister: showSister })) : null)))
 
+      /* 协议 v1.1：把最新闭包转发给稳定函数，避免宿主顶栏按钮拿到过期闭包。 */
+      hostRefreshRef.current = hostRefresh
+      undoRef.current = function () { undo(null) }
+      requestHostRefreshRef.current = requestHostRefresh
+      setTopActionsRef.current = setTopActions
+      var relayTopActions = Boolean(setTopActions)
+      var topActionsDescriptor = useMemo(function () {
+        if (!relayTopActions) return null
+        return buildEmbeddedTopActionsDescriptor({
+          loading: loading, busy: busy, hasReport: Boolean(report), loadError: Boolean(loadError), registryPending: registryPending,
+          summary: (report && report.summary) || {}, snapshot: (report && report.latestSnapshot) || null,
+          refresh: stableHostRefreshRef.current, undo: stableUndoRef.current,
+        })
+      }, [relayTopActions, loading, busy, report, loadError, registryPending])
+
+      /* 仅当展示字段或禁用状态真正变化时才上报新描述符；绝不在每次渲染无条件新建对象。 */
+      useEffect(function () {
+        var setter = setTopActionsRef.current
+        if (typeof setter !== 'function') {
+          var previous = topActionsSetterRef.current
+          if (typeof previous === 'function') {
+            topActionsSetterRef.current = null
+            topActionsSignatureRef.current = ''
+            try { previous(null) } catch (_) {}
+          }
+          return
+        }
+        if (!topActionsDescriptor) return
+        var signature = embeddedTopActionsSignature(topActionsDescriptor)
+        if (topActionsSignatureRef.current === signature) {
+          topActionsSetterRef.current = setter
+          return
+        }
+        topActionsSetterRef.current = setter
+        topActionsSignatureRef.current = signature
+        try { setter(topActionsDescriptor) } catch (_) {}
+      }, [topActionsDescriptor])
+
+      /* 仅在组件真正卸载时置 null（绝不在描述符更新 effect 的 cleanup 中置 null）。 */
+      useEffect(function () {
+        return function () {
+          if (sameTurnScanTimerRef.current !== null) { clearTimeout(sameTurnScanTimerRef.current); sameTurnScanTimerRef.current = null }
+          sameTurnScanSourceRef.current = ''
+          var setter = typeof setTopActionsRef.current === 'function' ? setTopActionsRef.current : topActionsSetterRef.current
+          topActionsSetterRef.current = null
+          topActionsSignatureRef.current = ''
+          if (typeof setter === 'function') { try { setter(null) } catch (_) {} }
+        }
+      }, [])
+
+      /* slimHostRevision：宿主插件页写操作成功后静默重拉，保留筛选 / 勾选 / 抽屉 / 成功反馈。 */
+      useEffect(function () {
+        if (!embedded || !(hostRevision > 0) || hostRevision === lastHostRevisionRef.current) return
+        lastHostRevisionRef.current = hostRevision
+        if (busyRef.current) return
+        loadReport({ keepSelection: true, silent: true })
+      }, [hostRevision])
+
+      /* slimSyncScanToken：宿主联合体检触发静默刷新；同轮与 descriptor.refresh() 去重，且绝不反调宿主。 */
+      useEffect(function () {
+        if (!embedded || !(syncScanToken > 0) || syncScanToken === lastSyncScanTokenRef.current) return
+        lastSyncScanTokenRef.current = syncScanToken
+        runHostTriggeredScan('syncToken')
+      }, [syncScanToken])
+
       return h(React.Fragment, null,
         h('main', { className: 'ss-root' + (embedded ? ' ss-embedded' : '') },
-          h('div', { className: 'ss-shell-top' }, ShellTop({
+          relayTopActions ? null : h('div', { className: 'ss-shell-top' }, ShellTop({
             report: report, loading: loading, busy: busy, embedded: embedded, topTab: topTab, sisterTabVisible: sisterTabVisible,
             registryPending: registryPending, onRefresh: refresh, onUndo: function () { undo(null) }, onTopTab: function (next) { setTopTab(next); setActionError(null); setFeedback(null) },
           })),
@@ -1059,6 +1246,8 @@
         STYLE_TEXT: STYLE_TEXT,
         SORT_OPTIONS: frozenSorts,
         normalizeSort: normalizeSort,
+        normalizeScanMode: normalizeScanMode,
+        buildEmbeddedTopActionsDescriptor: buildEmbeddedTopActionsDescriptor,
         classifyHttpFailure: classifyHttpFailure,
         errorTitle: errorTitle,
         errorHint: errorHint,

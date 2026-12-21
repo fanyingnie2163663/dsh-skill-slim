@@ -11,10 +11,12 @@
     *{box-sizing:border-box}body{margin:0}.preview-bar{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:12px;min-height:54px;padding:8px 18px;border-bottom:1px solid #d5dfd8;background:rgba(248,250,248,.96);backdrop-filter:blur(12px);font-size:12px}:root[data-theme="dark"] .preview-bar{border-color:#334139;background:rgba(20,28,23,.96)}
     .preview-label{display:flex;align-items:center;gap:7px;margin-right:auto;white-space:nowrap;font-weight:650}.preview-dot{width:7px;height:7px;border-radius:50%;background:#3c936b}.preview-group{display:flex;align-items:center;gap:4px;flex-wrap:wrap}.preview-group>span{margin-right:3px;color:#6d7c73}:root[data-theme="dark"] .preview-group>span{color:#a4b3aa}
     .preview-bar button{min-height:30px;padding:4px 9px;border:1px solid #d1dcd5;border-radius:7px;color:inherit;background:#fff;cursor:pointer;font:inherit;white-space:nowrap}:root[data-theme="dark"] .preview-bar button{border-color:#3a493f;background:#1b251f}.preview-bar button:hover{border-color:#62987c}.preview-bar button:focus-visible{outline:2px solid #4f9e77;outline-offset:2px}.preview-bar button[aria-pressed="true"]{border-color:#38825e;background:#e7f4eb;color:#216443}:root[data-theme="dark"] .preview-bar button[aria-pressed="true"]{border-color:#72b793;background:#233e2e;color:#a0dfba}
-    .preview-stage{min-height:calc(100vh - 54px);margin:0 auto;transition:max-width .2s ease}.preview-stage[data-width="narrow"]{max-width:620px;border-left:1px solid #d5dfd8;border-right:1px solid #d5dfd8}:root[data-theme="dark"] .preview-stage[data-width="narrow"]{border-color:#334139}.preview-stage .ss-root{min-height:calc(100vh - 54px)}#preview-root{display:block}#preview-root[data-viewport="fixed"]{display:flex;flex-direction:column;height:760px;min-height:0;overflow:hidden}#preview-root[data-viewport="fixed"] > .ss-root{flex:1 1 auto;min-height:0;height:100%}
-    .owner-tabs{display:flex;gap:6px;width:100%;max-width:1180px;margin:0 auto;padding:14px 24px 0}.owner-tabs span{padding:6px 18px;border:1px solid #dce4df;border-radius:8px;color:#6d7c73;background:#fff}.owner-tabs span[aria-selected="true"]{border-color:#38825e;color:#216443;background:#e7f4eb;font-weight:650}:root[data-theme="dark"] .owner-tabs span{border-color:#344239;background:#18201b;color:#a8b8ae}:root[data-theme="dark"] .owner-tabs span[aria-selected="true"]{border-color:#79c9a1;color:#9bdcb9;background:#233e2e}.owner-tabs[hidden]{display:none}
+    .preview-stage{min-height:calc(100vh - 54px);margin:0 auto;transition:max-width .2s ease}.preview-stage[data-width="narrow"]{max-width:620px;border-left:1px solid #d5dfd8;border-right:1px solid #d5dfd8}:root[data-theme="dark"] .preview-stage[data-width="narrow"]{border-color:#334139}.preview-stage .ss-root{min-height:calc(100vh - 54px)}#preview-root{display:block}#preview-root[data-viewport="fixed"]{display:flex;flex-direction:column;min-height:0;overflow:hidden}#preview-root[data-viewport="fixed"] > .ss-root{flex:1 1 auto;min-height:0;height:100%}.preview-stage[data-viewport="fixed"]{display:flex;flex-direction:column;height:760px;max-height:760px;min-height:0;overflow:hidden}.preview-stage[data-viewport="fixed"] .owner-tabs{flex:0 0 auto}.preview-stage[data-viewport="fixed"] #preview-root{flex:1 1 auto;min-height:0;height:auto}.preview-stage[data-viewport="fixed"] .ss-root{min-height:0}
+    .owner-tabs{display:flex;align-items:center;gap:10px;flex-wrap:wrap;width:100%;max-width:1180px;margin:0 auto;padding:10px 24px;border-bottom:1px solid #d5dfd8}:root[data-theme="dark"] .owner-tabs{border-color:#334139}.owner-tabs[hidden]{display:none}
+    .owner-tabs-left{display:flex;gap:6px;flex:0 0 auto}.owner-tabs-left span{padding:6px 18px;border:1px solid #dce4df;border-radius:8px;color:#6d7c73;background:#fff}.owner-tabs-left span[aria-selected="true"]{border-color:#38825e;color:#216443;background:#e7f4eb;font-weight:650}:root[data-theme="dark"] .owner-tabs-left span{border-color:#344239;background:#18201b;color:#a8b8ae}:root[data-theme="dark"] .owner-tabs-left span[aria-selected="true"]{border-color:#79c9a1;color:#9bdcb9;background:#233e2e}
+    .owner-host-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-left:auto;min-width:0}.owner-summary{max-width:320px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#4b5a51;font-size:12px}:root[data-theme="dark"] .owner-summary{color:#b6c4bb}.owner-host-actions button{min-height:30px;padding:4px 9px;border:1px solid #d1dcd5;border-radius:7px;color:inherit;background:#fff;cursor:pointer;font:inherit;white-space:nowrap}:root[data-theme="dark"] .owner-host-actions button{border-color:#3a493f;background:#1b251f}.owner-host-actions button:hover:not(:disabled){border-color:#62987c}.owner-host-actions button:focus-visible{outline:2px solid #4f9e77;outline-offset:2px}.owner-host-actions button:disabled{cursor:not-allowed;opacity:.55}.owner-host-actions button[aria-pressed="true"]{border-color:#38825e;background:#e7f4eb;color:#216443}:root[data-theme="dark"] .owner-host-actions button[aria-pressed="true"]{border-color:#72b793;background:#233e2e;color:#a0dfba}.owner-actions-group{display:inline-flex;align-items:center;gap:6px}.owner-split{display:inline-flex}.owner-split button:first-child{border-radius:7px 0 0 7px}.owner-split button:last-child{border-radius:0 7px 7px 0;border-left:0}.owner-split button:only-child{border-radius:7px;border-left:1px solid #d1dcd5}:root[data-theme="dark"] .owner-split button:only-child{border-left-color:#3a493f}
     .preview-status{position:fixed;right:16px;bottom:16px;z-index:30;max-width:min(480px,calc(100vw - 32px));padding:10px 13px;border-radius:8px;background:#edf8f1;color:#216443;box-shadow:0 5px 20px #0002;display:none}.preview-status[data-kind="error"]{background:#fff0ed;color:#9b3e35}
-    :root[data-clean="1"] .preview-bar{display:none}:root[data-clean="1"] .preview-stage,:root[data-clean="1"] .preview-stage .ss-root{min-height:100vh}
+    :root[data-clean="1"] .preview-bar{display:none}:root[data-clean="1"] .preview-stage,:root[data-clean="1"] .preview-stage .ss-root{min-height:100vh}:root[data-clean="1"] .preview-stage[data-viewport="fixed"],:root[data-clean="1"] .preview-stage[data-viewport="fixed"] .ss-root{min-height:0}
     @media(max-width:900px){.preview-bar{align-items:flex-start;flex-wrap:wrap;padding:8px 12px;gap:7px}.preview-label{width:100%}.preview-group>span{display:none}.preview-group[aria-label="演示场景切换"]{flex:1 1 100%}.owner-tabs{padding:12px 12px 0}}
     @media(prefers-reduced-motion:reduce){.preview-stage{transition:none}}
   </style>
@@ -38,7 +40,16 @@
     <button id="demo-reset" type="button" title="恢复标准场景并清空内存操作记录">重置演示</button>
   </nav>
   <div id="preview-stage" class="preview-stage" data-width="wide">
-    <div id="owner-tabs" class="owner-tabs" role="tablist" aria-label="轻装主壳双 Tab" hidden><span role="tab" aria-selected="false">插件</span><span role="tab" aria-selected="true">技能（真实嵌入面板）</span></div>
+    <div id="owner-tabs" class="owner-tabs" hidden>
+      <div class="owner-tabs-left" role="tablist" aria-label="轻装主壳双 Tab"><span role="tab" aria-selected="false">插件</span><span role="tab" aria-selected="true">技能（真实嵌入面板）</span></div>
+      <div class="owner-host-actions" id="owner-host-actions">
+        <span class="owner-summary" id="owner-summary">宿主顶栏待技能页上报…</span>
+        <span class="owner-actions-group" id="owner-embedded-actions"></span>
+        <span class="owner-split" id="owner-scan-split"><button type="button" id="owner-scan-main">重新体检</button><button type="button" id="owner-scan-mode" aria-pressed="false" title="切换宿主扫描模式 slimScanMode">模式：仅体检当前页</button></span>
+        <button type="button" id="owner-revision" title="递增 slimHostRevision，观察技能页静默重拉">模拟插件写操作（revision +1）</button>
+        <button type="button" id="owner-v1-toggle" aria-pressed="false" title="对比 v1.1 单排接力与 v1 旧宿主回退">切换 v1 旧宿主模式</button>
+      </div>
+    </div>
     <div id="preview-root"></div>
   </div>
   <div id="preview-status" class="preview-status" role="status"></div>
@@ -229,6 +240,7 @@
     try { if (scenarios.indexOf(scenario) === -1) scenario = localStorage.getItem('dsh-skill-slim:preview-scenario') || 'standard' } catch (_) { scenario = scenario || 'standard' }
     if (scenarios.indexOf(scenario) === -1) scenario = 'standard'
     window.__skillSlimPreviewScenario = scenario
+    window.__skillSlimPreviewReportCount = 0
     window.__skillSlimPreviewMessage = function (message, kind) {
       var status = document.getElementById('preview-status')
       status.textContent = message
@@ -239,8 +251,11 @@
       var nativeFetch = window.fetch.bind(window)
       window.fetch = function (input, init) {
         var raw = String(input)
-        if (raw.indexOf('api/skill-slim/report') === 0 && raw.indexOf('scenario=') === -1 && raw.indexOf('reset=1') === -1) {
-          raw += (raw.indexOf('?') === -1 ? '?' : '&') + 'scenario=' + encodeURIComponent(window.__skillSlimPreviewScenario)
+        if (raw.indexOf('api/skill-slim/report') === 0) {
+          if (raw.indexOf('prepare=1') === -1) window.__skillSlimPreviewReportCount += 1
+          if (raw.indexOf('scenario=') === -1 && raw.indexOf('reset=1') === -1) {
+            raw += (raw.indexOf('?') === -1 ? '?' : '&') + 'scenario=' + encodeURIComponent(window.__skillSlimPreviewScenario)
+          }
         }
         return nativeFetch(raw, init)
       }
@@ -269,10 +284,95 @@
               register: function (metadata, Component) {
                 if (metadata.name === 'main' && metadata.key === 'skill-slim') window.__previewMount(Component, document.getElementById('preview-root'))
                 if (metadata.name === 'plugin-slim.tabs' && metadata.id === 'skills') {
-                  function EmbeddedOwner() {
-                    return window.React.createElement(Component, { slimEmbedded: true, slimSwitchTab: function (id, payload) { window.__skillSlimPreviewMessage('主壳收到 switchTab(\'' + id + '\')，ownerPlugin = ' + ((payload && payload.ownerPlugin) || '（无）') + '：合体模式下会切到插件 Tab 并定位该插件。') } })
+                  /* 模拟协议 v1.1 宿主壳：顶栏单排接力 + 联合体检 + 写操作 revision + v1 旧宿主回退对比。 */
+                  var hostState = { revision: 0, syncToken: 0, scanMode: 'current', v11: true, descriptor: null }
+                  var summaryNode = document.getElementById('owner-summary')
+                  var actionsNode = document.getElementById('owner-embedded-actions')
+                  var scanSplit = document.getElementById('owner-scan-split')
+                  var scanMain = document.getElementById('owner-scan-main')
+                  var scanModeButton = document.getElementById('owner-scan-mode')
+                  var revisionButton = document.getElementById('owner-revision')
+                  var v1Button = document.getElementById('owner-v1-toggle')
+
+                  function rerender() {
+                    var previewRoot = window.__skillSlimPreviewRoot
+                    if (previewRoot && typeof previewRoot.render === 'function') previewRoot.render()
                   }
+                  function embeddedRefreshAction() {
+                    var descriptor = hostState.descriptor
+                    if (descriptor && typeof descriptor.refresh === 'function') return descriptor.refresh
+                    var list = descriptor && Array.isArray(descriptor.actions) ? descriptor.actions : []
+                    var hit = list.filter(function (action) { return action && (action.icon === 'refresh' || action.key === 'refresh') && typeof action.onClick === 'function' })[0]
+                    return hit ? hit.onClick : null
+                  }
+                  function renderHostBar() {
+                    var descriptor = hostState.v11 ? hostState.descriptor : null
+                    summaryNode.textContent = descriptor ? String(descriptor.summary || '') : (hostState.v11 ? '宿主顶栏待技能页上报…' : 'v1 旧宿主（未传 v1.1 props，右侧动作留白）')
+                    summaryNode.title = descriptor ? String(descriptor.summaryTitle || '') : ''
+                    actionsNode.replaceChildren()
+                    var list = descriptor && Array.isArray(descriptor.actions) ? descriptor.actions : []
+                    list.forEach(function (action) {
+                      if (!action || action.icon === 'refresh' || action.key === 'refresh') return
+                      var button = document.createElement('button')
+                      button.type = 'button'
+                      button.textContent = String(action.label || action.key || '')
+                      button.disabled = Boolean(action.disabled)
+                      if (action.title) button.title = String(action.title)
+                      button.addEventListener('click', function () { if (typeof action.onClick === 'function') action.onClick() })
+                      actionsNode.appendChild(button)
+                    })
+                    actionsNode.hidden = !hostState.v11
+                    scanSplit.hidden = !hostState.v11
+                    revisionButton.hidden = !hostState.v11
+                    scanMain.textContent = hostState.scanMode === 'both' ? '联合体检' : '重新体检'
+                    scanMain.disabled = Boolean(descriptor && (descriptor.loading || descriptor.busy))
+                    scanModeButton.textContent = hostState.scanMode === 'both' ? '模式：联合体检' : '模式：仅体检当前页'
+                    scanModeButton.setAttribute('aria-pressed', hostState.scanMode === 'both' ? 'true' : 'false')
+                    v1Button.textContent = hostState.v11 ? '切换 v1 旧宿主模式' : '切回 v1.1 接力宿主'
+                    v1Button.setAttribute('aria-pressed', hostState.v11 ? 'false' : 'true')
+                  }
+                  function runFamilyScan(mode) {
+                    var before = window.__skillSlimPreviewReportCount || 0
+                    if (mode === 'both') { hostState.syncToken += 1; rerender() }
+                    var child = embeddedRefreshAction()
+                    if (typeof child === 'function') child()
+                    setTimeout(function () {
+                      var delta = (window.__skillSlimPreviewReportCount || 0) - before
+                      window.__skillSlimPreviewMessage('主壳 runFamilyScan(\'' + mode + '\')：本轮实测 report 请求 ' + delta + ' 次' + (mode === 'both' ? '（含 slimSyncScanToken +1 与 descriptor.refresh()）' : '（仅 descriptor.refresh()）'))
+                    }, 20)
+                  }
+                  function EmbeddedOwner() {
+                    var switchFn = function (id, payload) { window.__skillSlimPreviewMessage('主壳收到 slimSwitchTab(\'' + id + '\', ' + JSON.stringify(payload || {}) + ')：切到插件 Tab 并定位该插件。') }
+                    if (!hostState.v11) {
+                      return window.React.createElement(Component, { slimEmbedded: true, slimSwitchTab: switchFn })
+                    }
+                    return window.React.createElement(Component, {
+                      slimEmbedded: true,
+                      slimSwitchTab: switchFn,
+                      slimSetTopActions: function (descriptor) { hostState.descriptor = descriptor && typeof descriptor === 'object' ? descriptor : null; renderHostBar() },
+                      slimHostRevision: hostState.revision,
+                      slimSyncScanToken: hostState.syncToken,
+                      slimScanMode: hostState.scanMode,
+                      slimRequestHostRefresh: function () { window.__skillSlimPreviewMessage('主壳收到 slimRequestHostRefresh()：联合体检模式下插件页同步刷新。') },
+                    })
+                  }
+                  scanMain.addEventListener('click', function () { runFamilyScan(hostState.scanMode) })
+                  scanModeButton.addEventListener('click', function () {
+                    hostState.scanMode = hostState.scanMode === 'both' ? 'current' : 'both'
+                    renderHostBar(); rerender()
+                    window.__skillSlimPreviewMessage('主壳 slimScanMode = \'' + hostState.scanMode + '\'：技能页内部刷新' + (hostState.scanMode === 'both' ? '会通知宿主同步刷新插件页。' : '不再回调宿主。'))
+                  })
+                  revisionButton.addEventListener('click', function () {
+                    hostState.revision += 1; rerender()
+                    window.__skillSlimPreviewMessage('主壳 slimHostRevision = ' + hostState.revision + '：技能页静默重拉，筛选 / 勾选 / 抽屉保持不变。')
+                  })
+                  v1Button.addEventListener('click', function () {
+                    hostState.v11 = !hostState.v11; hostState.descriptor = null
+                    renderHostBar(); rerender()
+                    window.__skillSlimPreviewMessage(hostState.v11 ? '已切回协议 v1.1：技能页隐藏 .ss-shell-top，顶栏单排接力。' : '已切换 v1 旧宿主模式：不传 slimSetTopActions，技能页回退紧凑 .ss-shell-top。')
+                  })
                   document.getElementById('owner-tabs').hidden = false
+                  renderHostBar()
                   window.__previewMount(EmbeddedOwner, document.getElementById('preview-root'))
                 }
                 return function () {}
@@ -427,6 +527,7 @@
       var route = parts[0].slice(parts[0].indexOf('api/skill-slim/') + 'api/skill-slim/'.length)
       var params = new URLSearchParams(parts[1] || '')
       if (route === 'report') {
+        if (params.get('prepare') !== '1') window.__skillSlimPreviewReportCount += 1
         var requested = params.get('scenario')
         if (params.get('reset') === '1' || (scenarios.indexOf(requested) !== -1 && requested !== scenario)) {
           scenario = params.get('reset') === '1' ? 'standard' : requested
@@ -515,6 +616,8 @@
       viewport = next
       var rootNode = document.getElementById('preview-root')
       if (rootNode) rootNode.setAttribute('data-viewport', next)
+      var stageNode = document.getElementById('preview-stage')
+      if (stageNode) stageNode.setAttribute('data-viewport', next)
       var button = document.getElementById('viewport-toggle')
       if (button) { button.setAttribute('aria-pressed', next === 'fixed' ? 'true' : 'false'); button.textContent = next === 'fixed' ? '定高 Electron 视口（760px）' : '自由高度' }
       try { localStorage.setItem('dsh-skill-slim:preview-viewport', next) } catch (_) {}

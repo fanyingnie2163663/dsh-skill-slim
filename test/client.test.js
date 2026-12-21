@@ -12,7 +12,8 @@ const CLIENT_SOURCE = readFileSync(resolve(ROOT, 'client.js'), 'utf8')
  * Evaluate client.js in a clean VM sandbox with a fake window/ModuleLoader so we
  * can test both pure exports and SlotRegistry mounting without any DOM library.
  */
-function loadClientSandbox() {
+function loadClientSandbox(options) {
+  const opts = options || {}
   let loadedDefinition = null
   const windowObj = {
     __ModuleLoader__: {
@@ -21,6 +22,7 @@ function loadClientSandbox() {
       },
     },
   }
+  if (opts.window) Object.assign(windowObj, opts.window)
   const sandbox = {
     window: windowObj,
     console: { warn() {}, error() {}, log() {} },
@@ -34,9 +36,11 @@ function loadClientSandbox() {
     Error,
     Promise,
     JSON,
+    isFinite,
     setTimeout,
     clearTimeout,
   }
+  if (typeof opts.fetch === 'function') sandbox.fetch = opts.fetch
   vm.runInNewContext(CLIENT_SOURCE, sandbox, { filename: 'client.js' })
   return {
     exports: windowObj.__skillSlimTestExports,
@@ -245,4 +249,1011 @@ test('SlotRegistry lifecycle supports size-aware icon, late merge without hijack
   activePanelId = 'skill-slim'
   injectors.get('plugin-slim.tabs')()
   assert.deepEqual(selectedPanels, ['plugin-slim'])
+})
+
+/* ------------------------------------------------------------------ *
+ * M3-b helpers: synchronous React hook harness + fake fetch + DOM tree
+ * ------------------------------------------------------------------ */
+
+/**
+ * Minimal synchronous React hook engine for client.js's Page component.
+ * Supports useState / useEffect / useMemo / useRef, rerender(nextProps),
+ * unmount(), and enforces Rules of Hooks ordering and hook-count stability.
+ */
+function createHookHarness() {
+  let root = null
+  let current = null
+
+  function hook(kind) {
+    if (!current) throw new Error('Hook ' + kind + ' called outside of component render')
+    const index = current.hookIndex++
+    let entry = current.hooks[index]
+    if (!entry) {
+      entry = { kind }
+      current.hooks[index] = entry
+    } else if (entry.kind !== kind) {
+      throw new Error('Rules of Hooks violation at slot ' + index + ': expected ' + entry.kind + ' but got ' + kind)
+    }
+    return entry
+  }
+
+  function depsChanged(previous, next) {
+    if (!previous || !next) return true
+    if (previous.length !== next.length) return true
+    for (let index = 0; index < next.length; index += 1) {
+      if (!Object.is(previous[index], next[index])) return true
+    }
+    return false
+  }
+
+  function cloneDeps(deps) {
+    return Array.isArray(deps) ? deps.slice() : undefined
+  }
+
+  const ReactImpl = {
+    Fragment: Symbol('Fragment'),
+    createElement(type, props, ...children) {
+      return { type, props: props || {}, children }
+    },
+    useState(initial) {
+      const entry = hook('state')
+      if (!entry.initialized) {
+        entry.initialized = true
+        entry.value = typeof initial === 'function' ? initial() : initial
+      }
+      const setter = (next) => {
+        if (!root || !root.mounted) return
+        const value = typeof next === 'function' ? next(entry.value) : next
+        if (Object.is(value, entry.value)) return
+        entry.value = value
+        root.dirty = true
+      }
+      return [entry.value, setter]
+    },
+    useEffect(fn, deps) {
+      const entry = hook('effect')
+      entry.pendingFn = fn
+      entry.pendingDeps = deps
+    },
+    useMemo(factory, deps) {
+      const entry = hook('memo')
+      if (!entry.initialized || !deps || depsChanged(entry.deps, deps)) {
+        entry.value = factory()
+        entry.deps = cloneDeps(deps)
+        entry.initialized = true
+      }
+      return entry.value
+    },
+    useRef(initial) {
+      const entry = hook('ref')
+      if (!entry.initialized) {
+        entry.initialized = true
+        entry.value = { current: initial }
+      }
+      return entry.value
+    },
+  }
+
+  function expandChildren(children, out) {
+    for (const child of children) {
+      if (child === null || child === undefined || typeof child === 'boolean') continue
+      if (Array.isArray(child)) {
+        expandChildren(child, out)
+        continue
+      }
+      if (typeof child === 'string' || typeof child === 'number') {
+        out.push(String(child))
+        continue
+      }
+      if (child.type === ReactImpl.Fragment) {
+        expandChildren(child.children, out)
+        continue
+      }
+      if (typeof child.type === 'string') {
+        const node = { type: child.type, props: child.props || {}, children: [] }
+        expandChildren(child.children, node.children)
+        out.push(node)
+        continue
+      }
+      throw new Error('Hook harness cannot render element type: ' + String(child.type))
+    }
+  }
+
+  function runEffects(instance) {
+    for (const entry of instance.hooks) {
+      if (!entry || entry.kind !== 'effect') continue
+      if (entry.initialized && !depsChanged(entry.deps, entry.pendingDeps)) continue
+      if (typeof entry.cleanup === 'function') {
+        const cleanup = entry.cleanup
+        entry.cleanup = null
+        cleanup()
+      }
+      entry.deps = cloneDeps(entry.pendingDeps)
+      entry.initialized = true
+      const cleanup = entry.pendingFn()
+      entry.cleanup = typeof cleanup === 'function' ? cleanup : null
+    }
+  }
+
+  function renderOnce(instance) {
+    const previousKinds = instance.hookKinds
+    instance.hookIndex = 0
+    current = instance
+    let output
+    try {
+      output = instance.Component(instance.props)
+    } finally {
+      current = null
+    }
+    const count = instance.hookIndex
+    if (previousKinds) {
+      if (count !== previousKinds.length) {
+        throw new Error(
+          'Rules of Hooks violation: render #' + (instance.renderCount + 1) +
+          ' called ' + count + ' hooks, previous render called ' + previousKinds.length,
+        )
+      }
+      for (let index = 0; index < count; index += 1) {
+        if (instance.hooks[index].kind !== previousKinds[index]) {
+          throw new Error('Rules of Hooks violation at slot ' + index + ': hook kind order changed')
+        }
+      }
+    }
+    const kinds = []
+    for (let index = 0; index < count; index += 1) kinds.push(instance.hooks[index].kind)
+    instance.hookKinds = kinds
+    instance.renderCount += 1
+    instance.tree = { type: '#root', props: {}, children: [] }
+    expandChildren([output], instance.tree.children)
+    runEffects(instance)
+  }
+
+  function flushInstance(instance) {
+    let guard = 0
+    while (instance.mounted && instance.dirty) {
+      guard += 1
+      if (guard > 100) throw new Error('Hook harness detected a possible infinite re-render loop')
+      instance.dirty = false
+      renderOnce(instance)
+    }
+  }
+
+  function mount(Component, props) {
+    const instance = {
+      Component,
+      props: props || {},
+      hooks: [],
+      hookKinds: null,
+      hookIndex: 0,
+      renderCount: 0,
+      tree: null,
+      dirty: true,
+      mounted: true,
+    }
+    root = instance
+    flushInstance(instance)
+    return {
+      get tree() { return instance.tree },
+      get renderCount() { return instance.renderCount },
+      rerender(nextProps) {
+        if (!instance.mounted) throw new Error('Cannot rerender an unmounted component')
+        instance.props = nextProps || {}
+        instance.dirty = true
+        flushInstance(instance)
+      },
+      flush() {
+        flushInstance(instance)
+      },
+      unmount() {
+        if (!instance.mounted) return
+        instance.mounted = false
+        const hooks = instance.hooks
+        for (let index = 0; index < hooks.length; index += 1) {
+          const entry = hooks[index]
+          if (entry && entry.kind === 'effect' && typeof entry.cleanup === 'function') {
+            const cleanup = entry.cleanup
+            entry.cleanup = null
+            cleanup()
+          }
+        }
+        instance.dirty = false
+        if (root === instance) root = null
+      },
+    }
+  }
+
+  return { React: ReactImpl, mount }
+}
+
+function walkTree(node, visit) {
+  if (!node || typeof node === 'string') return
+  visit(node)
+  for (const child of node.children) {
+    if (typeof child !== 'string') walkTree(child, visit)
+  }
+}
+
+function collectNodes(root, predicate) {
+  const out = []
+  walkTree(root, (node) => {
+    if (predicate(node)) out.push(node)
+  })
+  return out
+}
+
+function nodeClasses(node) {
+  const value = node && node.props && node.props.className
+  return typeof value === 'string' ? value.split(/\s+/).filter(Boolean) : []
+}
+
+function hasNodeClass(node, cls) {
+  return nodeClasses(node).includes(cls)
+}
+
+function findNodesByClass(root, cls) {
+  return collectNodes(root, (node) => hasNodeClass(node, cls))
+}
+
+function textContent(node) {
+  if (typeof node === 'string') return node
+  if (!node) return ''
+  return node.children.map(textContent).join('')
+}
+
+function findButton(root, matcher) {
+  const buttons = collectNodes(root, (node) => node.type === 'button')
+  return buttons.find((node) => {
+    const text = textContent(node).trim()
+    const aria = node.props && node.props['aria-label']
+    if (typeof matcher === 'string') return text === matcher || text.includes(matcher) || aria === matcher
+    return matcher(node, text, aria)
+  })
+}
+
+function clickNode(node) {
+  if (!node || !node.props || typeof node.props.onClick !== 'function') {
+    throw new Error('Test tried to click a node without onClick')
+  }
+  node.props.onClick({ preventDefault() {}, stopPropagation() {}, target: node, currentTarget: node })
+}
+
+function jsonResponse(data, status) {
+  const code = typeof status === 'number' ? status : 200
+  return {
+    ok: code >= 200 && code < 300,
+    status: code,
+    text() {
+      return Promise.resolve(JSON.stringify(data))
+    },
+  }
+}
+
+function createFetchMock(options) {
+  const opts = options || {}
+  const calls = []
+  const fetchMock = (url, init) => {
+    const call = {
+      url: String(url),
+      method: (init && init.method) || 'GET',
+      init: init || {},
+      body: init && init.body,
+    }
+    calls.push(call)
+    return Promise.resolve().then(() => {
+      if (typeof opts.responder === 'function') {
+        const custom = opts.responder(call, calls.length)
+        if (custom !== undefined) return custom
+      }
+      if (call.method === 'GET' && call.url === 'api/skill-slim/report') {
+        const report = typeof opts.report === 'function' ? opts.report(call, calls.length) : (opts.report || makeReport())
+        return jsonResponse(report)
+      }
+      throw new Error('Unexpected fetch in test: ' + call.method + ' ' + call.url)
+    })
+  }
+  fetchMock.calls = calls
+  fetchMock.reportCalls = () => calls.filter((call) => call.method === 'GET' && call.url === 'api/skill-slim/report')
+  fetchMock.postCalls = (suffix) => calls.filter((call) =>
+    call.method === 'POST' && call.url === 'api/skill-slim/' + suffix)
+  return fetchMock
+}
+
+function makeSkill(overrides) {
+  return Object.assign({
+    id: 'skill-a',
+    name: 'alpha-skill',
+    source: 'user-dsh',
+    sourceLabel: '全局',
+    sourceGroup: 'user',
+    status: 'resident',
+    canToggle: true,
+    purpose: 'UI 审查',
+    description: 'alpha skill description',
+    fileSha256: 'sha-alpha',
+    rank: 1,
+    badges: [],
+    triggerHints: ['审查界面'],
+    structure: { layout: 'flat', headings: ['用法'] },
+    path: 'C:/skills/alpha/SKILL.md',
+    footprint: {
+      residentTokens: 120,
+      potentialResidentTokens: 120,
+      residentChars: 480,
+      bodyTokens: 3000,
+      bodyChars: 3000,
+      bodyBytes: 4096,
+      bodyMeasured: true,
+      descriptionTruncated: false,
+      extraFileCount: 1,
+      extraBytes: 1024,
+      totalOnDemandBytes: 5120,
+    },
+  }, overrides || {})
+}
+
+function makeReport(overrides) {
+  const base = {
+    ok: true,
+    host: { registryAvailable: true, registryComplete: true, sisterPlugin: { installed: false } },
+    summary: {
+      activeResidentSkills: 1,
+      hibernatedSkills: 1,
+      totalSkills: 2,
+      totalCatalogTokens: 1200,
+      savedResidentTokens: 300,
+      catalogWrapperTokens: 150,
+      totalResidentChars: 800,
+      totalBodyTokens: 4500,
+      totalOnDemandBytes: 3072,
+      truncatedDescriptions: 0,
+      shadowedSkills: 0,
+      writableResidentTokens: 7,
+    },
+    latestSnapshot: { summary: '最近一次修改' },
+    skills: [
+      makeSkill(),
+      makeSkill({
+        id: 'skill-b',
+        name: 'beta-skill',
+        source: 'project-dsh',
+        sourceLabel: '工作区',
+        sourceGroup: 'workspace',
+        status: 'hibernated',
+        purpose: '发布核对',
+        description: 'beta skill description',
+        fileSha256: 'sha-beta',
+        rank: 2,
+        footprint: {
+          residentTokens: 0,
+          potentialResidentTokens: 80,
+          residentChars: 0,
+          bodyTokens: 4500,
+          bodyChars: 4500,
+          bodyBytes: 8192,
+          bodyMeasured: true,
+          descriptionTruncated: false,
+          extraFileCount: 0,
+          extraBytes: 0,
+          totalOnDemandBytes: 8192,
+        },
+      }),
+    ],
+    warnings: [],
+  }
+  const merged = Object.assign({}, base, overrides || {})
+  if (overrides && overrides.summary) merged.summary = Object.assign({}, base.summary, overrides.summary)
+  if (overrides && overrides.host) merged.host = Object.assign({}, base.host, overrides.host)
+  if (overrides && overrides.skills) merged.skills = overrides.skills
+  if (overrides && 'latestSnapshot' in overrides) merged.latestSnapshot = overrides.latestSnapshot
+  return merged
+}
+
+function mountPage(options) {
+  const opts = options || {}
+  const harness = createHookHarness()
+  const loaded = loadClientSandbox({ fetch: opts.fetch })
+  const plugin = loaded.definition.factory((name) => {
+    assert.equal(name, 'react')
+    return harness.React
+  })
+  const mode = opts.mode === 'standalone' ? 'standalone' : 'embedded'
+  const activeRegs = new Map()
+  const declaredSlots = new Set(mode === 'standalone' ? ['sidebar.panellist', 'main'] : ['plugin-slim.tabs'])
+  const injectors = new Map()
+  const ctx = {
+    slots: {
+      spec(name) {
+        return declaredSlots.has(name) ? { kind: 'list', scope: 'root' } : undefined
+      },
+      inject(name, cb) {
+        injectors.set(name, cb)
+        let cleanup = null
+        if (declaredSlots.has(name)) cleanup = cb()
+        return () => {
+          if (typeof cleanup === 'function') cleanup()
+          injectors.delete(name)
+        }
+      },
+      register(meta, Component) {
+        const key = meta.name + ':' + (meta.id || meta.key || '')
+        activeRegs.set(key, { meta, Component })
+        return () => {
+          activeRegs.delete(key)
+        }
+      },
+    },
+    get() { return null },
+    effect() {},
+  }
+  plugin.apply(ctx)
+  const key = mode === 'standalone' ? 'main:skill-slim' : 'plugin-slim.tabs:skills'
+  const entry = activeRegs.get(key)
+  assert.ok(entry, 'expected slot registration ' + key)
+  const page = harness.mount(entry.Component, opts.props || {})
+  return { harness, page, activeRegs, ctx, fetchMock: opts.fetch }
+}
+
+async function settle(page) {
+  await new Promise((resolve) => setTimeout(resolve, 0))
+  page.flush()
+  await Promise.resolve()
+  page.flush()
+}
+
+async function mountScanCase(initialProps) {
+  const fetchMock = createFetchMock()
+  const descriptors = []
+  const contract = { hostRefresh: 0 }
+  const props = Object.assign({
+    slimSetTopActions: (descriptor) => {
+      if (descriptor) descriptors.push(descriptor)
+    },
+    slimRequestHostRefresh: () => {
+      contract.hostRefresh += 1
+    },
+    slimScanMode: 'both',
+    slimHostRevision: 0,
+    slimSyncScanToken: 0,
+  }, initialProps || {})
+  const mounted = mountPage({ fetch: fetchMock, props })
+  await settle(mounted.page)
+  assert.equal(fetchMock.reportCalls().length, 1)
+  const latestDescriptor = () => descriptors[descriptors.length - 1]
+  return { fetchMock, mounted, descriptors, contract, props, latestDescriptor }
+}
+
+/* ------------------------------------------------------------------ *
+ * M3-b tests: protocol v1.1, scan dedup, host revisions, busy guard
+ * ------------------------------------------------------------------ */
+
+test('M3b-1 pure exports stay frozen, normalizeScanMode only accepts both, and top actions descriptor is complete', () => {
+  const { exports } = loadClientSandbox()
+  assert.ok(exports)
+  assert.ok(Object.isFrozen(exports))
+  assert.equal(typeof exports.normalizeScanMode, 'function')
+  assert.equal(typeof exports.buildEmbeddedTopActionsDescriptor, 'function')
+
+  assert.equal(exports.normalizeScanMode('both'), 'both')
+  for (const value of ['current', '', null, undefined, 'bogus']) {
+    assert.equal(exports.normalizeScanMode(value), 'current', 'normalizeScanMode(' + String(value) + ')')
+  }
+
+  const actionKeys = (descriptor) => Array.from(descriptor.actions, (action) => action.key)
+  const summary = {
+    activeResidentSkills: 1,
+    hibernatedSkills: 1,
+    totalSkills: 2,
+    totalCatalogTokens: 1200,
+    savedResidentTokens: 300,
+    catalogWrapperTokens: 150,
+  }
+
+  let refreshCalls = 0
+  let undoCalls = 0
+  const refresh = () => { refreshCalls += 1 }
+  const undo = () => { undoCalls += 1 }
+
+  const loadingDescriptor = exports.buildEmbeddedTopActionsDescriptor({ loading: true, hasReport: false, refresh, undo })
+  assert.equal(loadingDescriptor.summary, '加载中…')
+  assert.equal(loadingDescriptor.summaryTitle, '正在静态读取技能目录…')
+  assert.equal(loadingDescriptor.loading, true)
+  assert.deepEqual(actionKeys(loadingDescriptor), ['undo', 'refresh'])
+  assert.equal(loadingDescriptor.refresh, refresh)
+  assert.equal(loadingDescriptor.actions[0].onClick, undo)
+  assert.equal(loadingDescriptor.actions[1].onClick, refresh)
+  assert.equal(loadingDescriptor.actions[0].disabled, true)
+  assert.equal(loadingDescriptor.actions[0].label, '撤销')
+  assert.equal(loadingDescriptor.actions[0].title, '当前没有可撤销的快照')
+  assert.equal(loadingDescriptor.actions[1].disabled, true)
+  assert.equal(loadingDescriptor.actions[1].label, '体检中…')
+  loadingDescriptor.refresh()
+  loadingDescriptor.actions[1].onClick()
+  loadingDescriptor.actions[0].onClick()
+  assert.equal(refreshCalls, 2)
+  assert.equal(undoCalls, 1)
+
+  const pendingDescriptor = exports.buildEmbeddedTopActionsDescriptor({
+    loading: false,
+    hasReport: true,
+    registryPending: true,
+    summary,
+    snapshot: null,
+  })
+  assert.equal(pendingDescriptor.summary, '注册表初始化中…')
+  assert.ok(pendingDescriptor.summaryTitle.includes('技能注册表仍在初始化，清单可能不完整'))
+  assert.equal(pendingDescriptor.actions[0].disabled, true)
+  assert.equal(pendingDescriptor.actions[1].disabled, false)
+
+  let liveRefreshCalls = 0
+  let liveUndoCalls = 0
+  const normalDescriptor = exports.buildEmbeddedTopActionsDescriptor({
+    loading: false,
+    busy: '',
+    hasReport: true,
+    loadError: false,
+    registryPending: false,
+    summary,
+    snapshot: { summary: '休眠 alpha-skill' },
+    refresh: () => { liveRefreshCalls += 1 },
+    undo: () => { liveUndoCalls += 1 },
+  })
+  assert.equal(normalDescriptor.summary, '常驻 ~1,200 tokens · 已省 ~300 tokens')
+  assert.equal(
+    normalDescriptor.summaryTitle,
+    '常驻 1 个技能 · 已休眠 1 个 · 共 2 个 · 每轮技能目录约 ~1,200 tokens（含框架提示 ~150 tokens）',
+  )
+  assert.deepEqual(actionKeys(normalDescriptor), ['undo', 'refresh'])
+  assert.equal(normalDescriptor.actions[0].disabled, false)
+  assert.equal(normalDescriptor.actions[0].title, '撤销：休眠 alpha-skill')
+  assert.equal(normalDescriptor.actions[1].disabled, false)
+  assert.equal(normalDescriptor.actions[1].label, '重新体检')
+  normalDescriptor.refresh()
+  normalDescriptor.actions[1].onClick()
+  normalDescriptor.actions[0].onClick()
+  assert.equal(liveRefreshCalls, 2)
+  assert.equal(liveUndoCalls, 1)
+
+  const noSnapshotDescriptor = exports.buildEmbeddedTopActionsDescriptor({
+    hasReport: true,
+    summary,
+    snapshot: null,
+  })
+  assert.equal(noSnapshotDescriptor.actions[0].disabled, true)
+  assert.equal(noSnapshotDescriptor.actions[0].title, '当前没有可撤销的快照')
+
+  const busyUndoDescriptor = exports.buildEmbeddedTopActionsDescriptor({
+    hasReport: true,
+    busy: 'undo',
+    summary,
+    snapshot: { summary: '最近一次修改' },
+  })
+  assert.equal(busyUndoDescriptor.busy, 'undo')
+  assert.equal(busyUndoDescriptor.actions[0].label, '撤销中…')
+  assert.equal(busyUndoDescriptor.actions[0].disabled, true)
+  assert.equal(busyUndoDescriptor.actions[1].disabled, true)
+
+  const failedDescriptor = exports.buildEmbeddedTopActionsDescriptor({
+    loading: false,
+    hasReport: false,
+    loadError: true,
+  })
+  assert.equal(failedDescriptor.summary, '体检失败 · 可重新体检')
+  assert.equal(failedDescriptor.summaryTitle, '没有拿到技能报告，也未修改任何文件；可点击重新体检重试')
+  assert.equal(failedDescriptor.actions[0].disabled, true)
+  assert.equal(failedDescriptor.actions[1].disabled, false)
+  assert.equal(failedDescriptor.actions[1].label, '重新体检')
+
+  const emptyDescriptor = exports.buildEmbeddedTopActionsDescriptor({})
+  assert.equal(emptyDescriptor.summary, '暂无技能报告')
+  assert.equal(emptyDescriptor.summaryTitle, '尚未取得技能报告')
+})
+
+test('M3b-2 embedded v1.1 relays top actions, hides .ss-shell-top, dedupes inline setters, and clears with latest setter on unmount', async () => {
+  let reportVariant = makeReport()
+  const fetchMock = createFetchMock({ report: () => reportVariant })
+  const setterEvents = []
+  const makeSetter = (id) => (descriptor) => {
+    setterEvents.push({ id, descriptor })
+  }
+  const props = {
+    slimSetTopActions: makeSetter(1),
+    slimRequestHostRefresh: () => {},
+    slimScanMode: 'both',
+    slimHostRevision: 0,
+    slimSyncScanToken: 0,
+  }
+  const mounted = mountPage({ fetch: fetchMock, props })
+  await settle(mounted.page)
+  assert.equal(findNodesByClass(mounted.page.tree, 'ss-shell-top').length, 0)
+
+  const latestDescriptor = () => {
+    for (let index = setterEvents.length - 1; index >= 0; index -= 1) {
+      if (setterEvents[index].descriptor) return setterEvents[index].descriptor
+    }
+    return null
+  }
+  const firstDescriptor = latestDescriptor()
+  assert.ok(firstDescriptor, 'setter must receive a descriptor after mount + report')
+  assert.equal(firstDescriptor.summary, '常驻 ~1,200 tokens · 已省 ~300 tokens')
+  assert.equal(
+    firstDescriptor.summaryTitle,
+    '常驻 1 个技能 · 已休眠 1 个 · 共 2 个 · 每轮技能目录约 ~1,200 tokens（含框架提示 ~150 tokens）',
+  )
+  assert.equal(typeof firstDescriptor.refresh, 'function')
+  assert.deepEqual(Array.from(firstDescriptor.actions, (action) => action.key), ['undo', 'refresh'])
+  assert.equal(firstDescriptor.actions[0].disabled, false)
+  assert.equal(firstDescriptor.actions[1].disabled, false)
+  assert.equal(firstDescriptor.actions[1].onClick, firstDescriptor.refresh)
+  assert.equal(typeof firstDescriptor.actions[0].onClick, 'function')
+
+  // Latest snapshot toggles undo disabled state and summary is refreshed.
+  reportVariant = makeReport({
+    latestSnapshot: null,
+    summary: { totalCatalogTokens: 900, savedResidentTokens: 450 },
+  })
+  firstDescriptor.refresh()
+  await settle(mounted.page)
+  const refreshedDescriptor = latestDescriptor()
+  assert.notEqual(refreshedDescriptor, firstDescriptor)
+  assert.equal(refreshedDescriptor.summary, '常驻 ~900 tokens · 已省 ~450 tokens')
+  assert.equal(refreshedDescriptor.actions[0].disabled, true)
+  assert.equal(refreshedDescriptor.actions[0].title, '当前没有可撤销的快照')
+
+  // New inline setter references with unchanged report fields must not loop or re-report.
+  const setterCallsBefore = setterEvents.length
+  const rendersBefore = mounted.page.renderCount
+  let currentProps = props
+  for (let id = 2; id <= 4; id += 1) {
+    currentProps = Object.assign({}, currentProps, { slimSetTopActions: makeSetter(id) })
+    mounted.page.rerender(currentProps)
+  }
+  assert.equal(setterEvents.length, setterCallsBefore)
+  assert.equal(mounted.page.renderCount, rendersBefore + 3)
+  assert.equal(findNodesByClass(mounted.page.tree, 'ss-shell-top').length, 0)
+
+  mounted.page.unmount()
+  const nullEvents = setterEvents.filter((event) => event.descriptor === null)
+  assert.equal(nullEvents.length, 1)
+  assert.equal(nullEvents[0].id, 4)
+})
+
+test('M3b-2b embedded legacy host without slimSetTopActions keeps compact .ss-shell-top', async () => {
+  const mounted = mountPage({ fetch: createFetchMock(), props: {} })
+  await settle(mounted.page)
+  const tree = mounted.page.tree
+  const rootNode = findNodesByClass(tree, 'ss-root')[0]
+  assert.ok(nodeClasses(rootNode).includes('ss-embedded'))
+  const topNodes = findNodesByClass(tree, 'ss-shell-top')
+  assert.equal(topNodes.length, 1)
+  const topText = textContent(topNodes[0])
+  assert.ok(topText.includes('技能 · 常驻 ~1,200 tokens'))
+  assert.ok(topText.includes('已休眠省下 ~300 tokens'))
+  assert.ok(findButton(topNodes[0], '撤销'))
+  assert.ok(findButton(topNodes[0], '重新体检'))
+  assert.equal(findNodesByClass(tree, 'ss-banner-error').length, 0)
+  mounted.page.unmount()
+})
+
+test('M3b-2c standalone mode renders full header and never calls slimSetTopActions', async () => {
+  let setterCalls = 0
+  const mounted = mountPage({
+    mode: 'standalone',
+    fetch: createFetchMock(),
+    props: { slimSetTopActions: () => { setterCalls += 1 } },
+  })
+  await settle(mounted.page)
+  const tree = mounted.page.tree
+  assert.equal(setterCalls, 0)
+  const rootNode = findNodesByClass(tree, 'ss-root')[0]
+  assert.equal(nodeClasses(rootNode).includes('ss-embedded'), false)
+  const topNodes = findNodesByClass(tree, 'ss-shell-top')
+  assert.equal(topNodes.length, 1)
+  assert.equal(findNodesByClass(topNodes[0], 'ss-brand').length, 1)
+  const topText = textContent(topNodes[0])
+  assert.ok(topText.includes('轻装 · 技能'))
+  assert.ok(topText.includes('0 Agent 工具 · 不读会话'))
+  assert.ok(findButton(topNodes[0], '撤销'))
+  assert.ok(findButton(topNodes[0], '重新体检'))
+  mounted.page.unmount()
+  assert.equal(setterCalls, 0)
+})
+
+test('M3b-3 slimHostRevision initial value does not double fetch and later increment silently keeps query, selection, and drawer', async () => {
+  const fetchMock = createFetchMock()
+  const mounted = mountPage({ fetch: fetchMock, props: { slimHostRevision: 2 } })
+  await settle(mounted.page)
+  assert.equal(fetchMock.reportCalls().length, 1)
+
+  let checkbox = collectNodes(mounted.page.tree, (node) => node.type === 'input' && node.props.type === 'checkbox')[0]
+  assert.ok(checkbox)
+  checkbox.props.onChange({ target: {} })
+  mounted.page.flush()
+  checkbox = collectNodes(mounted.page.tree, (node) => node.type === 'input' && node.props.type === 'checkbox')[0]
+  assert.equal(checkbox.props.checked, true)
+
+  let search = collectNodes(mounted.page.tree, (node) => node.type === 'input' && node.props.type === 'search')[0]
+  assert.ok(search)
+  search.props.onChange({ target: { value: 'alpha' } })
+  mounted.page.flush()
+  search = collectNodes(mounted.page.tree, (node) => node.type === 'input' && node.props.type === 'search')[0]
+  assert.equal(search.props.value, 'alpha')
+
+  const nameButton = collectNodes(
+    mounted.page.tree,
+    (node) => node.type === 'button' && hasNodeClass(node, 'ss-name') && textContent(node).trim() === 'alpha-skill',
+  )[0]
+  assert.ok(nameButton)
+  clickNode(nameButton)
+  mounted.page.flush()
+  assert.equal(findNodesByClass(mounted.page.tree, 'ss-drawer').length, 1)
+
+  mounted.page.rerender({ slimHostRevision: 3 })
+  assert.equal(fetchMock.reportCalls().length, 2)
+  await settle(mounted.page)
+  assert.equal(fetchMock.reportCalls().length, 2)
+
+  const tree = mounted.page.tree
+  search = collectNodes(tree, (node) => node.type === 'input' && node.props.type === 'search')[0]
+  checkbox = collectNodes(tree, (node) => node.type === 'input' && node.props.type === 'checkbox')[0]
+  assert.equal(search.props.value, 'alpha')
+  assert.equal(checkbox.props.checked, true)
+  const drawer = findNodesByClass(tree, 'ss-drawer')[0]
+  assert.ok(drawer)
+  assert.ok(textContent(drawer).includes('alpha-skill'))
+  mounted.page.unmount()
+})
+
+test('M3b-4 descriptor.refresh and slimSyncScanToken dedupe only across sources in both orders and refetch after 120ms', async () => {
+  // Order A: descriptor.refresh() first, then rerender token 0 -> 1.
+  const orderA = await mountScanCase({ slimSyncScanToken: 0 })
+  orderA.latestDescriptor().refresh()
+  assert.equal(orderA.fetchMock.reportCalls().length, 2)
+  orderA.mounted.page.rerender(Object.assign({}, orderA.props, { slimSyncScanToken: 1 }))
+  assert.equal(orderA.fetchMock.reportCalls().length, 2)
+  assert.equal(orderA.contract.hostRefresh, 0)
+  await settle(orderA.mounted.page)
+  assert.equal(orderA.fetchMock.reportCalls().length, 2)
+  assert.equal(orderA.contract.hostRefresh, 0)
+  orderA.mounted.page.unmount()
+
+  // Order B: rerender token 1 -> 2 first, then descriptor.refresh().
+  const orderB = await mountScanCase({ slimSyncScanToken: 1 })
+  assert.equal(orderB.fetchMock.reportCalls().length, 1)
+  const descriptorB = orderB.latestDescriptor()
+  orderB.mounted.page.rerender(Object.assign({}, orderB.props, { slimSyncScanToken: 2 }))
+  assert.equal(orderB.fetchMock.reportCalls().length, 2)
+  descriptorB.refresh()
+  assert.equal(orderB.fetchMock.reportCalls().length, 2)
+  assert.equal(orderB.contract.hostRefresh, 0)
+  await settle(orderB.mounted.page)
+  assert.equal(orderB.fetchMock.reportCalls().length, 2)
+  assert.equal(orderB.contract.hostRefresh, 0)
+
+  // After the 120ms cross-source window passes, a fresh trigger fetches normally.
+  await new Promise((resolve) => setTimeout(resolve, 150))
+  descriptorB.refresh()
+  assert.equal(orderB.fetchMock.reportCalls().length, 3)
+  await settle(orderB.mounted.page)
+  assert.equal(orderB.fetchMock.reportCalls().length, 3)
+  assert.equal(orderB.contract.hostRefresh, 0)
+  orderB.mounted.page.unmount()
+
+  // Single descriptor.refresh() triggers exactly one GET.
+  const single = await mountScanCase({})
+  single.latestDescriptor().refresh()
+  assert.equal(single.fetchMock.reportCalls().length, 2)
+  await settle(single.mounted.page)
+  assert.equal(single.fetchMock.reportCalls().length, 2)
+  assert.equal(single.contract.hostRefresh, 0)
+  single.mounted.page.unmount()
+
+  // Two consecutive descriptor.refresh() calls are not falsely deduped.
+  const doubleRefresh = await mountScanCase({})
+  doubleRefresh.latestDescriptor().refresh()
+  doubleRefresh.latestDescriptor().refresh()
+  assert.equal(doubleRefresh.fetchMock.reportCalls().length, 3)
+  await settle(doubleRefresh.mounted.page)
+  assert.equal(doubleRefresh.fetchMock.reportCalls().length, 3)
+  assert.equal(doubleRefresh.contract.hostRefresh, 0)
+  doubleRefresh.mounted.page.unmount()
+
+  // Two consecutive token increments are not falsely deduped.
+  const doubleToken = await mountScanCase({ slimSyncScanToken: 0 })
+  doubleToken.mounted.page.rerender(Object.assign({}, doubleToken.props, { slimSyncScanToken: 1 }))
+  assert.equal(doubleToken.fetchMock.reportCalls().length, 2)
+  doubleToken.mounted.page.rerender(Object.assign({}, doubleToken.props, { slimSyncScanToken: 2 }))
+  assert.equal(doubleToken.fetchMock.reportCalls().length, 3)
+  await settle(doubleToken.mounted.page)
+  assert.equal(doubleToken.fetchMock.reportCalls().length, 3)
+  assert.equal(doubleToken.contract.hostRefresh, 0)
+  doubleToken.mounted.page.unmount()
+})
+
+test('M3b-5 internal refresh notifies host only when embedded and slimScanMode is both', async () => {
+  const bothFetch = createFetchMock({ report: () => makeReport({ host: { registryComplete: false } }) })
+  let bothNotify = 0
+  const bothMounted = mountPage({
+    fetch: bothFetch,
+    props: {
+      slimScanMode: 'both',
+      slimRequestHostRefresh: () => { bothNotify += 1 },
+    },
+  })
+  await settle(bothMounted.page)
+  assert.equal(bothFetch.reportCalls().length, 1)
+  const bothButton = findButton(bothMounted.page.tree, '立即重新体检')
+  assert.ok(bothButton)
+  clickNode(bothButton)
+  bothMounted.page.flush()
+  assert.equal(bothFetch.reportCalls().length, 2)
+  assert.equal(bothNotify, 1)
+  await settle(bothMounted.page)
+  assert.equal(bothFetch.reportCalls().length, 2)
+  assert.equal(bothNotify, 1)
+  bothMounted.page.unmount()
+
+  const currentFetch = createFetchMock({ report: () => makeReport({ host: { registryComplete: false } }) })
+  let currentNotify = 0
+  const currentMounted = mountPage({
+    fetch: currentFetch,
+    props: {
+      slimScanMode: 'current',
+      slimRequestHostRefresh: () => { currentNotify += 1 },
+    },
+  })
+  await settle(currentMounted.page)
+  assert.equal(currentFetch.reportCalls().length, 1)
+  const currentButton = findButton(currentMounted.page.tree, '立即重新体检')
+  assert.ok(currentButton)
+  clickNode(currentButton)
+  currentMounted.page.flush()
+  assert.equal(currentFetch.reportCalls().length, 2)
+  assert.equal(currentNotify, 0)
+  await settle(currentMounted.page)
+  assert.equal(currentFetch.reportCalls().length, 2)
+  assert.equal(currentNotify, 0)
+  currentMounted.page.unmount()
+})
+
+test('M3b-6 busy write op blocks descriptor.refresh, revision, token, and retry button, then keeps actionError', async () => {
+  let mode = 'ok'
+  let resolveToggle = null
+  const pendingToggle = new Promise((resolve) => { resolveToggle = resolve })
+  const fetchMock = createFetchMock({
+    responder(call) {
+      if (call.method === 'GET' && call.url === 'api/skill-slim/report') {
+        if (mode === 'fail') {
+          return jsonResponse({ ok: false, code: 'INTERNAL_ERROR', error: '模拟重新体检失败' }, 500)
+        }
+        return jsonResponse(makeReport())
+      }
+      if (call.method === 'POST' && call.url === 'api/skill-slim/toggle') {
+        return pendingToggle
+      }
+      return undefined
+    },
+  })
+  const descriptors = []
+  const baseProps = {
+    slimSetTopActions: (descriptor) => {
+      if (descriptor) descriptors.push(descriptor)
+    },
+    slimRequestHostRefresh: () => {},
+    slimScanMode: 'current',
+    slimHostRevision: 1,
+    slimSyncScanToken: 1,
+  }
+  const mounted = mountPage({ fetch: fetchMock, props: baseProps })
+  await settle(mounted.page)
+  assert.equal(fetchMock.reportCalls().length, 1)
+
+  // First create a persistent loadError banner while a report already exists.
+  mode = 'fail'
+  mounted.page.rerender(Object.assign({}, baseProps, { slimHostRevision: 2 }))
+  await settle(mounted.page)
+  assert.equal(fetchMock.reportCalls().length, 2)
+  const retryBefore = findButton(mounted.page.tree, '重试')
+  assert.ok(retryBefore)
+  assert.equal(Boolean(retryBefore.props.disabled), false)
+
+  // Start a toggle write; its POST stays pending to simulate in-flight busy.
+  const toggleButton = collectNodes(
+    mounted.page.tree,
+    (node) => node.type === 'button' && node.props['aria-label'] === '常驻休眠 alpha-skill',
+  )[0]
+  assert.ok(toggleButton)
+  clickNode(toggleButton)
+  mounted.page.flush()
+  assert.equal(fetchMock.postCalls('toggle').length, 1)
+  assert.equal(fetchMock.reportCalls().length, 2)
+  const busyDescriptor = descriptors[descriptors.length - 1]
+  assert.equal(busyDescriptor.busy, 'toggle:skill-a')
+
+  // All host-triggered refreshes must be skipped while busy.
+  busyDescriptor.refresh()
+  assert.equal(fetchMock.reportCalls().length, 2)
+  mounted.page.rerender(Object.assign({}, baseProps, { slimHostRevision: 3, slimSyncScanToken: 1 }))
+  assert.equal(fetchMock.reportCalls().length, 2)
+  mounted.page.rerender(Object.assign({}, baseProps, { slimHostRevision: 3, slimSyncScanToken: 2 }))
+  assert.equal(fetchMock.reportCalls().length, 2)
+
+  const retryBusy = findButton(mounted.page.tree, '重试')
+  assert.ok(retryBusy)
+  assert.equal(retryBusy.props.disabled, true)
+
+  // Fail the POST; actionError must surface and stay visible.
+  resolveToggle(jsonResponse({ ok: false, code: 'SKILL_CONFLICT', error: '技能文件刚被外部修改' }, 409))
+  await settle(mounted.page)
+  assert.equal(fetchMock.reportCalls().length, 2)
+  assert.equal(fetchMock.postCalls('toggle').length, 1)
+  const actionBanner = collectNodes(
+    mounted.page.tree,
+    (node) => hasNodeClass(node, 'ss-banner-error') &&
+      textContent(node).includes('技能文件刚被外部修改，本次未写入'),
+  )
+  assert.equal(actionBanner.length, 1)
+  assert.ok(textContent(actionBanner[0]).includes('确定未改动任何技能文件'))
+  await settle(mounted.page)
+  assert.ok(textContent(mounted.page.tree).includes('技能文件刚被外部修改，本次未写入'))
+  mounted.page.unmount()
+})
+
+test('M3b-7 ownerPlugin tab switch works via slimSwitchTab and legacy embedded/switchTab props', async () => {
+  const pluginSkill = makeSkill({
+    id: 'plugin-superpowers',
+    name: 'superpowers',
+    source: 'plugin-dsh',
+    sourceLabel: '插件附带',
+    sourceGroup: 'plugin',
+    status: 'readonly',
+    canToggle: false,
+    ownerPlugin: 'superpowers-dsh',
+    readOnlyReason: 'plugin-provided',
+    purpose: '插件附带技能',
+    description: 'plugin skill description',
+    path: '',
+  })
+  const report = makeReport({ skills: [makeSkill(), pluginSkill] })
+
+  const switchCalls = []
+  const fetchMock = createFetchMock({ report })
+  const mounted = mountPage({
+    fetch: fetchMock,
+    props: {
+      slimSwitchTab: (tab, options) => {
+        switchCalls.push({ tab, ownerPlugin: options && options.ownerPlugin })
+      },
+    },
+  })
+  await settle(mounted.page)
+  const manageButton = findButton(mounted.page.tree, '去插件管理停用')
+  assert.ok(manageButton)
+  clickNode(manageButton)
+  assert.equal(switchCalls.length, 1)
+  assert.equal(switchCalls[0].tab, 'plugins')
+  assert.equal(switchCalls[0].ownerPlugin, 'superpowers-dsh')
+  mounted.page.unmount()
+
+  const legacyCalls = []
+  const legacyFetch = createFetchMock({ report })
+  const legacy = mountPage({
+    mode: 'standalone',
+    fetch: legacyFetch,
+    props: {
+      embedded: true,
+      switchTab: (tab, options) => {
+        legacyCalls.push({ tab, ownerPlugin: options && options.ownerPlugin })
+      },
+    },
+  })
+  await settle(legacy.page)
+  const legacyRoot = findNodesByClass(legacy.page.tree, 'ss-root')[0]
+  assert.ok(nodeClasses(legacyRoot).includes('ss-embedded'))
+  const legacyManage = findButton(legacy.page.tree, '去插件管理停用')
+  assert.ok(legacyManage)
+  clickNode(legacyManage)
+  assert.equal(legacyCalls.length, 1)
+  assert.equal(legacyCalls[0].tab, 'plugins')
+  assert.equal(legacyCalls[0].ownerPlugin, 'superpowers-dsh')
+  legacy.page.unmount()
 })

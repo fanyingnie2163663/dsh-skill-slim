@@ -25,10 +25,10 @@
 
 | 项 | 现状 |
 |---|---|
-| 单测门禁 | `npm run verify` exit 0：23 文件语法通过、禁用模式 0 命中、**95 项单测（93 通过 / 0 失败 / 2 因 Windows 符号链接权限跳过）**，含新增 `test/client.test.js` |
+| 单测门禁 | `npm run verify` exit 0：23 文件语法通过、禁用模式 0 命中、**104 项单测（102 通过 / 0 失败 / 2 因 Windows 符号链接权限跳过）**，含 `test/client.test.js` 协议 v1.1 全量交互与写盘 `busy` 回归用例 |
 | 真机冒烟 | `node scripts/smoke-dsh.mjs --dsh "F:\DSH_offical\resources\runtime\cli\bin\dsh.cmd" --require-dsh` exit 0：隔离 `$DSH_HOME` 下 DSH `0.3.0-rc.4` **27/27 项全通过**（首次即 `complete=true`、9 条技能全齐、0 告警、休眠/3s 热更新复核/409 冲突/逐字节撤销全通） |
-| 宿主契约 | 后端已完成 DSH `0.3.0-rc.4` 适配；前端已完成 M2 需求驱动重构（D1 暮山兰紫 × 叶与星芒、`SkillDetailDrawer` 兄弟节点挂载、定高容器防坍缩、`registryComplete: false` 自动重拉、0.3 门禁错误码诚实分级、嵌入协议 v1 兼容），并通过 DeepSeek 独立只读审计 + 真实浏览器 760px 定高视口 7 项实测 |
-| 打包清单 | `npm pack --dry-run` 精确 15 个文件（78.9 kB，`scripts/smoke-dsh.mjs` 与 `test/` 不打入） |
+| 宿主契约 | 后端已完成 DSH `0.3.0-rc.4` 适配；前端已完成 M2（D1 暮山兰紫 × 叶与星芒、定高防坍缩、0.3 门禁错误码诚实分级）与 **M3-b 跨插件嵌入协议 v1.1 适配**（`slimSetTopActions` 单排顶栏接力与零死循环、`slimHostRevision` 静默刷新、`slimSyncScanToken`+`descriptor.refresh()` 120ms 跨源防双刷、`slimScanMode === 'both'` 回调 `slimRequestHostRefresh`、写盘 `busy` 竞态双侧防线、v1 旧宿主回退），过 DeepSeek 跨厂只读审计（P1/P2 全量归零）与真实浏览器 760px 定高 7 项实测 |
+| 打包清单 | `npm pack --dry-run` 精确 15 个文件（81.6 kB，`scripts/smoke-dsh.mjs` 与 `test/` 不打入） |
 | Git 与远端 | 已推送 `origin/master`（`https://github.com/fanyingnie2163663/dsh-skill-slim`），历史任务单与回执均已归档至 `docs/archive/` |
 | 已实现核心 | 双通道扫描、八档来源优先级、同名遮蔽、只读标注、双体积账（常驻目录 vs 按需正文）、手术式改写 `disable-model-invocation`（保留 BOM/换行/权限 + 原子写 + 哈希乐观锁 + 快照撤销）、合体 + 独立双模式前端 |
 
@@ -54,8 +54,8 @@
 
 ## 4. 尚未验证的盲区（开工前须知）
 
-1. **双仓合体真机实测尚未做（M3 范围）**：`dsh-plugin-slim` 侧尚未声明 `plugin-slim.tabs` 槽位；目前已在预览台模拟 `slimEmbedded` / `slimSwitchTab` 与 `ownerPlugin` 回传，仍需 M3 在隔离 `$DSH_HOME` + 真实浏览器实测 5 种双装加载顺序与卸载回退。
-2. **真实 DSH Electron 窗口目视验收未做（M4 范围）**：已在真实浏览器 760px 定高容器下实测通过零坍缩/抽屉/5 场景/浅深双色，但尚未在真实 DSH Desktop Electron 宿主内做最终目视验收与旧版 `localStorage` 冷启动升级验收。
+1. **双仓真实 DSH 0.3 `SlotRegistry` 5 矩阵实测尚未做（M3-c 范围）**：两仓单测（`dsh-plugin-slim` 592/592、`dsh-skill-slim` 102 pass / 2 symlink skipped）与独立离线预览台 760px 真实浏览器实测均已通过，但尚未在隔离 `$DSH_HOME` 启动 DSH `0.3.0-rc.4` 真实加载两款插件实测 5 种装卸顺序、跨 Tab 弹抽屉与旧版 `localStorage` 冷启动。
+2. **真实 DSH Electron 窗口目视验收未做（M4 范围）**：尚未在真实 DSH Desktop Electron 宿主内做最终目视验收与旧版 `localStorage` 冷启动升级验收。
 
 ---
 
@@ -67,8 +67,10 @@
 3. **补齐安全与门禁（后端）**：✅ 已完成宿主身份门禁对齐与隔离 `$DSH_HOME` 冒烟脚本 `scripts/smoke-dsh.mjs`。
 4. **M1 摸底与路线图落盘**：✅ 已完成 DSH `0.3.0-rc.4` 槽位与容器源码摸底，落盘 `docs/ROADMAP.md`（锁定 D1 暮山兰紫 × 叶与星芒、按 Skill 需求驱动单工作区、M3 跨仓授权）。
 5. **M2 前端需求驱动升级与 0.3 适配**：✅ 已完成 MiniMax Track B 重构 + DeepSeek Track C 跨厂只读审计 + P1/P2 全量修完 + `test/client.test.js` 单测 + 真实浏览器 760px 定高 7 项实测，并已定稿 M3 家族切换器 **方案 A**（精致工具感 + Detent Snap 顿挫手感 + 可拖拽硬限位，参考稿保留 `docs/design-refs/switcher-ref.html` 与 `switcher-ref-card-A.png`）。
-6. **M3 双仓合体联调（下一步）**：在 `dsh-plugin-slim` 声明 `plugin-slim.tabs` 槽位、按方案 A 落盘顶栏家族切换器并做隔离真机双装 5 场景实测。
-7. **M4 发布准备**：核对 `peerDependencies` / `engines.dsh`、本地真机 UI 目视验收、收尾归档，待用户拍板后发 npm 并提 dshopen 收录。
+6. **M3-a 宿主壳合体改造（`dsh-plugin-slim`）**：✅ **已完成并经用户亲测拍板（2026-12-21）**。已在 `F:\工作区\dsh-plugin-slim\client.js` 与 `docs/ui-preview.html` 落地 `plugin-slim.tabs` 子槽位、方案 A 切换器（Detent 260ms 顿挫 + 拖拽 3px 硬限位 + 0px 零漂移锚定）、Split-Flap 实体机械四片翻牌与 30px 品牌徽章 3D 翻面、ViewNav 闸板平滑折叠、`slimSetTopActions` 单排动作接力、`slimHostRevision` 写联动、双模式扫描（`current`/`both`）与跨 Tab 打开 `PluginDetailDrawer`；通过 DeepSeek 两轮跨厂只读审计、579/579 单测与真实浏览器 760px 浅/深/窄屏全量实测（尚未 `git commit`）。
+7. **M3-b `dsh-skill-slim` 协议 v1.1 适配 + 两仓补单测**：✅ **已完成终审（2026-12-21）**。`dsh-skill-slim` 已完成 MiniMax Track B 协议 v1.1 改造与预览台升级、DeepSeek Track C 独立只读跨厂审计（抓出 P1-1 写盘竞态与 6 项 P2，双仓协同修复并全量归零）、两仓合体单测补齐（`dsh-plugin-slim` 592/592、`dsh-skill-slim` 104 项 102 通过 / 0 失败 / 2 Windows 符号链接跳过）以及真实浏览器 760px 定高 7 项实测（含 `clean=1`、深色窄屏、单排接力、联合体检实测严格 1 次 report、v1 旧宿主回退）；过程单与回执已归档至两仓 `docs/archive/`（尚未 `git commit`）。
+8. **M3-c 隔离真机 DSH 0.3 双装 5 矩阵实测（下一步）**：隔离 `$DSH_HOME` 启动 DSH `0.3.0-rc.4` + 真实浏览器验证 5 种装卸顺序、跨 Tab 联动与旧版 `localStorage` 冷启动。
+9. **M4 发布准备**：核对 `peerDependencies` / `engines.dsh`、本地 Electron 真机 UI 目视验收、收尾归档，待用户拍板后发 npm 并提 dshopen 收录。
 
 ### 阶段 P1：顺着 `plugin-slim` 思路做深（体检与诊断）
 - **触发/描述重合检测**（对标 `plugin-slim` 的 `overlap.js`）：检测不同 Skill 的 `description` / `whenToUse` 高度相似、容易互相抢触发或重复占坑的情况；
