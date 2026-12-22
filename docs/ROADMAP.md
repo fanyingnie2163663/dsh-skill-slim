@@ -3,7 +3,7 @@
 > **定位**：本文件是 `dsh-skill-slim` 后续 **UI 工作台升级、主题视觉区分与 `dsh-plugin-slim` 跨仓合体嵌入** 的单一活路线图（Living Roadmap），随时可按需微调，避免开发偏航。  
 > **关联基线**：[docs/HANDOFF.md](./HANDOFF.md)（当前仓状态） · [docs/HANDOFF_SPEC.md](./HANDOFF_SPEC.md)（原始 API 与写盘红线） · 姊妹仓 `F:\工作区\dsh-plugin-slim`（已获跨仓联动修改授权）。
 
-最后更新：2026-12-21
+最后更新：2026-12-22
 
 ---
 
@@ -183,3 +183,4 @@
 | 2026-12-20 | 初始定稿：落盘 M1 DSH `0.3.0-rc.4` 源码摸底结论、嵌入协议 v1 与 M2–M5 推进计划 |
 | 2026-12-20 | M2 收口完成：D1 图标与需求驱动单工作区 + 右侧抽屉上线，过 DeepSeek 跨厂独立审计与 P1/P2 修复、补齐 `test/client.test.js`（95 项单测全绿）、真实浏览器 760px 定高 7 项实测通过；执行单与回执已归档至 `docs/archive/` |
 | 2026-12-21 | M3-a & M3-b 收口完成：`dsh-plugin-slim` 落地 `plugin-slim.tabs` 宿主壳与方案 A 切换器；`dsh-skill-slim` 接入协议 v1.1 并协同修完 Track C 审计 P1-1（写盘 `busy` 竞态）与 6 项 P2；两仓单测全绿（`plugin-slim` 592/592、`skill-slim` 104 项 0 失败）、760px 定高浏览器 7 项实测通过，过程文档均已归档至 `docs/archive/` |
+| 2026-12-22 | M3-c 隔离真机 5 矩阵收口完成：新增隔离双装脚本 `scripts/smoke-combo.mjs`（不打入 npm 包），实跑真实 DSH `0.3.0-rc.4` 5/5 矩阵 62/62 项全通过，并在真实 DSH 0.3 Web 宿主 + 浏览器中完成 5 种装卸顺序实渲染验收（含免重启免刷新热卸载 `dsh-plugin-slim` 自动恢复独立 `轻装 · 技能` 侧栏、联合体检严格各 1 次请求、0 控制台报错） |

@@ -41,6 +41,7 @@ function loadClientSandbox(options) {
     clearTimeout,
   }
   if (typeof opts.fetch === 'function') sandbox.fetch = opts.fetch
+  if (opts.localStorage) sandbox.localStorage = opts.localStorage
   vm.runInNewContext(CLIENT_SOURCE, sandbox, { filename: 'client.js' })
   return {
     exports: windowObj.__skillSlimTestExports,
@@ -350,8 +351,13 @@ function createHookHarness() {
         continue
       }
       if (typeof child.type === 'string') {
-        const node = { type: child.type, props: child.props || {}, children: [] }
+        const node = { type: child.type, props: child.props || {}, children: [], __focusCalls: [], __scrollCalls: [] }
+        node.focus = (options) => { node.__focusCalls.push(options) }
+        node.scrollIntoView = (options) => { node.__scrollCalls.push(options) }
         expandChildren(child.children, node.children)
+        if (child.props && child.props.ref && typeof child.props.ref === 'object') {
+          child.props.ref.current = node
+        }
         out.push(node)
         continue
       }
@@ -651,7 +657,7 @@ function makeReport(overrides) {
 function mountPage(options) {
   const opts = options || {}
   const harness = createHookHarness()
-  const loaded = loadClientSandbox({ fetch: opts.fetch })
+  const loaded = loadClientSandbox({ fetch: opts.fetch, localStorage: opts.localStorage })
   const plugin = loaded.definition.factory((name) => {
     assert.equal(name, 'react')
     return harness.React
@@ -682,7 +688,9 @@ function mountPage(options) {
         }
       },
     },
-    get() { return null },
+    get(serviceName) {
+      return (opts.services && opts.services[serviceName]) || null
+    },
     effect() {},
   }
   plugin.apply(ctx)
@@ -1256,4 +1264,301 @@ test('M3b-7 ownerPlugin tab switch works via slimSwitchTab and legacy embedded/s
   assert.equal(legacyCalls[0].tab, 'plugins')
   assert.equal(legacyCalls[0].ownerPlugin, 'superpowers-dsh')
   legacy.page.unmount()
+})
+
+/* ------------------------------------------------------------------ *
+ * M4 tests: Scheme A plugin promo card, standalone header, degrade
+ * ------------------------------------------------------------------ */
+
+const HIDE_SISTER_KEY = 'dsh-skill-slim:hide-sister-tab'
+
+function createLocalStorage(initial) {
+  const store = new Map(Object.entries(initial || {}))
+  return {
+    getItem(key) { return store.has(key) ? store.get(key) : null },
+    setItem(key, value) { store.set(key, String(value)) },
+    removeItem(key) { store.delete(key) },
+    has(key) { return store.has(key) },
+  }
+}
+
+function makePluginSkill(overrides) {
+  return makeSkill(Object.assign({
+    id: 'plugin-superpowers',
+    name: 'superpowers',
+    source: 'plugin-dsh',
+    sourceLabel: '插件附带',
+    sourceGroup: 'plugin',
+    status: 'readonly',
+    canToggle: false,
+    ownerPlugin: 'superpowers-dsh',
+    readOnlyReason: 'plugin-provided',
+    purpose: '插件附带技能',
+    description: 'plugin skill description',
+    path: '',
+  }, overrides || {}))
+}
+
+test('M4-1 单装顶栏清爽化：无 .ss-sistertabs、无「姊妹版」文案，client.js 无 https:// 外链且旧键名不变', async () => {
+  assert.equal(CLIENT_SOURCE.includes('姊妹版'), false)
+  assert.equal(CLIENT_SOURCE.includes('姊妹标签'), false)
+  assert.equal(CLIENT_SOURCE.includes('https://'), false)
+  assert.ok(CLIENT_SOURCE.includes(HIDE_SISTER_KEY))
+
+  const mounted = mountPage({ mode: 'standalone', fetch: createFetchMock(), props: {} })
+  await settle(mounted.page)
+  const tree = mounted.page.tree
+  const topNodes = findNodesByClass(tree, 'ss-shell-top')
+  assert.equal(topNodes.length, 1)
+  assert.equal(findNodesByClass(tree, 'ss-sistertabs').length, 0)
+  assert.equal(findNodesByClass(topNodes[0], 'ss-sistertabs').length, 0)
+  const allText = textContent(tree)
+  assert.equal(allText.includes('姊妹版'), false)
+  assert.equal(allText.includes('姊妹标签'), false)
+  assert.ok(textContent(topNodes[0]).includes('轻装 · 技能'))
+  mounted.page.unmount()
+})
+
+test('M4-2a 未安装插件版推荐卡：Hero 下方渲染、兜底命令与按钮、无 openList 时不显示插件页按钮', async () => {
+  const mounted = mountPage({
+    mode: 'standalone',
+    fetch: createFetchMock({ report: makeReport({ host: { sisterPlugin: { installed: false } } }) }),
+    props: {},
+  })
+  await settle(mounted.page)
+  const tree = mounted.page.tree
+  const promos = findNodesByClass(tree, 'ss-pluginpromo')
+  assert.equal(promos.length, 1)
+  const inner = findNodesByClass(tree, 'ss-shell-body-inner')[0]
+  assert.ok(inner)
+  const heroIndex = inner.children.findIndex((node) => typeof node !== 'string' && hasNodeClass(node, 'ss-hero'))
+  const promoIndex = inner.children.findIndex((node) => typeof node !== 'string' && hasNodeClass(node, 'ss-pluginpromo'))
+  assert.ok(heroIndex >= 0, 'Hero must render')
+  assert.ok(promoIndex > heroIndex, 'promo card must render below Hero')
+  const promoText = textContent(promos[0])
+  assert.ok(promoText.includes('dsh plugin --profile <你的profile名> add dsh-plugin-slim'))
+  assert.ok(findButton(promos[0], '复制安装命令'))
+  assert.ok(findButton(promos[0], '不再提示'))
+  assert.equal(findButton(promos[0], '打开 DSH 插件页'), undefined)
+  mounted.page.unmount()
+})
+
+test('M4-2b 未安装插件版推荐卡：展示宿主 installCommand，有 openList 时点击打开 DSH 插件页', async () => {
+  let openListCalls = 0
+  const mounted = mountPage({
+    mode: 'standalone',
+    fetch: createFetchMock({
+      report: makeReport({
+        host: { sisterPlugin: { installed: false, installCommand: 'dsh plugin add custom-slim' } },
+      }),
+    }),
+    props: {},
+    services: {
+      pluginNavigation: {
+        openList() { openListCalls += 1 },
+      },
+    },
+  })
+  await settle(mounted.page)
+  const promo = findNodesByClass(mounted.page.tree, 'ss-pluginpromo')[0]
+  assert.ok(promo)
+  assert.ok(textContent(promo).includes('dsh plugin add custom-slim'))
+  const openButton = findButton(promo, '打开 DSH 插件页')
+  assert.ok(openButton)
+  clickNode(openButton)
+  assert.equal(openListCalls, 1)
+  mounted.page.unmount()
+})
+
+test('M4-2c initialFailure 无 report 时不渲染推荐卡', async () => {
+  const fetchMock = createFetchMock({
+    responder(call) {
+      if (call.method === 'GET' && call.url === 'api/skill-slim/report') {
+        return jsonResponse({ ok: false, code: 'INTERNAL_ERROR', error: '模拟首屏体检失败' }, 500)
+      }
+      return undefined
+    },
+  })
+  const mounted = mountPage({ mode: 'standalone', fetch: fetchMock, props: {} })
+  await settle(mounted.page)
+  const tree = mounted.page.tree
+  assert.equal(findNodesByClass(tree, 'ss-pluginpromo').length, 0)
+  assert.ok(textContent(tree).includes('暂时无法完成体检'))
+  mounted.page.unmount()
+})
+
+test('M4-3 已安装旧版插件推荐卡：旧版升级文案、按 layout 能力显示「打开轻装 · 插件」并调用 selectPanel', async () => {
+  const report = makeReport({ host: { sisterPlugin: { installed: true } } })
+  const withoutLayout = mountPage({ mode: 'standalone', fetch: createFetchMock({ report }), props: {} })
+  await settle(withoutLayout.page)
+  let promo = findNodesByClass(withoutLayout.page.tree, 'ss-pluginpromo')[0]
+  assert.ok(promo)
+  const promoText = textContent(promo)
+  assert.ok(promoText.includes('已检测到旧版「轻装 · 插件（dsh-plugin-slim）」'))
+  assert.ok(promoText.includes('合并进同一个「轻装」顶栏'))
+  assert.equal(findNodesByClass(promo, 'ss-promocommand').length, 0)
+  assert.equal(findButton(promo, '打开轻装 · 插件'), undefined)
+  assert.ok(findButton(promo, '不再提示'))
+  withoutLayout.page.unmount()
+
+  const selected = []
+  const withLayout = mountPage({
+    mode: 'standalone',
+    fetch: createFetchMock({ report }),
+    props: {},
+    services: {
+      layout: {
+        selectPanel(id) { selected.push(id) },
+      },
+    },
+  })
+  await settle(withLayout.page)
+  promo = findNodesByClass(withLayout.page.tree, 'ss-pluginpromo')[0]
+  assert.ok(promo)
+  const selectButton = findButton(promo, '打开轻装 · 插件')
+  assert.ok(selectButton)
+  clickNode(selectButton)
+  assert.deepEqual(selected, ['plugin-slim'])
+  withLayout.page.unmount()
+})
+
+test('M4-4 旧 localStorage 键兼容：不再提示写旧键、预置旧键冷启动隐藏、页脚恢复并移除旧键', async () => {
+  const storage = createLocalStorage()
+  const mounted = mountPage({ mode: 'standalone', fetch: createFetchMock(), props: {}, localStorage: storage })
+  await settle(mounted.page)
+  assert.equal(findNodesByClass(mounted.page.tree, 'ss-pluginpromo').length, 1)
+
+  const promo = findNodesByClass(mounted.page.tree, 'ss-pluginpromo')[0]
+  clickNode(findButton(promo, '不再提示'))
+  mounted.page.flush()
+  assert.equal(storage.getItem(HIDE_SISTER_KEY), '1')
+  assert.equal(findNodesByClass(mounted.page.tree, 'ss-pluginpromo').length, 0)
+  let restoreButton = findButton(mounted.page.tree, '显示插件管理推荐')
+  assert.ok(restoreButton)
+
+  clickNode(restoreButton)
+  mounted.page.flush()
+  assert.equal(storage.has(HIDE_SISTER_KEY), false)
+  assert.equal(storage.getItem(HIDE_SISTER_KEY), null)
+  assert.equal(findNodesByClass(mounted.page.tree, 'ss-pluginpromo').length, 1)
+  assert.equal(findButton(mounted.page.tree, '显示插件管理推荐'), undefined)
+  mounted.page.unmount()
+
+  const preset = createLocalStorage({ [HIDE_SISTER_KEY]: '1' })
+  const cold = mountPage({ mode: 'standalone', fetch: createFetchMock(), props: {}, localStorage: preset })
+  await settle(cold.page)
+  assert.equal(findNodesByClass(cold.page.tree, 'ss-pluginpromo').length, 0)
+  restoreButton = findButton(cold.page.tree, '显示插件管理推荐')
+  assert.ok(restoreButton)
+  clickNode(restoreButton)
+  cold.page.flush()
+  assert.equal(preset.has(HIDE_SISTER_KEY), false)
+  assert.equal(findNodesByClass(cold.page.tree, 'ss-pluginpromo').length, 1)
+  assert.equal(findButton(cold.page.tree, '显示插件管理推荐'), undefined)
+  cold.page.unmount()
+})
+
+test('M4-5 合体态零渲染：v1.1 slimEmbedded 与旧 v1 embedded 在任意 installed/隐藏状态下都不渲染推荐卡与页脚恢复入口', async () => {
+  const variants = [
+    { label: 'v1.1 slimEmbedded', mode: 'embedded', props: {} },
+    { label: 'legacy v1 embedded', mode: 'standalone', props: { embedded: true } },
+  ]
+  for (const variant of variants) {
+    for (const installed of [false, true]) {
+      for (const hidden of [false, true]) {
+        const storage = hidden ? createLocalStorage({ [HIDE_SISTER_KEY]: '1' }) : createLocalStorage()
+        const mounted = mountPage({
+          mode: variant.mode,
+          fetch: createFetchMock({ report: makeReport({ host: { sisterPlugin: { installed } } }) }),
+          props: variant.props,
+          localStorage: storage,
+        })
+        await settle(mounted.page)
+        const tree = mounted.page.tree
+        const rootNode = findNodesByClass(tree, 'ss-root')[0]
+        const label = variant.label + ' installed=' + installed + ' hidden=' + hidden
+        assert.ok(nodeClasses(rootNode).includes('ss-embedded'), label)
+        assert.equal(findNodesByClass(tree, 'ss-pluginpromo').length, 0, label)
+        assert.equal(findButton(tree, '显示插件管理推荐'), undefined, label)
+        mounted.page.unmount()
+      }
+    }
+  }
+})
+
+test('M4-6 去插件管理停用单装降级：已装旧版选插件面板、未装优先 openBundle、无 openBundle 恢复并聚焦推荐卡', async () => {
+  const pluginSkill = makePluginSkill()
+  const uninstalledReport = makeReport({
+    host: { sisterPlugin: { installed: false } },
+    skills: [makeSkill(), pluginSkill],
+  })
+
+  // a) 单装 + installed true + layout.selectPanel
+  const selected = []
+  const installedReport = makeReport({
+    host: { sisterPlugin: { installed: true } },
+    skills: [makeSkill(), pluginSkill],
+  })
+  const installedMounted = mountPage({
+    mode: 'standalone',
+    fetch: createFetchMock({ report: installedReport }),
+    props: {},
+    services: {
+      layout: {
+        selectPanel(id) { selected.push(id) },
+      },
+    },
+  })
+  await settle(installedMounted.page)
+  const installedManage = findButton(installedMounted.page.tree, '去插件管理停用')
+  assert.ok(installedManage)
+  clickNode(installedManage)
+  assert.deepEqual(selected, ['plugin-slim'])
+  installedMounted.page.unmount()
+
+  // b) 单装 + 未装插件 + ownerPlugin + pluginNavigation.openBundle
+  const openedBundles = []
+  const bundleMounted = mountPage({
+    mode: 'standalone',
+    fetch: createFetchMock({ report: uninstalledReport }),
+    props: {},
+    services: {
+      pluginNavigation: {
+        openBundle(owner) { openedBundles.push(owner) },
+      },
+    },
+  })
+  await settle(bundleMounted.page)
+  const bundleManage = findButton(bundleMounted.page.tree, '去插件管理停用')
+  assert.ok(bundleManage)
+  clickNode(bundleManage)
+  assert.deepEqual(openedBundles, ['superpowers-dsh'])
+  bundleMounted.page.unmount()
+
+  // c) 单装 + 未装插件 + 无 openBundle + 此前已隐藏 → 恢复推荐卡并尝试聚焦/滚动，不抛错
+  const storage = createLocalStorage({ [HIDE_SISTER_KEY]: '1' })
+  const fallbackMounted = mountPage({
+    mode: 'standalone',
+    fetch: createFetchMock({ report: uninstalledReport }),
+    props: {},
+    localStorage: storage,
+    services: { pluginNavigation: {} },
+  })
+  await settle(fallbackMounted.page)
+  assert.equal(findNodesByClass(fallbackMounted.page.tree, 'ss-pluginpromo').length, 0)
+  assert.ok(findButton(fallbackMounted.page.tree, '显示插件管理推荐'))
+  const fallbackManage = findButton(fallbackMounted.page.tree, '去插件管理停用')
+  assert.ok(fallbackManage)
+  assert.doesNotThrow(() => { clickNode(fallbackManage) })
+  fallbackMounted.page.flush()
+  assert.equal(storage.has(HIDE_SISTER_KEY), false)
+  const restoredPromo = findNodesByClass(fallbackMounted.page.tree, 'ss-pluginpromo')
+  assert.equal(restoredPromo.length, 1)
+  assert.equal(findButton(fallbackMounted.page.tree, '显示插件管理推荐'), undefined)
+  await new Promise((resolve) => setTimeout(resolve, 90))
+  fallbackMounted.page.flush()
+  assert.ok(restoredPromo[0].__scrollCalls.length >= 1, 'restored promo should receive scrollIntoView')
+  assert.equal(restoredPromo[0].__scrollCalls[0].block, 'nearest')
+  assert.ok(restoredPromo[0].__focusCalls.length >= 1, 'restored promo should receive focus')
+  fallbackMounted.page.unmount()
 })

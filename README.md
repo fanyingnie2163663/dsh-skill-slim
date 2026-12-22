@@ -1,4 +1,43 @@
-# 轻装 · 技能（Skill Slim）
+<p align="center">
+  <img src="https://raw.githubusercontent.com/fanyingnie2163663/dsh-skill-slim/master/assets/logo.svg" width="88" height="88" alt="轻装 · 技能 Skill Slim">
+</p>
+
+<h1 align="center">轻装 · 技能（Skill Slim）</h1>
+
+<p align="center">
+  <b>技能装了一堆，每轮都在悄悄吃上下文？把「每轮常驻」和「按需加载」两笔账分开算清，一键常驻休眠，随时反悔。</b>
+</p>
+
+<p align="center">
+  <a href="https://www.npmjs.com/package/dsh-skill-slim"><img src="https://img.shields.io/npm/v/dsh-skill-slim?color=9340ad&label=npm" alt="npm version"></a>
+  <a href="./LICENSE"><img src="https://img.shields.io/badge/license-MIT-9340ad" alt="MIT License"></a>
+  <img src="https://img.shields.io/badge/node-%3E%3D20-9340ad" alt="Node >= 20">
+  <img src="https://img.shields.io/badge/DSH-0.1.5%2B%20~%200.3.x-9340ad" alt="DSH 0.1.5+ ~ 0.3.x">
+  <img src="https://img.shields.io/badge/Agent%20tools-0-9340ad" alt="0 Agent tools">
+  <a href="https://github.com/fanyingnie2163663/dsh-skill-slim"><img src="https://img.shields.io/github/stars/fanyingnie2163663/dsh-skill-slim?style=flat&color=9340ad" alt="GitHub stars"></a>
+  <a href="https://github.com/fanyingnie2163663/dsh-skill-slim/issues"><img src="https://img.shields.io/github/issues/fanyingnie2163663/dsh-skill-slim?style=flat&color=9340ad&label=issues" alt="GitHub issues"></a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/fanyingnie2163663/dsh-skill-slim">
+    <img src="https://raw.githubusercontent.com/fanyingnie2163663/dsh-skill-slim/master/assets/star-badge.svg" width="284" height="42" alt="求个 Star · 喜欢轻装技能？欢迎点亮">
+  </a>
+</p>
+
+<p align="center">
+  <a href="#为什么需要它">为什么需要它</a> ·
+  <a href="#双体积怎么看">双体积怎么看</a> ·
+  <a href="#常驻休眠是什么">常驻休眠是什么</a> ·
+  <a href="#安装">安装</a> ·
+  <a href="#面板使用">面板使用</a> ·
+  <a href="#与轻装--插件自动合体">与「轻装 · 插件」自动合体</a> ·
+  <a href="#安全隐私与可逆性">安全、隐私与可逆性</a> ·
+  <a href="#界面与-dsh-03-适配">界面与 DSH 0.3 适配</a> ·
+  <a href="#离线交互预览">离线交互预览</a> ·
+  <a href="#问题反馈--license">问题反馈 &amp; License</a>
+</p>
+
+---
 
 面向 DeepSeek Harness（DSH）的技能双体积静态体检面板：看清每个 Skill 每轮常驻的目录开销、按需加载的正文与附带资源，并了解它的用途、来源和结构。本地可写技能可一键「常驻休眠」，无需重启，仍可随时用 `/技能名` 手动唤起，也可随时恢复或撤销。
 
@@ -80,7 +119,7 @@ dsh plugin --profile <你的profile名> add dsh-skill-slim
 dsh plugin --profile desktop add dsh-skill-slim
 ```
 
-安装后打开侧栏「轻装 · 技能」。如果同时安装了新版「轻装 · 插件版」，入口会自动合并为侧栏唯一的「轻装」。
+安装后打开侧栏「轻装 · 技能」。如果同时安装了 `dsh-plugin-slim@0.5.0+`，入口会自动合并为侧栏唯一的「轻装」；单独安装时保持独立侧栏入口。其中 DSH `0.3.0-rc.4` 已在隔离 `$DSH_HOME` 下完成真机验证。
 
 ## 面板使用
 
@@ -91,22 +130,39 @@ dsh plugin --profile desktop add dsh-skill-slim
 - **批量切换**：勾选本地技能后选择批量操作，内联确认条会列出目标。整批使用一个快照，可一次撤销。
 - **撤销**：顶栏「撤销」恢复最近快照；操作成功提示中也可撤销指定操作。
 
-插件附带技能不提供假的本地开关。点击「去插件管理停用」：
+插件附带技能不提供假的本地开关。点击「去插件管理停用」会按以下顺序降级：
 
-- 已与插件版合体时，直接切到「插件」Tab。
-- 独立运行且检测到旧版插件时，可跳转到旧版插件面板。
-- 未安装插件版时，会展示安装命令和 DSH 插件页入口。
+1. 已与「轻装 · 插件」合体时，切到「插件」Tab 并定位到对应插件。
+2. 单装且检测到不支持合体的旧版 `dsh-plugin-slim` 时，跳转到旧版插件面板。
+3. 宿主提供 `openBundle` 时，直接打开该插件的详情。
+4. 以上都不满足时，自动恢复并聚焦内容区的轻量推荐卡，方便复制安装命令。
 
-## 与轻装 · 插件版自动合体
+## 与「轻装 · 插件」自动合体
 
-姊妹插件 [`dsh-plugin-slim`](https://github.com/fanyingnie2163663/dsh-plugin-slim) 盘点的是插件及 Agent 工具常驻开销；本插件盘点的是技能双体积，两者互补。
+两个插件分工不同、互不替代：
 
-- **新版插件版已声明合并槽位**：本面板嵌入「轻装」主壳的「技能」Tab，立即撤除自己的独立侧栏入口。
-- **未安装插件版**：保留独立「轻装 · 技能」入口，顶部提供「插件 · 姊妹版」占位 Tab。可复制按当前 profile 拼接的安装命令；轻装不会代你执行安装。
-- **旧版插件版（不支持合并槽位）**：两个入口互不覆盖，占位 Tab 提示升级后自动合体。
-- **加载或热重载顺序变化**：通过槽位进入/退出回调动态收敛，不依赖安装顺序。
+- **轻装 · 插件（[`dsh-plugin-slim`](https://github.com/fanyingnie2163663/dsh-plugin-slim)）**：负责插件与 Agent 工具的常驻开销盘点，支持一键休眠吃灰插件。
+- **轻装 · 技能（本插件 `dsh-skill-slim`）**：负责 Skill 双体积（每轮常驻目录 vs 按需正文与资源）与常驻休眠。
 
-占位 Tab 可隐藏，设置保存在本机 `localStorage`；页脚可随时重新显示。
+### 同时安装：自动合体
+
+同时安装 `dsh-plugin-slim@0.5.0+` 与 `dsh-skill-slim` 时，本面板通过 `plugin-slim.tabs` 槽位嵌入「轻装」主壳的「技能」Tab，并立即撤除自己的独立侧栏入口，侧栏只保留唯一的「轻装」：
+
+- 顶栏动作单排接力（撤销 / 重新体检由主壳统一承载），不会出现双排按钮。
+- 扫描支持「仅体检当前页 / 联合体检」双模式；联合体检时两端各只发一次请求。
+- 写操作联动刷新宿主数据，并可跨 Tab 定位到插件详情抽屉。
+- 无论先装哪一个、甚至在线卸载插件版后，都能自动收敛或免刷新回退到独立侧栏，不依赖安装顺序。
+
+### 单独安装：清爽单装 + 轻量推荐卡
+
+只安装 `dsh-skill-slim`，或检测到不支持合体的旧版 `dsh-plugin-slim` 时，保持独立侧栏与清爽单装顶栏（没有多余的占位 Tab），只在内容区 Hero 结论卡下方给出一条克制的轻量推荐卡：
+
+- 未装「轻装 · 插件」时，可复制按当前 profile 拼接的本机安装命令，宿主支持时还能跳转到 DSH 插件页；轻装只复制命令，不会替你执行安装，也不联网。
+- 检测到旧版时，提示升级后自动合体，并可打开旧版面板。
+- 「不再提示」会把选择持久化到本机 `localStorage`（沿用 `dsh-skill-slim:hide-sister-tab` 键）；页脚的「显示插件管理推荐」可随时恢复。
+- 一旦与新版插件版合体，推荐卡自动彻底消失。
+
+> 验证口径：合体与单装两条路径均已在隔离 `$DSH_HOME` 的 DSH `0.3.0-rc.4` 真机双装 5 矩阵（`only-skill` / `only-plugin` / `plugin-then-skill` / `skill-then-plugin` / `unload-plugin`）中实测通过；真实 Electron 桌面窗口内的最终目视验收仍待完成。
 
 ## 安全、隐私与可逆性
 
@@ -123,7 +179,7 @@ dsh plugin --profile desktop add dsh-skill-slim
 
 - **需求驱动的单工作区**：顶部固定工具条（撤销 / 重新体检），下方唯一滚动视口依次是「双体积账本卡」、统一工具条（搜索 / 状态筛选 / 来源筛选 / 排序）、勾选即浮现的批量减负栏与技能卡片；异常（注册表未就绪、超长截断、同名遮蔽）按需浮现，没有就不占空位。
 - **右侧滑出详情抽屉**：完整 `description` 与 500 字截断标尺、触发提示、章节大纲、双体积明细、本地路径复制、只读原因与元信息，支持 `Esc` 关闭。
-- **D1 暮山兰紫主题**：主色浅 `#9340ad` / 深 `#dfa6ff`，`--ss-accent` 绝不继承宿主主色，与「轻装 · 插件版」的翠绿清晰区分。
+- **D1 暮山兰紫主题**：主色浅 `#9340ad` / 深 `#dfa6ff`，`--ss-accent` 绝不继承宿主主色，与「轻装 · 插件」的翠绿清晰区分。
 - **DSH `0.3.x` 适配**：适配 `host.registryComplete === false`（最多一次自动短退避重拉）与宿主身份门禁 `HOST_IDENTITY_UNVERIFIED` / `UNAUTHORIZED` / `FORBIDDEN` / `HOST_AUTH_UNAVAILABLE`；非 JSON 的 `401` / `403` / `503` 准入层响应按状态码映射为结构化错误，并明确区分「确定未改动任何技能文件」与「结果待确认」。
 - **零构建红线**：`client.js` 为纯 ES2020 `React.createElement` IIFE，0 Agent 工具、不读会话正文、不联网、不使用 `innerHTML` / `eval` / `window.confirm`。
 
@@ -145,12 +201,18 @@ node scripts/dev.cjs --port 4320
 
 1. `standard` 标准多来源体检：工作区、用户全局、插件附带、内置、超长简介、已休眠、同名遮蔽与符号链接只读。
 2. `merged` 合体双 Tab 嵌入模式：把 `slimEmbedded` / `slimSwitchTab` 传给真实 `client.js`，点击「去插件管理停用」可看到主壳收到的 `ownerPlugin`。
-3. `uninstalled` 未装姊妹插件导流：占位 Tab、复制安装命令、隐藏与恢复标签。
+3. `uninstalled` 未安装「轻装 · 插件」时的单装形态：Hero 结论卡下方的方案 A 轻量推荐卡、复制安装命令、「不再提示」持久化与页脚「显示插件管理推荐」恢复。
 4. `incomplete` DSH 0.3 注册表初始化中：首次返回 `registryComplete: false` 与精简清单，前端温和提示并自动短退避重拉一次后变为完整清单。
 5. `conflict` 冲突与门禁：`409 SKILL_CONFLICT`、`409 UNDO_CONFLICT`，以及批量写入时的 `403 HOST_IDENTITY_UNVERIFIED`（纯文本准入层响应）。
 
 工具栏默认开启「定高 Electron 视口（760px）」，模拟真实 DSH Desktop `.mainPanel` 的 `height: 760px; display: flex; flex-direction: column; overflow: hidden` 约束，用于暴露 flex 坍缩或双滚动条；也可切到「自由高度」对比。另可切换浅/深色和窄/宽屏。直接双击 `docs/ui-preview.html` 也可运行，内置内存 Mock 支持同样的交互；所有改动都只存在于当前演示进程或页面中。
 
-## License
+## 问题反馈 & License
 
-MIT
+遇到问题、有改进想法，或发现某个技能的盘点结果与预期不符，欢迎到 [GitHub Issues](https://github.com/fanyingnie2163663/dsh-skill-slim/issues) 提一条：
+
+- 请尽量附上 DSH 版本、Node.js 版本、复现步骤，以及面板上看到的提示文案或错误码（例如 `409 SKILL_CONFLICT`）。
+- **请不要贴出隐私或敏感配置**：技能路径、`SKILL.md` 正文、简介内容、快照与本机目录结构都可能包含私人信息，贴之前请先脱敏或改用示意内容。
+- 插件附带、内置与运行时技能只读、不可休眠属于设计行为，在 Issue 里说明场景即可。
+
+本项目采用 MIT License 开源，详见 [LICENSE](./LICENSE)。

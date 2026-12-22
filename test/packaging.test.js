@@ -33,6 +33,19 @@ test('package.json keeps the locked identity and package exports', () => {
   assert.equal(pkg.dsh.bundle.patch, './cordis.patch.yml')
   assert.equal(pkg.dsh.client.platform, 'web')
   assert.ok(Array.isArray(pkg.dsh.client.inject))
+  assert.equal(pkg.packageManager, 'pnpm@9.15.9')
+  const expectedDshRange = '>=0.1.5-alpha.1 <0.2.0 || >=0.2.0-0 <0.3.0 || >=0.3.0-rc.1 <0.4.0'
+  assert.equal(pkg.peerDependencies['@deepseek-ai/dsh'], expectedDshRange)
+  assert.equal(pkg.engines.dsh, expectedDshRange)
+  assert.match(String(pkg.engines.node), />=\s*20\.0\.0/)
+})
+
+test('release hygiene: .npmrc and pnpm-lock.yaml keep the DSH peer tree out', () => {
+  const npmrc = readFileSync(join(ROOT, '.npmrc'), 'utf8')
+  assert.match(npmrc, /^auto-install-peers=false\r?$/m, '.npmrc must disable pnpm peer auto-install')
+  const lock = readFileSync(join(ROOT, 'pnpm-lock.yaml'), 'utf8')
+  assert.match(lock, /autoInstallPeers:\s*false/)
+  assert.equal(lock.includes('@deepseek-ai'), false, 'pnpm-lock.yaml must not drag in @deepseek-ai peer packages')
 })
 
 test('manifest capabilities keep fs access and never request sessions:read', () => {

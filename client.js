@@ -40,6 +40,7 @@
       border: '#e2dbe8', hair: '#e9e3ef', accent: '#9340ad', accent2: '#76328d', onaccent: '#ffffff', focus: '#a452be',
       brandtint: 'rgba(147,64,173,.11)', brandline: 'rgba(147,64,173,.30)',
       success: '#23724d', successbg: '#edf8f1', warn: '#9a5a08', warnbg: '#fff6e5', warnline: '#eed8ae',
+      promo: '#287854', promoline: 'rgba(40,120,84,.30)', promotint: 'rgba(40,120,84,.07)',
       danger: '#a13f3f', dangerbg: '#fff2f1', info: '#326c9b', infobg: '#eef6fc',
     },
     dark: {
@@ -47,6 +48,7 @@
       border: '#352c42', hair: '#2c2436', accent: '#dfa6ff', accent2: '#ecc4ff', onaccent: '#1a0d22', focus: '#e4b5ff',
       brandtint: 'rgba(223,166,255,.15)', brandline: 'rgba(223,166,255,.34)',
       success: '#7fd9aa', successbg: '#16261e', warn: '#f2c47c', warnbg: '#2c2416', warnline: '#5f4a26',
+      promo: '#6fdcab', promoline: 'rgba(111,220,171,.34)', promotint: 'rgba(111,220,171,.12)',
       danger: '#f4a59f', dangerbg: '#32201f', info: '#8fc6ec', infobg: '#1a2633',
     },
   }
@@ -81,8 +83,12 @@
     '.ss-btn:hover:not(:disabled){border-color:var(--ss-f-text3);background:var(--ss-soft)}.ss-btn:active:not(:disabled){transform:translateY(1px)}',
     '.ss-btn-primary{border-color:var(--ss-accent);color:var(--ss-f-onaccent);background:var(--ss-accent)}.ss-btn-primary:hover:not(:disabled){border-color:var(--ss-f-accent2);background:var(--ss-f-accent2)}',
     '.ss-btn-quiet{border-color:transparent;background:transparent;color:var(--ss-text2)}.ss-btn-small{min-height:32px;padding:5px 11px;font-size:12px}',
-    '.ss-sistertabs{display:flex;gap:4px;padding:3px;border:1px solid var(--ss-border);border-radius:10px;background:var(--ss-soft)}.ss-sistertab{min-height:28px;padding:3px 12px;border:0;border-radius:7px;color:var(--ss-text2);background:transparent;font-size:12px}',
-    '.ss-sistertab[aria-selected="true"]{color:var(--ss-text);background:var(--ss-card);font-weight:650;box-shadow:0 1px 4px rgba(24,12,34,.1)}',
+    '.ss-pluginpromo{flex-shrink:0;display:flex;align-items:flex-start;gap:12px;padding:12px 14px;border:1px solid var(--ss-f-promoline);border-radius:12px;background:var(--ss-f-promotint);color:var(--ss-text2)}',
+    '.ss-promoicon{display:grid;place-items:center;width:30px;height:30px;flex:0 0 30px;border:1px solid var(--ss-f-promoline);border-radius:9px;color:var(--ss-f-promo);background:var(--ss-card)}',
+    '.ss-promobody{flex:1;min-width:0}.ss-promotitle{margin:0;color:var(--ss-text);font-size:13px;font-weight:650;overflow-wrap:anywhere}.ss-promotext{margin:4px 0 0;font-size:12px;overflow-wrap:anywhere}',
+    '.ss-promocommand{display:block;margin:9px 0 0;padding:8px 10px;border:1px solid var(--ss-f-promoline);border-radius:8px;background:var(--ss-card);color:var(--ss-text);font:12px/1.6 var(--font-family-code,ui-monospace,SFMono-Regular,Consolas,monospace);overflow-wrap:anywhere;user-select:all}',
+    '.ss-promoactions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:9px}.ss-promonote{margin:7px 0 0;color:var(--ss-text3);font-size:11px;overflow-wrap:anywhere}',
+    '.ss-btn-promo{border-color:var(--ss-f-promo);color:var(--ss-f-promo)}.ss-btn-promo:hover:not(:disabled){border-color:var(--ss-f-promo);background:var(--ss-f-promotint)}',
     '.ss-hero{overflow:hidden;border:1px solid var(--ss-border);border-radius:16px;background:var(--ss-card);box-shadow:0 8px 26px rgba(32,16,46,.05)}.ss-herobody{padding:18px 20px}',
     '.ss-eyebrow{display:flex;align-items:center;gap:7px;margin-bottom:6px;color:var(--ss-accent);font-size:12px;font-weight:700;letter-spacing:.06em}',
     '.ss-conclusion{max-width:940px;margin:0;font-size:16px;line-height:1.6;font-weight:650}.ss-heronote{margin:6px 0 0;color:var(--ss-text2);font-size:12px}',
@@ -112,7 +118,6 @@
     '.ss-skillactions{display:flex;flex-direction:column;align-items:stretch;gap:7px;flex:0 0 auto}.ss-skillactions .ss-btn{white-space:nowrap}.ss-manualnote{color:var(--ss-text3);font-size:11px;text-align:center;max-width:150px}',
     '.ss-empty{padding:30px 16px;border:1px dashed var(--ss-border);border-radius:12px;text-align:center;color:var(--ss-text2);background:var(--ss-card)}.ss-empty strong{display:block;margin-bottom:5px;color:var(--ss-text)}',
     '.ss-footer{padding-top:3px;color:var(--ss-text3);font-size:12px;line-height:1.75}.ss-footer p{margin:0}.ss-footeractions{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:4px}.ss-footer .ss-btn{font-size:11px}',
-    '.ss-sister{max-width:720px;margin:6px auto;padding:22px;border:1px solid var(--ss-border);border-radius:15px;background:var(--ss-card)}.ss-sister h2{margin:10px 0 8px;font-size:18px}.ss-sister p{color:var(--ss-text2);overflow-wrap:anywhere}.ss-command{display:block;margin:12px 0;padding:12px;border:1px solid var(--ss-border);border-radius:8px;background:var(--ss-soft);color:var(--ss-text);font:12px/1.6 var(--font-family-code,ui-monospace,SFMono-Regular,Consolas,monospace);overflow-wrap:anywhere;user-select:all}',
     '.ss-sisteractions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.ss-copystatus{color:var(--ss-f-success);font-size:12px}',
     '.ss-drawerhost{position:fixed;inset:0;z-index:9000;display:flex;justify-content:flex-end;background:rgba(16,10,22,.4)}.ss-drawer{display:flex;flex-direction:column;width:min(520px,100vw);max-width:100%;height:100%;border-left:1px solid var(--ss-border);background:var(--ss-card);box-shadow:-12px 0 32px rgba(18,10,24,.2)}',
     '.ss-drawerhead{flex:0 0 auto;display:flex;align-items:flex-start;gap:10px;padding:16px 18px;border-bottom:1px solid var(--ss-hair)}.ss-drawerhead h2{margin:0;font-size:17px;overflow-wrap:anywhere}',
@@ -121,7 +126,7 @@
     '.ss-cutmark{display:block;margin:8px 0;padding:5px 8px;border-left:2px solid var(--ss-f-warn);color:var(--ss-f-warn);background:var(--ss-f-warnbg);font-weight:650;white-space:normal}.ss-path{display:block;margin-top:5px;padding:7px 9px;border-radius:6px;background:var(--ss-soft);color:var(--ss-text);font:11px/1.55 var(--font-family-code,ui-monospace,SFMono-Regular,Consolas,monospace);overflow-wrap:anywhere;user-select:text}',
     '.ss-headings{margin:5px 0;padding-left:20px;color:var(--ss-text2)}.ss-readonlynote{padding:8px 10px;border-left:2px solid var(--ss-f-info);color:var(--ss-f-info);background:var(--ss-f-infobg)}.ss-kv{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 12px;margin:0;color:var(--ss-text2);font-size:12px}.ss-kv dt{color:var(--ss-text3)}.ss-kv dd{margin:0;overflow-wrap:anywhere}',
     '.ss-skeleton{position:relative;overflow:hidden;border-radius:7px;background:var(--ss-soft);color:transparent!important}.ss-skeleton:after{content:"";position:absolute;inset:0;transform:translateX(-100%);background:linear-gradient(90deg,transparent,rgba(255,255,255,.3),transparent);animation:ss-shimmer 1.4s infinite}.ss-skeleton-title{width:min(90%,680px);height:44px}.ss-skeleton-stat{height:96px}.ss-loadingnote{margin-top:14px;color:var(--ss-text2);font-size:12px}@keyframes ss-shimmer{to{transform:translateX(100%)}}',
-    '@container skill-slim (max-width:650px){.ss-shell-topinner{flex-direction:column;align-items:stretch;gap:9px;padding:10px 12px}.ss-headactions{justify-content:flex-start}.ss-shell-body-inner{padding:12px 12px 24px}.ss-stats{grid-template-columns:1fr;gap:8px}.ss-stat{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;padding:11px}.ss-statvalue{grid-row:1/3;grid-column:2;margin:0 0 0 12px;font-size:21px;text-align:right}.ss-tabs{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:thin}.ss-tab{flex:0 0 auto}.ss-sorts{margin-left:0}.ss-skillmain{gap:9px;padding:12px;flex-wrap:wrap}.ss-skillbody{flex-basis:calc(100% - 30px)}.ss-skillactions{width:100%;flex-direction:row;align-items:center;padding-left:28px}.ss-manualnote{text-align:left;max-width:none}.ss-footprints{grid-template-columns:1fr}.ss-banner{flex-wrap:wrap}}',
+    '@container skill-slim (max-width:650px){.ss-shell-topinner{flex-direction:column;align-items:stretch;gap:9px;padding:10px 12px}.ss-headactions{justify-content:flex-start}.ss-shell-body-inner{padding:12px 12px 24px}.ss-stats{grid-template-columns:1fr;gap:8px}.ss-stat{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;padding:11px}.ss-statvalue{grid-row:1/3;grid-column:2;margin:0 0 0 12px;font-size:21px;text-align:right}.ss-tabs{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:thin}.ss-tab{flex:0 0 auto}.ss-sorts{margin-left:0}.ss-skillmain{gap:9px;padding:12px;flex-wrap:wrap}.ss-skillbody{flex-basis:calc(100% - 30px)}.ss-skillactions{width:100%;flex-direction:row;align-items:center;padding-left:28px}.ss-manualnote{text-align:left;max-width:none}.ss-footprints{grid-template-columns:1fr}.ss-banner{flex-wrap:wrap}.ss-pluginpromo{flex-wrap:wrap;gap:9px;padding:11px 12px}.ss-promoicon{width:26px;height:26px;flex-basis:26px}.ss-promobody{flex-basis:calc(100% - 38px)}}',
     '@media(prefers-reduced-motion:reduce){.ss-root *,.ss-drawerhost *{scroll-behavior:auto!important;animation:none!important;transition:none!important}}',
     '',
   ].join('\n')
@@ -459,15 +464,7 @@
           h('div', null,
             h('div', { className: 'ss-titleline' }, h('h1', null, '轻装 · 技能'), h('span', { className: 'ss-zerobadge' }, '0 Agent 工具 · 不读会话')),
             h('p', { className: 'ss-subtitle' }, '双体积静态体检 · 本地技能免重启常驻休眠'))),
-        h('div', { className: 'ss-headactions' },
-          props.sisterTabVisible ? h('div', { className: 'ss-sistertabs', role: 'tablist', 'aria-label': '轻装家族面板', onKeyDown: function (event) {
-            if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
-            if (typeof event.preventDefault === 'function') event.preventDefault()
-            props.onTopTab(props.topTab === 'skills' ? 'sister' : 'skills')
-          } },
-          h('button', { type: 'button', id: 'ss-main-skills', className: 'ss-sistertab', role: 'tab', 'aria-selected': props.topTab === 'skills' ? 'true' : 'false', tabIndex: props.topTab === 'skills' ? 0 : -1, onClick: function () { props.onTopTab('skills') } }, '技能'),
-          h('button', { type: 'button', id: 'ss-main-sister', className: 'ss-sistertab', role: 'tab', 'aria-selected': props.topTab === 'sister' ? 'true' : 'false', tabIndex: props.topTab === 'sister' ? 0 : -1, onClick: function () { props.onTopTab('sister') } }, '插件 · 姊妹版')) : null,
-          actions))
+        actions)
     }
 
     function LoadingHero() {
@@ -638,7 +635,19 @@
             h('button', { type: 'button', className: 'ss-btn', onClick: props.onClose }, '关闭'))))
     }
 
-    function SisterPage(props) {
+    /* 方案 A 轻量推荐卡：插件叶 + 双风纹迷你图标，仅单装且未被「不再提示」时展示。 */
+    function renderPromoIcon(React, size) {
+      var h = React.createElement
+      return h('svg', {
+        className: 'ss-icon', width: size, height: size, viewBox: '0 0 24 24', fill: 'none',
+        stroke: 'currentColor', strokeWidth: 1.7, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': 'true',
+      },
+      h('path', { key: 'leaf', d: 'M4 20c-.4-5.6 2.6-9.6 9.6-11 .6 5.6-2.2 10-9.6 11Z' }),
+      h('path', { key: 'wind1', d: 'M13.5 6.5h4.1a2.3 2.3 0 1 0-2.2-3' }),
+      h('path', { key: 'wind2', d: 'M15 10.8h4.6a2.2 2.2 0 1 1-2.1 2.9' }))
+    }
+
+    function PluginPromoCard(props) {
       var host = (props.report && props.report.host) || {}
       var sister = host.sisterPlugin || {}
       var installed = sister.installed === true
@@ -647,19 +656,22 @@
       var layout = getHostService(hostCtx, 'layout')
       var canOpenList = Boolean(navigation && typeof navigation.openList === 'function')
       var canSelect = Boolean(layout && typeof layout.selectPanel === 'function')
-      return h('section', { className: 'ss-sister', 'aria-labelledby': 'ss-sister-title' },
-        h('div', { className: 'ss-brandmark' }, renderBrandIcon(React, 21)),
-        h('h2', { id: 'ss-sister-title' }, installed ? '已检测到轻装 · 插件版' : '再补上轻装 · 插件版'),
-        installed ? h('p', null, '当前检测到的是尚未支持合并槽位的旧版。升级后，两款轻装会自动合并到同一个侧栏入口与「插件 | 技能」双 Tab，无需手动配置。') : h('p', null, 'dsh-plugin-slim 可盘点 Agent 工具常驻开销，并提供插件休眠管理。它与本工具互补：一个看插件工具，一个看技能双体积。'),
-        !installed ? h(React.Fragment, null,
-          h('code', { className: 'ss-command', tabIndex: 0 }, command),
-          h('div', { className: 'ss-sisteractions' },
-            h('button', { type: 'button', className: 'ss-btn ss-btn-primary', onClick: function () { props.onCopy(command) } }, '复制安装命令'),
-            canOpenList ? h('button', { type: 'button', className: 'ss-btn', onClick: function () { try { navigation.openList() } catch (_) {} } }, '打开 DSH 插件页') : null,
-            props.copyStatus ? h('span', { className: 'ss-copystatus', role: 'status' }, props.copyStatus) : null),
-          h('p', null, '轻装只复制命令，不会替你执行安装，也不会联网。')) : null,
-        installed && canSelect ? h('button', { type: 'button', className: 'ss-btn ss-btn-primary', onClick: function () { try { layout.selectPanel('plugin-slim') } catch (_) {} } }, '打开轻装 · 插件版') : null,
-        h('div', { className: 'ss-footeractions' }, h('button', { type: 'button', className: 'ss-btn ss-btn-quiet ss-btn-small', onClick: props.onHide }, '隐藏此占位标签')))
+      return h('section', { className: 'ss-pluginpromo', role: 'note', 'aria-labelledby': 'ss-promo-title', ref: props.promoRef, tabIndex: -1 },
+        h('div', { className: 'ss-promoicon' }, renderPromoIcon(React, 18)),
+        h('div', { className: 'ss-promobody' },
+          h('p', { className: 'ss-promotitle', id: 'ss-promo-title' }, installed ? '已检测到旧版「轻装 · 插件（dsh-plugin-slim）」' : '想同时管理插件与 Agent 工具开销？搭配「轻装 · 插件（dsh-plugin-slim）」'),
+          h('p', { className: 'ss-promotext' }, installed ? '升级到新版后，轻装 · 插件与轻装 · 技能会自动合并进同一个「轻装」顶栏，无需手动配置。' : '当前面板负责 Skill 双体积与常驻休眠；轻装 · 插件负责盘点插件与 Agent 工具常驻开销、一键休眠吃灰插件，安装后自动合并进同一个「轻装」顶栏。'),
+          !installed ? h(React.Fragment, null,
+            h('code', { className: 'ss-promocommand', tabIndex: 0 }, command),
+            h('div', { className: 'ss-promoactions' },
+              h('button', { type: 'button', className: 'ss-btn ss-btn-promo ss-btn-small', onClick: function () { props.onCopy(command) } }, glyph('copy', 13), '复制安装命令'),
+              canOpenList ? h('button', { type: 'button', className: 'ss-btn ss-btn-small', onClick: function () { try { navigation.openList() } catch (_) {} } }, '打开 DSH 插件页') : null,
+              h('button', { type: 'button', className: 'ss-btn ss-btn-quiet ss-btn-small', onClick: props.onHide }, '不再提示'),
+              props.copyStatus ? h('span', { className: 'ss-copystatus', role: 'status' }, props.copyStatus) : null),
+            h('p', { className: 'ss-promonote' }, '轻装只复制命令，不会替你执行安装，也不会联网。')) : null,
+          installed ? h('div', { className: 'ss-promoactions' },
+            canSelect ? h('button', { type: 'button', className: 'ss-btn ss-btn-promo ss-btn-small', onClick: function () { try { layout.selectPanel('plugin-slim') } catch (_) {} } }, '打开轻装 · 插件') : null,
+            h('button', { type: 'button', className: 'ss-btn ss-btn-quiet ss-btn-small', onClick: props.onHide }, '不再提示')) : null))
     }
 
     function Footer(props) {
@@ -667,7 +679,7 @@
         h('p', null, '只做静态双体积与用途分析，不读取会话正文，不伪造使用次数。休眠只改写 SKILL.md 的 disable-model-invocation；写前快照、冲突保护，支持撤销。tokens 为估算值。'),
         h('div', { className: 'ss-footeractions' },
           h('span', null, '批量写盘共用一个快照，可一次撤销整批操作。'),
-          !props.embedded && !props.sisterTabVisible ? h('button', { type: 'button', className: 'ss-btn ss-btn-quiet ss-btn-small', onClick: props.onShowSister }, '重新显示姊妹标签') : null))
+          !props.embedded && !props.promoVisible ? h('button', { type: 'button', className: 'ss-btn ss-btn-quiet ss-btn-small', onClick: props.onShowPromo }, '显示插件管理推荐') : null))
     }
 
     return function Page(ownerProps) {
@@ -691,15 +703,14 @@
       var queryState = useState(''), query = queryState[0], setQuery = queryState[1]
       var selectedState = useState({}), selected = selectedState[0], setSelected = selectedState[1]
       var confirmState = useState(''), batchConfirm = confirmState[0], setBatchConfirm = confirmState[1]
-      var topTabState = useState('skills'), topTab = topTabState[0], setTopTab = topTabState[1]
-      var sisterVisibleState = useState(function () {
+      var promoVisibleState = useState(function () {
         try { return localStorage.getItem(HIDE_SISTER_KEY) !== '1' } catch (_) { return true }
-      }), sisterTabVisible = sisterVisibleState[0], setSisterTabVisible = sisterVisibleState[1]
+      }), promoVisible = promoVisibleState[0], setPromoVisible = promoVisibleState[1]
       var copyState = useState(''), copyStatus = copyState[0], setCopyStatus = copyState[1]
       var drawerState = useState(''), drawerId = drawerState[0], setDrawerId = drawerState[1]
       var alive = useRef(true), requestSerial = useRef(0), feedbackRef = useRef(null), errorRef = useRef(null)
       var retryTimer = useRef(null), registryRetried = useRef(false), drawerCloseRef = useRef(null), drawerRef = useRef(null), drawerTriggerRef = useRef(null)
-      var reportRef = useRef(null), busyRef = useRef('')
+      var reportRef = useRef(null), busyRef = useRef(''), promoRef = useRef(null), promoTimerRef = useRef(null)
       var lastHostRevisionRef = useRef(hostRevision), lastSyncScanTokenRef = useRef(syncScanToken)
       var sameTurnScanSourceRef = useRef(''), sameTurnScanTimerRef = useRef(null)
       var setTopActionsRef = useRef(null), topActionsSetterRef = useRef(null), topActionsSignatureRef = useRef('')
@@ -890,14 +901,53 @@
         } else fallbackCopy()
       }
 
-      function hideSister() {
+      function hidePromo() {
         try { localStorage.setItem(HIDE_SISTER_KEY, '1') } catch (_) {}
-        setSisterTabVisible(false); setTopTab('skills')
+        setPromoVisible(false)
       }
 
-      function showSister() {
+      function showPromo() {
         try { localStorage.removeItem(HIDE_SISTER_KEY) } catch (_) {}
-        setSisterTabVisible(true)
+        setPromoVisible(true)
+      }
+
+      function clearPromoTimer() {
+        if (promoTimerRef.current !== null) {
+          clearTimeout(promoTimerRef.current)
+          promoTimerRef.current = null
+        }
+      }
+
+      /* 恢复展示后推荐卡要下一帧才挂载，这里做有限次重试，尊重「减少动态效果」，卸载或重入时清理。 */
+      function focusPromo() {
+        clearPromoTimer()
+        var tries = 0
+        var attempt = function () {
+          promoTimerRef.current = null
+          if (!alive.current) return
+          var node = promoRef.current
+          if (!node) {
+            if (tries >= 5) return
+            tries += 1
+            promoTimerRef.current = setTimeout(attempt, 60)
+            return
+          }
+          var smooth = false
+          try {
+            smooth = !(typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)
+          } catch (_) { smooth = false }
+          try {
+            if (typeof node.scrollIntoView === 'function') node.scrollIntoView({ block: 'nearest', behavior: smooth ? 'smooth' : 'auto' })
+          } catch (_) {
+            try { node.scrollIntoView() } catch (__) {}
+          }
+          if (typeof node.focus === 'function') {
+            try { node.focus({ preventScroll: true }) } catch (_) {
+              try { node.focus() } catch (__) {}
+            }
+          }
+        }
+        attempt()
       }
 
       /* 跨插件嵌入协议 v1：嵌入态回传 ownerPlugin，独立态按优先级引导。 */
@@ -921,11 +971,9 @@
         if (ownerPlugin && navigation && typeof navigation.openBundle === 'function') {
           try { navigation.openBundle(ownerPlugin); return } catch (_) {}
         }
-        if (sisterTabVisible) { setTopTab('sister'); return }
-        if (navigation && typeof navigation.openList === 'function') {
-          try { navigation.openList(); return } catch (_) {}
-        }
-        showSister(); setTopTab('sister')
+        /* 未装插件版且宿主没有 openBundle：恢复推荐卡并把焦点/视图平滑滚到它，方便复制安装命令。 */
+        if (!promoVisible) showPromo()
+        focusPromo()
       }
 
       var skills = useMemo(function () { return report && Array.isArray(report.skills) ? report.skills : [] }, [report])
@@ -977,7 +1025,7 @@
       }
 
       function quickFilter(id) {
-        setFilter(id); setSource('all'); setQuery(''); setTopTab('skills'); setBatchConfirm('')
+        setFilter(id); setSource('all'); setQuery(''); setBatchConfirm('')
       }
 
       var batchDeltaText = delta.hibernateCount > 0 && delta.restoreCount === 0
@@ -988,9 +1036,7 @@
 
       var body = h('div', { className: 'ss-shell-body' },
         h('div', { className: 'ss-shell-body-inner' },
-          !embedded && topTab === 'sister' && sisterTabVisible ? h(React.Fragment, null,
-            SisterPage({ report: report, copyStatus: copyStatus, onCopy: function (text) { copyText(text, '安装命令') }, onHide: hideSister }),
-            Footer({ sisterTabVisible: sisterTabVisible, embedded: embedded, onShowSister: showSister })) : h(React.Fragment, null,
+          h(React.Fragment, null,
             registryPending ? h('div', { className: 'ss-registry', role: 'status' },
               h('span', null, h('strong', null, '技能注册表仍在初始化'), '，当前清单可能还不完整。轻装会自动重拉一次，也可以立即手动重试。'),
               h('button', { type: 'button', className: 'ss-btn ss-btn-small', onClick: refresh, disabled: loading || Boolean(busy) }, glyph('refresh', 13), loading ? '重拉中…' : '立即重新体检')) : null,
@@ -1011,6 +1057,10 @@
               h('div', { className: 'ss-sisteractions', style: { marginTop: '12px' } }, h('button', { type: 'button', className: 'ss-btn ss-btn-primary', onClick: refresh }, '重新体检')))) : null,
             report ? h(React.Fragment, null,
               Hero({ report: report, onQuickFilter: quickFilter }),
+              !embedded && promoVisible ? PluginPromoCard({
+                report: report, copyStatus: copyStatus, promoRef: promoRef,
+                onCopy: function (text) { copyText(text, '安装命令') }, onHide: hidePromo,
+              }) : null,
               Array.isArray(report.warnings) && report.warnings.length ? h('details', { className: 'ss-banner' },
                 h('summary', null, '体检附带 ' + report.warnings.length + ' 条说明'),
                 h('div', { className: 'ss-banner-body' }, h('ul', { className: 'ss-headings' }, report.warnings.map(function (warning, index) { return h('li', { key: index }, String(warning)) })))) : null,
@@ -1044,7 +1094,7 @@
               h('div', { className: 'ss-skills', id: 'ss-tabpanel', role: 'tabpanel', 'aria-labelledby': 'ss-tab-' + filter }, visible.length ? visible.map(function (skill) {
                 return SkillCard({ skill: skill, selected: selected[skill.id] === true, busy: busy, canManagePlugin: canManagePlugin, onSelect: selectSkill, onToggle: toggleSkill, onManagePlugin: managePlugin, onOpenDetail: openDetail })
               }) : h('div', { className: 'ss-empty' }, h('strong', null, query.trim() ? '没有找到匹配的技能' : '「' + activeFilter.label + '」分类现在是空的'), query.trim() ? '可清空搜索或切换来源、状态筛选。' : '切到「全部」查看其他技能。')),
-              Footer({ sisterTabVisible: sisterTabVisible, embedded: embedded, onShowSister: showSister })) : null)))
+              Footer({ promoVisible: promoVisible, embedded: embedded, onShowPromo: showPromo })) : null)))
 
       /* 协议 v1.1：把最新闭包转发给稳定函数，避免宿主顶栏按钮拿到过期闭包。 */
       hostRefreshRef.current = hostRefresh
@@ -1087,6 +1137,7 @@
       /* 仅在组件真正卸载时置 null（绝不在描述符更新 effect 的 cleanup 中置 null）。 */
       useEffect(function () {
         return function () {
+          clearPromoTimer()
           if (sameTurnScanTimerRef.current !== null) { clearTimeout(sameTurnScanTimerRef.current); sameTurnScanTimerRef.current = null }
           sameTurnScanSourceRef.current = ''
           var setter = typeof setTopActionsRef.current === 'function' ? setTopActionsRef.current : topActionsSetterRef.current
@@ -1114,8 +1165,8 @@
       return h(React.Fragment, null,
         h('main', { className: 'ss-root' + (embedded ? ' ss-embedded' : '') },
           relayTopActions ? null : h('div', { className: 'ss-shell-top' }, ShellTop({
-            report: report, loading: loading, busy: busy, embedded: embedded, topTab: topTab, sisterTabVisible: sisterTabVisible,
-            registryPending: registryPending, onRefresh: refresh, onUndo: function () { undo(null) }, onTopTab: function (next) { setTopTab(next); setActionError(null); setFeedback(null) },
+            report: report, loading: loading, busy: busy, embedded: embedded,
+            registryPending: registryPending, onRefresh: refresh, onUndo: function () { undo(null) },
           })),
           body),
         drawerSkill ? SkillDetailDrawer({

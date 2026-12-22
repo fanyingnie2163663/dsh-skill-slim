@@ -28,7 +28,7 @@
       <span>场景</span>
       <button id="scenario-standard" type="button" aria-pressed="true">标准多来源体检</button>
       <button id="scenario-merged" type="button" aria-pressed="false">已合体双 Tab</button>
-      <button id="scenario-uninstalled" type="button" aria-pressed="false">未装姊妹插件</button>
+      <button id="scenario-uninstalled" type="button" aria-pressed="false">未装轻装 · 插件</button>
       <button id="scenario-conflict" type="button" aria-pressed="false">冲突与只读</button>
     </div>
     <div class="preview-group" aria-label="主题切换">
@@ -625,7 +625,7 @@
     var viewport = 'fixed'
     try { viewport = localStorage.getItem('dsh-skill-slim:preview-viewport') === 'free' ? 'free' : 'fixed' } catch (_) {}
     scenarios.forEach(function (item) { document.getElementById('scenario-' + item).addEventListener('click', function () { reloadWith(item, false) }) })
-    document.getElementById('demo-reset').addEventListener('click', function () { reloadWith('standard', true) })
+    document.getElementById('demo-reset').addEventListener('click', function () { try { localStorage.removeItem('dsh-skill-slim:hide-sister-tab') } catch (_) {}; reloadWith('standard', true) })
     setTheme(theme)
     setWidth(width)
     setViewport(viewport)

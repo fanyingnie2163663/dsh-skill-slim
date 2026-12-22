@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="146" height="146" viewBox="-9 -9 146 146" fill="none" role="img" aria-label="轻装 · 技能 Skill Slim">
+  <title>轻装 · 技能 Skill Slim</title>
+  <defs>
+    <linearGradient id="lg-bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#2d1a3d"/>
+      <stop offset="100%" stop-color="#120a18"/>
+    </linearGradient>
+    <radialGradient id="lg-glow" cx="76%" cy="34%" r="58%">
+      <stop offset="0%" stop-color="#a45fd0" stop-opacity="0.34"/>
+      <stop offset="100%" stop-color="#a45fd0" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="lg-gloss" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.13"/>
+      <stop offset="46%" stop-color="#ffffff" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="lg-rim" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#f0d4ff" stop-opacity="0.66"/>
+      <stop offset="55%" stop-color="#c58be8" stop-opacity="0.34"/>
+      <stop offset="100%" stop-color="#9340ad" stop-opacity="0.42"/>
+    </linearGradient>
+    <linearGradient id="lg-leaf" x1="1" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#f0d4ff"/>
+      <stop offset="48%" stop-color="#c58be8"/>
+      <stop offset="100%" stop-color="#7a35a0"/>
+    </linearGradient>
+    <linearGradient id="lg-spark" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#fbf0ff"/>
+      <stop offset="100%" stop-color="#e3b6ff"/>
+    </linearGradient>
+    <filter id="lg-shadow" x="-15%" y="-15%" width="130%" height="135%" color-interpolation-filters="sRGB">
+      <feDropShadow dx="0" dy="1.5" stdDeviation="2.2" flood-color="#1d1226" flood-opacity="0.42"/>
+    </filter>
+    <mask id="lg-leaf-cut">
+      <rect width="128" height="128" fill="#ffffff"/>
+      <path d="M46 100Q64 76 86 52" fill="none" stroke="#000000" stroke-width="6.5" stroke-linecap="round"/>
+    </mask>
+  </defs>
+  <rect width="128" height="128" rx="28" fill="url(#lg-bg)" filter="url(#lg-shadow)"/>
+  <rect width="128" height="128" rx="28" fill="url(#lg-glow)"/>
+  <rect width="128" height="128" rx="28" fill="url(#lg-gloss)"/>
+  <rect x="1" y="1" width="126" height="126" rx="27" fill="none" stroke="url(#lg-rim)" stroke-width="2"/>
+  <path d="M47 99C45.5 72 58 45 93 36c6-1.5 9 2 8 8-5.5 36-28 53-54 55Z" fill="url(#lg-leaf)" mask="url(#lg-leaf-cut)"/>
+  <path d="M36 18l4.4 13.6L54 36l-13.6 4.4L36 54l-4.4-13.6L18 36l13.6-4.4Z" fill="url(#lg-spark)"/>
+  <path d="M63 18.5l1.7 4.8 4.8 1.7-4.8 1.7L63 31.5l-1.7-4.8-4.8-1.7 4.8-1.7Z" fill="url(#lg-spark)" opacity="0.78"/>
+</svg>
