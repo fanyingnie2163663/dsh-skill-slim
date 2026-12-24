@@ -14,6 +14,7 @@
   <img src="https://img.shields.io/badge/node-%3E%3D20-9340ad" alt="Node >= 20">
   <img src="https://img.shields.io/badge/DSH-0.1.5%2B%20~%200.3.x-9340ad" alt="DSH 0.1.5+ ~ 0.3.x">
   <img src="https://img.shields.io/badge/Agent%20tools-0-9340ad" alt="0 Agent tools">
+  <a href="https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/blob/main/data/plugins/fanyingnie2163663__dsh-skill-slim.yml"><img src="https://img.shields.io/badge/awesome--dsh--plugin-listed-9340ad" alt="awesome-dsh-plugin · 已收录"></a>
   <a href="https://github.com/fanyingnie2163663/dsh-skill-slim"><img src="https://img.shields.io/github/stars/fanyingnie2163663/dsh-skill-slim?style=flat&color=9340ad" alt="GitHub stars"></a>
   <a href="https://github.com/fanyingnie2163663/dsh-skill-slim/issues"><img src="https://img.shields.io/github/issues/fanyingnie2163663/dsh-skill-slim?style=flat&color=9340ad&label=issues" alt="GitHub issues"></a>
 </p>
@@ -22,6 +23,10 @@
   <a href="https://github.com/fanyingnie2163663/dsh-skill-slim">
     <img src="https://raw.githubusercontent.com/fanyingnie2163663/dsh-skill-slim/master/assets/star-badge.svg" width="284" height="42" alt="求个 Star · 喜欢轻装技能？欢迎点亮">
   </a>
+</p>
+
+<p align="center">
+  已收录于 <a href="https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/blob/main/data/plugins/fanyingnie2163663__dsh-skill-slim.yml">awesome-dsh-plugin</a>
 </p>
 
 <p align="center">

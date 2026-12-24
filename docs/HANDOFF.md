@@ -4,7 +4,7 @@
 > **当前活路线图与嵌入协议 v1**：见 [docs/ROADMAP.md](./ROADMAP.md)（已落盘 M1 摸底结论、一步到位工作台 + 主题色区分与 M2–M5 里程碑）。
 > 历史立项交接见 `docs/archive/CONTROL_TOWER_HANDOFF_2026-12-08.md`，原始规格见 `docs/HANDOFF_SPEC.md`（注意：原规格基于 DSH `0.2.2-rc.5`，DSH `0.3.x` 差异以本文件与 `docs/ROADMAP.md` 实测为准）。
 
-最后更新：2026-12-22
+最后更新：2026-12-24
 
 ---
 
@@ -70,11 +70,11 @@
 6. **M3-a 宿主壳合体改造（`dsh-plugin-slim`）**：✅ **已完成并经用户亲测拍板（2026-12-21）**。已在 `F:\工作区\dsh-plugin-slim\client.js` 与 `docs/ui-preview.html` 落地 `plugin-slim.tabs` 子槽位、方案 A 切换器（Detent 260ms 顿挫 + 拖拽 3px 硬限位 + 0px 零漂移锚定）、Split-Flap 实体机械四片翻牌与 30px 品牌徽章 3D 翻面、ViewNav 闸板平滑折叠、`slimSetTopActions` 单排动作接力、`slimHostRevision` 写联动、双模式扫描（`current`/`both`）与跨 Tab 打开 `PluginDetailDrawer`；通过 DeepSeek 两轮跨厂只读审计、579/579 单测与真实浏览器 760px 浅/深/窄屏全量实测（尚未 `git commit`）。
 7. **M3-b `dsh-skill-slim` 协议 v1.1 适配 + 两仓补单测**：✅ **已完成终审（2026-12-21）**。`dsh-skill-slim` 已完成 MiniMax Track B 协议 v1.1 改造与预览台升级、DeepSeek Track C 独立只读跨厂审计（抓出 P1-1 写盘竞态与 6 项 P2，双仓协同修复并全量归零）、两仓合体单测补齐（`dsh-plugin-slim` 592/592、`dsh-skill-slim` 104 项 102 通过 / 0 失败 / 2 Windows 符号链接跳过）以及真实浏览器 760px 定高 7 项实测（含 `clean=1`、深色窄屏、单排接力、联合体检实测严格 1 次 report、v1 旧宿主回退）；过程单与回执已归档至两仓 `docs/archive/`（尚未 `git commit`）。
 8. **M3-c 隔离真机 DSH 0.3 双装 5 矩阵实测**：✅ **已完成终审（2026-12-22）**。已由 `minimax/DeepSeek-Flash` 交付隔离双装矩阵脚本 `scripts/smoke-combo.mjs`（不打入 npm 包），实跑 DSH `0.3.0-rc.4` 隔离 `$DSH_HOME` **5/5 矩阵 62/62 检查全通过**；并在真实 DSH `0.3.0-rc.4` Web 宿主 + 真实浏览器中逐一通过全部 5 矩阵（0 控制台报错）：`only-skill`（独立侧栏+导流+隐藏持久化）、`only-plugin`（零合体 DOM 回退）、`plugin-then-skill`（单侧栏合体+方案 A 切换器+单排顶栏接力+真写盘休眠/宿主撤销+联合体检双端严格各 1 次请求+冷重载持久化）、`skill-then-plugin`（反向顺序零双侧栏收敛）、`unload-plugin`（在线 `dsh plugin remove dsh-plugin-slim` 3s 内免刷新热卸载自动恢复 `轻装 · 技能` 独立侧栏、零白屏）。
-9. **M4 发布准备（✅ 本地收尾完成，待 Electron 真机验收后拍板发布）**：
-   - **manifest 与发布卫生**：`dsh-skill-slim@0.1.0` 已对齐 `engines.dsh` / `peerDependencies`、补齐 `.npmrc`（`auto-install-peers=false`，提交时务必随 `git add .npmrc` 入库）与 `packageManager: "pnpm@9.15.9"`；`dsh-plugin-slim` 升至 **`0.5.0`**；
-   - **方案 A 双向轻量推荐卡 + 跨厂只读审计 + 单测补齐**：两仓均通过 DeepSeek `dsh headless --permission-mode read-only` 跨厂审计（`dsh-skill-slim` 收口 `focusPromo` 定时器卸载/重入清理与 `matchMedia`/`focus` 回退；`dsh-plugin-slim` 收口复制定时器清理、剪贴板失败降级提示、非总览/首屏恢复入口、`safeProfileName` 拒 `.`/`..`/`-` 与深色选择器覆盖）；单测增至 `dsh-skill-slim` **113 项（111 通过 / 0 失败 / 2 跳过）**、`dsh-plugin-slim` **601 / 601 全绿**；
-   - **文档同步、头图动效与归档**：已更新两仓 `README.md` 与 `docs/CHANGELOG.md`（本仓新增暮山兰紫 `assets/logo.svg`、4 层丝滑动效 `assets/star-badge.svg` 及居中 GitHub Stars/Issues 徽章头图，与 `dsh-plugin-slim` 同步成对；`dsh-plugin-slim` 已补齐宽兼容一键安装 `dsh-skill-slim`、上下双位推荐与 621/621 单测，并将 `v0.4.0`–`v0.4.5` 历史发布说明收进默认折叠 `<details>`）；M4 过程执行单与回执已归档至两仓 `docs/archive/`；
-   - **浏览器与隔离真机复验 + 本地 `.tgz`**：真实浏览器 760px 定高浅/深/宽/窄屏验收全过（0 控制台报错）；`scripts/smoke-combo.mjs` 用 `0.5.0 + 0.1.0` 新包体复跑 **5/5 矩阵 62/62 全通过**；本地 `.tgz` 已打至 `%TEMP%\dsh-slim-m4-tgz\`，待用户在真实 Electron 桌面窗口装包目视验收后再拍板 `git commit` / `git push` / `npm publish` 与 dshopen 收录。
+9. **M4 发布准备（✅ 已正式首发 2026-12-22）**：
+   - **已发布**：提交 `bbc083a`、推送 `origin/master` + tag `v0.1.0`、添加 `dsh-plugin` 等 GitHub topics、npm 发布 `dsh-skill-slim@0.1.0`（精确 15 文件，83.9 kB，shasum `c4ccaa46100c67b577d41e57b0f7fd98f10b1230`）、创建 GitHub Release `v0.1.0`；`dsh-plugin-slim@0.5.0` 已同步发布（提交 `8a755d4`）；
+   - **双市场收录状态**：
+     - `awesome-dsh-plugin`：✅ **已合并收录（2026-12-23）**，PR #25608（https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/pull/25608）→ `data/plugins/fanyingnie2163663__dsh-skill-slim.yml`；
+     - dshopen（`polang233/dsh-plugin-index`）：⏳ 排队待审中，Issue #1247（https://github.com/polang233/dsh-plugin-index/issues/1247）。
 
 ### 阶段 P1：顺着 `plugin-slim` 思路做深（体检与诊断）
 - **触发/描述重合检测**（对标 `plugin-slim` 的 `overlap.js`）：检测不同 Skill 的 `description` / `whenToUse` 高度相似、容易互相抢触发或重复占坑的情况；
