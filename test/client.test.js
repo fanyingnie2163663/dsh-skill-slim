@@ -114,10 +114,10 @@ test('DSH 0.3 HTTP gate classification and error honesty never lie on unknown fa
 test('on-demand anomaly filters, search, sorting, and live selection delta work accurately', () => {
   const { exports } = loadClientSandbox()
   const baseFilters = Array.from(exports.visibleFiltersForCounts({ truncated: 0, shadowed: 0 }, 'all'), (item) => item.id)
-  assert.deepEqual(baseFilters, ['all', 'resident', 'hibernated', 'readonly'])
+  assert.deepEqual(baseFilters, ['all', 'resident', 'hibernated', 'protected', 'readonly'])
 
   const withAnomalies = Array.from(exports.visibleFiltersForCounts({ truncated: 2, shadowed: 1 }, 'all'), (item) => item.id)
-  assert.deepEqual(withAnomalies, ['all', 'resident', 'hibernated', 'readonly', 'truncated', 'shadowed'])
+  assert.deepEqual(withAnomalies, ['all', 'resident', 'hibernated', 'protected', 'readonly', 'truncated', 'shadowed'])
 
   const keptActive = Array.from(exports.visibleFiltersForCounts({ truncated: 0, shadowed: 0 }, 'truncated'), (item) => item.id)
   assert.ok(keptActive.includes('truncated'))
@@ -959,7 +959,7 @@ test('M3b-2c standalone mode renders full header and never calls slimSetTopActio
   assert.equal(findNodesByClass(topNodes[0], 'ss-brand').length, 1)
   const topText = textContent(topNodes[0])
   assert.ok(topText.includes('轻装 · 技能'))
-  assert.ok(topText.includes('0 Agent 工具 · 不读会话'))
+  assert.ok(topText.includes('0 Agent 工具 · 不读聊天正文'))
   assert.ok(findButton(topNodes[0], '撤销'))
   assert.ok(findButton(topNodes[0], '重新体检'))
   mounted.page.unmount()
@@ -1337,7 +1337,7 @@ test('M4-2a 未安装插件版推荐卡：Hero 下方渲染、兜底命令与按
   assert.ok(promoIndex > heroIndex, 'promo card must render below Hero')
   const promoText = textContent(promos[0])
   assert.ok(promoText.includes('dsh plugin --profile <你的profile名> add dsh-plugin-slim'))
-  assert.ok(findButton(promos[0], '复制安装命令'))
+  assert.ok(findButton(promos[0], '复制命令'))
   assert.ok(findButton(promos[0], '不再提示'))
   assert.equal(findButton(promos[0], '打开 DSH 插件页'), undefined)
   mounted.page.unmount()
@@ -1824,4 +1824,183 @@ test('M5-7 审计回归：截断胶囊同步筛选 truncated、focusGroupId 失�
   m3.page.flush()
   assert.ok(textContent(m3.page.tree).includes('已按常驻开销优先分析前 400 个'))
   m3.page.unmount()
+})
+
+/* ------------------------------------------------------------------ *
+ * v0.3.0 回归 + 任务单 10：翻牌加载 / 版本号 / 官方标注 / 触发情景
+ * ------------------------------------------------------------------ */
+
+test('T10-1 旧口号防回归：client.js 不含 v0.2 旧文案', () => {
+  assert.equal(CLIENT_SOURCE.includes('0 Agent 工具 · 不读会话'), false)
+  assert.equal(CLIENT_SOURCE.includes('不读取会话事件流'), false)
+  assert.equal(CLIENT_SOURCE.includes('不会替你执行安装'), false)
+  assert.ok(CLIENT_SOURCE.includes('0 Agent 工具 · 不读聊天正文'))
+})
+
+test('T10-2 buildFlapCells：首次全位错拍、变更仅翻变化位、无变化全静态', () => {
+  const { exports } = loadClientSandbox()
+  const first = exports.buildFlapCells('', '1200', { first: true })
+  assert.equal(first.length, 4)
+  assert.ok(first.every((cell) => cell.changed === true))
+  assert.equal(JSON.stringify(first.map((cell) => cell.delay)), '[0,36,72,108]')
+  const partial = exports.buildFlapCells('1200', '1300')
+  assert.equal(JSON.stringify(partial.map((cell) => cell.changed)), '[false,true,false,false]')
+  assert.equal(partial[1].prev, '2')
+  assert.equal(partial[1].next, '3')
+  const same = exports.buildFlapCells('1200', '1200')
+  assert.ok(same.every((cell) => cell.changed === false))
+  const grown = exports.buildFlapCells('12', '1200')
+  assert.equal(grown.length, 4)
+  assert.equal(grown[2].prev, ' ')
+  assert.equal(grown[2].next, '0')
+})
+
+test('T10-3 officialBadgeLabel 与 fallbackTriggerScenario 口径', () => {
+  const { exports } = loadClientSandbox()
+  assert.equal(exports.officialBadgeLabel({ source: 'bundled', sourceGroup: 'builtin', isOfficial: true, officialKind: 'builtin' }), '官方内置')
+  assert.equal(exports.officialBadgeLabel({ source: 'plugin', sourceGroup: 'plugin', isOfficial: true, officialKind: 'plugin' }), '官方插件')
+  assert.equal(exports.officialBadgeLabel({ source: 'plugin', sourceGroup: 'plugin', isOfficial: false }), '')
+  assert.equal(exports.officialBadgeLabel({ source: 'user-dsh', sourceGroup: 'user' }), '')
+  const builtin = exports.fallbackTriggerScenario({ name: 'dsh-help', source: 'bundled', sourceGroup: 'builtin', isOfficial: true, officialKind: 'builtin' })
+  assert.match(builtin, /官方内置/)
+  assert.match(builtin, /\/dsh-help/)
+  const plugin = exports.fallbackTriggerScenario({ name: 'auto-review', source: 'plugin', sourceGroup: 'plugin', ownerPlugin: '@deepseek-ai/dsh-experimental-auto-review', readOnlyReason: 'plugin-provided', isOfficial: true, officialKind: 'plugin' })
+  assert.match(plugin, /@deepseek-ai\/dsh-experimental-auto-review/)
+  assert.match(exports.fallbackTriggerScenario({ name: 'x', source: 'user-dsh', modelInvocable: false, userInvocable: true }), /已常驻休眠.*\/x/)
+  assert.match(exports.fallbackTriggerScenario({ name: 'y', shadowed: true, shadowedBy: '全局' }), /遮蔽/)
+})
+
+test('T10-4 v0.3.0 纯函数：用量归一、按技能取用、状态条、哈希与保护判定', () => {
+  const { exports } = loadClientSandbox()
+  const usage = exports.normalizeUsage({
+    windowDays: 30,
+    coverage: { status: 'complete', sessionsScanned: 12, windowCoveredDays: 30 },
+    bySkillName: { 'alpha-skill': { modelAttempts: 3, modelSucceeded: 2, modelFailed: 1, modelNotInvocableFailed: 1, manualInvocations: 4 } },
+    unknownNameCalls: [{ name: 'ghost', attempts: 2 }, { name: '', attempts: 9 }],
+  })
+  assert.equal(usage.loaded, true)
+  assert.equal(usage.windowDays, 30)
+  assert.equal(usage.coverage.unknown, false)
+  assert.equal(usage.unknownNameCalls.length, 1)
+  const row = exports.usageForSkill(usage, { name: 'alpha-skill' })
+  assert.equal(row.modelSucceeded, 2)
+  assert.equal(row.manualInvocations, 4)
+  assert.equal(row.attribution, 'name-level')
+  assert.equal(exports.usageForSkill(usage, { name: 'nope' }), null)
+  assert.equal(exports.usageForSkill(null, { name: 'alpha-skill' }), null)
+  const bar = exports.usageBarState({ status: 'ready', usage })
+  assert.equal(bar.status, 'ready')
+  assert.equal(bar.actionLabel, '重新统计')
+  assert.equal(bar.canRefresh, true)
+  assert.equal(bar.unknownCalls, 1)
+  assert.equal(exports.usageBarState({ status: 'idle', usage: null }).actionLabel, '分析近 30 天触发')
+  const unknown = exports.normalizeUsage({ coverage: { unknown: true } })
+  assert.equal(unknown.coverage.unknown, true)
+  assert.equal(exports.usageBarState({ status: 'ready', usage: unknown }).status, 'ready')
+  assert.match(exports.usageCoverageNote(null), /不读取聊天消息正文/)
+  assert.match(exports.usageCoverageNote(usage), /覆盖 30 天/)
+  const hashes = exports.buildExpectedHashes([
+    { id: 'a', fileSha256: 'a'.repeat(64) },
+    { id: 'b', fileSha256: 'sha-beta' },
+    { id: '', fileSha256: 'c'.repeat(64) },
+  ])
+  assert.deepEqual(Object.keys(hashes), ['a'])
+  assert.equal(exports.isProtectable({ canToggle: true, status: 'resident' }), true)
+  assert.equal(exports.isProtectable({ canToggle: true, status: 'shadowed' }), false)
+  assert.equal(exports.isProtectable({ canToggle: false, status: 'resident' }), false)
+  assert.equal(exports.isHibernatedFailed({ status: 'hibernated', name: 'alpha-skill' }, usage), true)
+  assert.equal(exports.isHibernatedFailed({ status: 'resident', name: 'alpha-skill' }, usage), false)
+  assert.equal(exports.userInvocableHint({ name: 'x', userInvocable: false }), '不支持 /x 手动唤起，休眠后在恢复前将彻底无法触发')
+  assert.equal(exports.userInvocableHint({ name: 'x' }), '')
+  assert.equal(exports.ruleKindText('slash'), '斜杠命令引用：休眠后模型调用 skill 工具会失败')
+  assert.equal(exports.ruleKindText('path'), '路径直引：规则可能走文件直读，触发计数会偏低')
+  assert.equal(exports.ruleKindText('mention'), '按名提及：弱证据，未必是真实触发')
+  const items = exports.evidenceItems({ name: 'alpha-skill', ruleRefs: [{ confidence: 'high' }], ageDays: 3 }, usage)
+  assert.ok(items.some((item) => item.kind === 'trigger'))
+  assert.ok(items.some((item) => item.kind === 'rules'))
+  assert.ok(items.some((item) => item.kind === 'age'))
+  const applied = exports.installResultMessage({ application: 'applied' })
+  assert.equal(applied.state, 'done')
+  assert.equal(applied.text, '已安装 dsh-plugin-slim，正在等待热合体；稍后刷新即可看到合体顶栏。')
+  assert.equal(exports.installResultMessage({ application: 'restart-required' }).state, 'done')
+  assert.equal(exports.installResultMessage({}).state, 'unknown')
+})
+
+test('T10-5 体检与静默刷新不触发 usage 请求，且零 window.confirm', async () => {
+  const fetchMock = createFetchMock({ report: makeReport({ version: '0.3.0' }) })
+  const mounted = mountPage({ mode: 'standalone', fetch: fetchMock, props: {} })
+  await settle(mounted.page)
+  assert.equal(fetchMock.calls.some((call) => String(call.url).includes('usage')), false)
+  clickNode(findButton(mounted.page.tree, '重新体检'))
+  await settle(mounted.page)
+  assert.equal(fetchMock.calls.some((call) => String(call.url).includes('usage')), false)
+  assert.equal(CLIENT_SOURCE.includes('window.confirm'), false)
+  mounted.page.unmount()
+})
+
+test('T10-6 方案 B 延迟加载板：120ms 内静默防闪，超过 120ms 显示翻牌加载板', async () => {
+  const fetchMock = () => new Promise(() => {})
+  const mounted = mountPage({ mode: 'standalone', fetch: fetchMock, props: {} })
+  const initialHold = findNodesByClass(mounted.page.tree, 'ss-loading-hold')
+  assert.equal(initialHold.length, 1, '120ms 内应处于防闪静默占位，不立刻闪出骨架')
+  assert.equal(initialHold[0].props['aria-busy'], 'true')
+  assert.equal(findNodesByClass(mounted.page.tree, 'ss-loadinghero').length, 0)
+  await new Promise((resolve) => setTimeout(resolve, 160))
+  await settle(mounted.page)
+  const tree = mounted.page.tree
+  const loading = findNodesByClass(tree, 'ss-loadinghero')
+  assert.equal(loading.length, 1, '超过 120ms 后显示翻牌加载板')
+  assert.equal(loading[0].props['aria-busy'], 'true')
+  const stage = findNodesByClass(tree, 'ss-flapstage')
+  assert.equal(stage.length, 1)
+  assert.match(String(stage[0].props['aria-label']), /正在加载：/)
+  assert.ok(findNodesByClass(tree, 'ss-flapnumber').length >= 1)
+  assert.ok(findNodesByClass(tree, 'ss-skeleton').length >= 3)
+  assert.ok(findNodesByClass(tree, 'ss-loadinglist').length >= 2)
+  mounted.page.unmount()
+})
+
+test('T10-7 无闪柔入场、版本号、官方徽章与触发情景（KPI 清晰直出不强行翻牌）', async () => {
+  const report = makeReport({
+    version: '0.3.0',
+    skills: [
+      makeSkill({ id: 'builtin-1', name: 'dsh-help', source: 'bundled', sourceGroup: 'builtin', sourceLabel: '官方内置技能', isOfficial: true, officialKind: 'builtin', canToggle: false, readOnlyReason: 'bundled', status: 'readonly', triggerScenario: 'DSH 官方内置技能（只读），常驻每轮目录：模型可自动触发，也可手动输入 /dsh-help 唤起。' }),
+      makeSkill({ id: 'plugin-1', name: 'auto-review', source: 'plugin', sourceGroup: 'plugin', ownerPlugin: '@deepseek-ai/dsh-experimental-auto-review', sourceLabel: '官方插件技能（@deepseek-ai/dsh-experimental-auto-review）', isOfficial: true, officialKind: 'plugin', canToggle: false, readOnlyReason: 'plugin-provided', status: 'readonly', triggerScenario: '官方插件（@deepseek-ai/dsh-experimental-auto-review）附带技能，停用对应插件可一并移除：模型可自动触发，也可手动输入 /auto-review 唤起。' }),
+    ],
+  })
+  const mounted = mountPage({ mode: 'standalone', fetch: createFetchMock({ report }), props: {} })
+  await settle(mounted.page)
+  const tree = mounted.page.tree
+  const hero = findNodesByClass(tree, 'ss-hero')[0]
+  assert.ok(hero, 'Hero 必须渲染')
+  assert.ok(nodeClasses(hero).includes('ss-reveal-enter'), '首次加载完成首帧即同步挂载柔入场类，零硬弹')
+  assert.equal(findNodesByClass(hero, 'ss-flapnumber').length, 0, 'KPI 数字直接清晰展示，不强行套翻牌')
+  assert.equal(findNodesByClass(hero, 'ss-statvalue').length, 3)
+  const versionNodes = findNodesByClass(tree, 'ss-selfversion')
+  assert.equal(versionNodes.length, 1)
+  assert.ok(textContent(versionNodes[0]).includes('v0.3.0'))
+  assert.equal(findNodesByClass(tree, 'ss-officialbadge').length, 2)
+  const allText = textContent(tree)
+  assert.ok(allText.includes('官方内置'))
+  assert.ok(allText.includes('官方插件'))
+  assert.ok(allText.includes('DSH 官方内置技能（只读）'))
+  assert.ok(allText.includes('@deepseek-ai/dsh-experimental-auto-review'))
+  mounted.page.unmount()
+
+  const noVersion = mountPage({ mode: 'standalone', fetch: createFetchMock({ report: makeReport() }), props: {} })
+  await settle(noVersion.page)
+  assert.equal(findNodesByClass(noVersion.page.tree, 'ss-selfversion').length, 0, '缺失 version 时绝不硬编码假版本')
+  noVersion.page.unmount()
+})
+
+test('T10-8 审查回归：样式拼接无非法逗号、sr-only 无障碍、fallbackTriggerScenario 休眠口径', () => {
+  assert.equal(CLIENT_SOURCE.includes('STYLE_TEXT.concat(EXTRA_STYLE)'), false, '禁止 String.concat(Array) 产生非法逗号')
+  assert.ok(CLIENT_SOURCE.includes("EXTRA_STYLE.join('\\n')"), 'EXTRA_STYLE 必须用换行拼接')
+  const { exports } = loadClientSandbox()
+  const builtinNoModel = exports.fallbackTriggerScenario({ name: 'sys-x', source: 'bundled', modelInvocable: false, userInvocable: true })
+  assert.match(builtinNoModel, /平时不占每轮目录/)
+  assert.doesNotMatch(builtinNoModel, /常驻每轮目录/)
+  const localNoStatusHibernated = exports.fallbackTriggerScenario({ name: 'local-x', source: 'user-dsh', modelInvocable: false, userInvocable: true })
+  assert.match(localNoStatusHibernated, /已常驻休眠/)
+  assert.doesNotMatch(localNoStatusHibernated, /常驻每轮目录/)
 })

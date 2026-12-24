@@ -21,7 +21,7 @@ function readLib(file) {
 test('package.json keeps the locked identity and package exports', () => {
   const pkg = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8'))
   assert.equal(pkg.name, 'dsh-skill-slim')
-  assert.equal(pkg.version, '0.2.0')
+  assert.equal(pkg.version, '0.3.0')
   assert.equal(pkg.type, 'module')
   assert.equal(pkg.main, './lib/index.js')
   assert.equal(pkg.exports['.'], './lib/index.js')
@@ -48,12 +48,15 @@ test('release hygiene: .npmrc and pnpm-lock.yaml keep the DSH peer tree out', ()
   assert.equal(lock.includes('@deepseek-ai'), false, 'pnpm-lock.yaml must not drag in @deepseek-ai peer packages')
 })
 
-test('manifest capabilities keep fs access and never request sessions:read', () => {
+test('manifest capabilities include sessions:read and no Agent tool SDK', () => {
   const pkg = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8'))
   assert.ok(pkg.dsh.capabilities.includes('fs:read'))
   assert.ok(pkg.dsh.capabilities.includes('fs:write'))
   assert.ok(pkg.dsh.capabilities.includes('network:ingress'))
-  assert.equal(pkg.dsh.capabilities.includes('sessions:read'), false)
+  assert.equal(pkg.dsh.capabilities.includes('sessions:read'), true)
+  assert.equal(JSON.stringify(pkg.description).includes('不读会话'), false)
+  assert.equal(JSON.stringify(pkg.description).includes('不读取会话事件流'), false)
+  assert.equal(JSON.stringify(pkg.description).includes('不会替你执行安装'), false)
   assert.equal(pkg.dependencies['@deepseek-ai/dsh-tools'], undefined)
   assert.equal(pkg.dependencies['@deepseek-ai/schemastery'], undefined)
   assert.equal(pkg.dependencies.zod, undefined)
@@ -73,8 +76,19 @@ test('the plugin registers 0 Agent tools and exposes the cordis entry contract',
     assert.equal(/\btypert\b/.test(content), false, file + ' imports typert')
     assert.equal(/ctx\.tools\b/.test(content), false, file + ' touches the tools service')
     assert.equal(/\bregisterTool\s*\(/.test(content), false, file + ' registers a tool')
-    assert.equal(/ctx\.sessionQuery\b/.test(content), false, file + ' touches sessionQuery')
-    assert.equal(/\b(listSessions|readSession)\s*\(/.test(content), false, file + ' reads session events')
+    if (file !== 'host.js' && file !== 'index.js') {
+      assert.equal(/sessionQuery/.test(content), false, file + ' must not mention sessionQuery outside host.js')
+      assert.equal(/\b(listSessions|readSession)\b/.test(content), false, file + ' must not read sessions outside host.js')
+    }
+    if (file === 'index.js') {
+      assert.ok(
+        content.includes("captureLiveService(ctx, 'sessionQuery', live)"),
+        'index.js must capture sessionQuery via captureLiveService',
+      )
+      const withoutCapture = content.split("captureLiveService(ctx, 'sessionQuery', live)").join('')
+      assert.equal(/sessionQuery/.test(withoutCapture), false, 'index.js may only mention sessionQuery in captureLiveService')
+      assert.equal(/\b(listSessions|readSession)\b/.test(content), false, 'index.js must never call session read APIs')
+    }
     assert.equal(/\bchild_process\b/.test(content), false, file + ' executes an external command')
     assert.equal(/fetch\s*\(\s*['"`]https?:/.test(content), false, file + ' requests an external URL')
     assert.equal(
@@ -87,11 +101,12 @@ test('the plugin registers 0 Agent tools and exposes the cordis entry contract',
   }
 })
 
-test('the host module never calls a session or usage API', () => {
+test('lib/host.js is the sole owner of sessionQuery / listSessions / readSession reads', () => {
   const host = readLib('host.js')
-  assert.equal(/tryGet\(ctx,\s*['"]sessionQuery['"]/.test(host), false, 'host.js must not resolve sessionQuery')
-  assert.equal(/ctx\.sessionQuery/.test(host), false, 'host.js must not touch sessionQuery')
-  assert.equal(/\b(listSessions|readSession)\s*\(/.test(host), false, 'host.js must not read session events')
+  assert.match(host, /export async function readSkillUsageEvents\(/)
+  assert.match(host, /listSessions/)
+  assert.match(host, /readSession/)
+  assert.equal(/ctx\.sessionQuery/.test(host), false, 'host.js reads sessionQuery through live/tryGet resolution only')
 })
 
 test('route paths and report schema constants are present in the backend', () => {
@@ -101,6 +116,10 @@ test('route paths and report schema constants are present in the backend', () =>
     '/api/skill-slim/toggle',
     '/api/skill-slim/batch-toggle',
     '/api/skill-slim/undo',
+    '/api/skill-slim/usage',
+    '/api/skill-slim/protect',
+    '/api/skill-slim/protect-reset',
+    '/api/skill-slim/install-sister',
   ]) {
     assert.ok(routes.includes(path), 'missing route ' + path)
   }

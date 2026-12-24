@@ -31,7 +31,7 @@ import { fileURLToPath } from 'node:url'
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const PROFILE = 'skill-smoke'
-const EXPECTED_PACK_FILES = 17
+const EXPECTED_PACK_FILES = 20
 const SERVER_START_TIMEOUT_MS = 90000
 const HMR_TIMEOUT_MS = 30000
 const COMMAND_TIMEOUT_MS = 300000

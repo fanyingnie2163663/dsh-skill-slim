@@ -4,7 +4,7 @@ import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { buildCheckupReport } from '../lib/checkup.js'
-import { collectExtraFiles, scanSkills } from '../lib/scanner.js'
+import { collectExtraFiles, registryRowToSkill, scanSkills } from '../lib/scanner.js'
 
 /** Write a directory-type skill with optional bundled files. */
 async function writeSkill(root, name, description, options = {}) {
@@ -495,4 +495,55 @@ test('custom preset registry rows stay complete and read-only unless the disk sc
   } finally {
     await rm(root, { recursive: true, force: true })
   }
+})
+
+test('registryRowToSkill classifies unknown asar rows as bundled and labels official plugins', () => {
+  const asarUnknown = registryRowToSkill({
+    name: 'asar-unknown',
+    source: 'mystery',
+    path: 'C:/resources/app.asar/skills/asar-unknown/SKILL.md',
+  })
+  assert.equal(asarUnknown.source, 'bundled')
+  assert.equal(asarUnknown.sourceGroup, 'builtin')
+  assert.equal(asarUnknown.readOnlyReason, 'bundled')
+  assert.equal(asarUnknown.sourceLabel, '官方内置技能')
+
+  const asarPlugin = registryRowToSkill({
+    name: 'asar-plugin',
+    source: 'plugin',
+    readOnlyReason: 'plugin-provided',
+    ownerPlugin: 'superpowers-dsh',
+    path: 'C:/resources/app.asar/skills/asar-plugin/SKILL.md',
+  })
+  assert.equal(asarPlugin.source, 'bundled')
+  assert.equal(asarPlugin.readOnlyReason, 'bundled')
+  assert.equal(asarPlugin.sourceLabel, '官方内置技能')
+
+  const asarRuntime = registryRowToSkill({
+    name: 'runtime-skill',
+    source: 'runtime',
+    path: 'C:/resources/app.asar/skills/runtime-skill/SKILL.md',
+  })
+  assert.equal(asarRuntime.source, 'runtime')
+  assert.equal(asarRuntime.readOnlyReason, 'runtime')
+
+  const official = registryRowToSkill({
+    name: 'official-plugin-skill',
+    source: 'plugin',
+    ownerPlugin: '@deepseek-ai/dsh-tools',
+    path: '/home/user/node_modules/@deepseek-ai/dsh-tools/SKILL.md',
+  })
+  assert.equal(official.source, 'plugin')
+  assert.equal(official.sourceGroup, 'plugin')
+  assert.equal(official.sourceLabel, '官方插件技能（@deepseek-ai/dsh-tools）')
+  assert.equal(official.canToggle, false)
+  assert.equal(official.readOnlyReason, 'plugin-provided')
+
+  const thirdParty = registryRowToSkill({
+    name: 'third-plugin-skill',
+    source: 'plugin',
+    ownerPlugin: 'superpowers-dsh',
+    path: '/home/user/node_modules/superpowers-dsh/SKILL.md',
+  })
+  assert.equal(thirdParty.sourceLabel, '插件附带技能（superpowers-dsh）')
 })

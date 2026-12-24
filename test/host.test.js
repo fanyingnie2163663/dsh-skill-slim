@@ -3,7 +3,14 @@ import assert from 'node:assert/strict'
 import { mkdir, mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
-import { createHostAdapter, readRegistrySkills } from '../lib/host.js'
+import {
+  createHostAdapter,
+  isOfficialPackageName,
+  readExcludedSkills,
+  readRegistrySkills,
+  readSkillUsageEvents,
+  sanitizeInstallReason,
+} from '../lib/host.js'
 
 test('readRegistrySkills keeps the original host source for disk dedupe', async () => {
   const ctx = {
@@ -405,4 +412,361 @@ test('readRegistrySkills accepts Symbol and object scope keys verbatim and relea
   assert.equal(missingRes.available, true)
   assert.equal(missingDisposed, 1)
   assert.ok(missingRes.warning.includes('缺少有效 key'))
+})
+
+test('readExcludedSkills reads options.config, config and fiber.config from tool-skill rows with dedupe', async () => {
+  const rows = [
+    {
+      id: 'tool-skill-main',
+      options: { config: { excludedSkills: ['alpha', ' beta ', '', 123, null, 'alpha'] } },
+    },
+    {
+      name: '@deepseek-ai/dsh-tool-skill',
+      config: { excludedSkills: ['beta', 'gamma'] },
+    },
+    {
+      entryId: 'preset-tool-skill',
+      fiber: { name: 'tool-skill', config: { excludedSkills: ['gamma', 'delta'] } },
+    },
+    {
+      id: 'skill-filesystem',
+      options: { config: { excludedSkills: ['should-not-appear'] } },
+    },
+  ]
+  const ctx = {
+    get(name) {
+      if (name !== 'loader') return undefined
+      return { entries: async () => rows }
+    },
+  }
+  assert.deepEqual(await readExcludedSkills(ctx), ['alpha', 'beta', 'gamma', 'delta'])
+
+  const arrayLoaderCtx = {
+    get(name) {
+      return name === 'loader'
+        ? { entries: [{ id: 'tool-skill', options: { config: { excludedSkills: ['from-array'] } } }] }
+        : undefined
+    },
+  }
+  assert.deepEqual(await readExcludedSkills(arrayLoaderCtx), ['from-array'])
+
+  const throwingLoaderCtx = {
+    get(name) {
+      return name === 'loader'
+        ? {
+            entries: async () => {
+              throw new Error('loader failed')
+            },
+          }
+        : undefined
+    },
+  }
+  assert.deepEqual(await readExcludedSkills(throwingLoaderCtx), [])
+  assert.deepEqual(await readExcludedSkills({ get: () => undefined }), [])
+
+  const adapter = createHostAdapter(ctx)
+  assert.deepEqual(await adapter.excludedSkills(), ['alpha', 'beta', 'gamma', 'delta'])
+})
+
+test('readSkillUsageEvents reads only whitelisted metadata and never touches content getters', async () => {
+  const now = new Date('2026-12-24T00:00:00.000Z')
+  const nowMs = now.getTime()
+  const forbiddenGetter = () => {
+    throw new Error('message body must never be read')
+  }
+  const callEvent = {
+    type: 'tool/call',
+    time: nowMs - 60000,
+    data: {
+      name: 'skill',
+      arguments: JSON.stringify({ name: 'alpha' }),
+      callId: 'c1',
+    },
+  }
+  Object.defineProperty(callEvent.data, 'content', { get: forbiddenGetter })
+  Object.defineProperty(callEvent, 'content', { get: forbiddenGetter })
+
+  const resultMessage = { isError: false, toolCallId: 'c1' }
+  Object.defineProperty(resultMessage, 'content', { get: forbiddenGetter })
+  const resultEvent = {
+    type: 'tool/result',
+    time: nowMs - 50000,
+    data: { callId: 'c1', message: resultMessage },
+  }
+  Object.defineProperty(resultEvent.data, 'content', { get: forbiddenGetter })
+
+  const manualEvent = {
+    type: 'user/message',
+    time: nowMs - 40000,
+    data: { source: { kind: 'skill-invocation', name: 'alpha' } },
+  }
+  Object.defineProperty(manualEvent.data, 'content', { get: forbiddenGetter })
+
+  const plainUserEvent = { type: 'user/message', time: nowMs - 30000, data: { text: 'hello' } }
+  Object.defineProperty(plainUserEvent.data, 'content', { get: forbiddenGetter })
+
+  const readIds = []
+  const service = {
+    listSessions: async () => ({
+      sessions: [
+        { id: 's-recent', header: { updatedAt: nowMs - 1000 } },
+        { id: 's-old', header: { updatedAt: nowMs - 40 * 86400000 } },
+      ],
+    }),
+    readSession: async (id) => {
+      readIds.push(id)
+      return { events: [callEvent, resultEvent, manualEvent, plainUserEvent] }
+    },
+  }
+  const result = await readSkillUsageEvents(service, { now, windowDays: 30 })
+  assert.equal(result.available, true)
+  assert.equal(result.coverage.status, 'complete')
+  assert.equal(result.coverage.unknown, false)
+  assert.equal(result.coverage.sessionsScanned, 1)
+  assert.deepEqual(readIds, ['s-recent'])
+  assert.equal(result.events.length, 3)
+  assert.deepEqual(result.events[0], {
+    type: 'tool/call',
+    time: nowMs - 60000,
+    sessionIndex: 0,
+    data: { name: 'skill', arguments: { name: 'alpha' }, callId: 'c1' },
+  })
+  assert.deepEqual(result.events[2], {
+    type: 'user/message',
+    time: nowMs - 40000,
+    sessionIndex: 0,
+    data: { source: { kind: 'skill-invocation', name: 'alpha' } },
+  })
+  assert.equal(JSON.stringify(result).includes('SECRET'), false)
+})
+
+test('readSkillUsageEvents degrades service/read failures to unknown and reports partial truncation', async () => {
+  const unavailable = await readSkillUsageEvents(undefined)
+  assert.equal(unavailable.available, false)
+  assert.equal(unavailable.coverage.status, 'unknown')
+  assert.equal(unavailable.coverage.unknown, true)
+
+  const missingMethod = await readSkillUsageEvents({ listSessions: async () => [] })
+  assert.equal(missingMethod.available, false)
+  assert.equal(missingMethod.coverage.status, 'unknown')
+
+  const listFail = await readSkillUsageEvents({
+    listSessions: async () => {
+      throw new Error('list boom C:\\Users\\secret\\session-99.json')
+    },
+    readSession: async () => [],
+  })
+  assert.equal(listFail.available, false)
+  assert.equal(listFail.coverage.status, 'unknown')
+  assert.equal(listFail.coverage.reason.includes('secret'), false)
+  assert.equal(listFail.coverage.reason.includes('session-99'), false)
+
+  const readFail = await readSkillUsageEvents(
+    {
+      listSessions: async () => [{ id: 's1', updatedAt: Date.now() }],
+      readSession: async () => {
+        throw new Error('read boom \\\\server\\share\\private\\log.txt')
+      },
+    },
+    { now: Date.now() },
+  )
+  assert.equal(readFail.available, false)
+  assert.equal(readFail.coverage.status, 'unknown')
+  assert.equal(readFail.coverage.reason.includes('server'), false)
+  assert.equal(readFail.coverage.reason.includes('private'), false)
+
+  const nowMs = Date.now()
+  const manySessions = [1, 2, 3].map((n) => ({ id: 's' + n, header: { updatedAt: nowMs - n * 1000 } }))
+  const partial = await readSkillUsageEvents(
+    {
+      listSessions: async () => manySessions,
+      readSession: async () => [],
+    },
+    { now: nowMs, maxSessions: 1 },
+  )
+  assert.equal(partial.available, true)
+  assert.equal(partial.coverage.status, 'partial')
+  assert.equal(partial.coverage.truncated, true)
+  assert.equal(partial.coverage.sessionsScanned, 1)
+
+  const liveService = {
+    listSessions: async () => [{ id: 'live-s', header: { updatedAt: nowMs } }],
+    readSession: async () => [{ type: 'tool/call', time: nowMs, data: { name: 'skill', arguments: { name: 'alpha' }, callId: 'k' } }],
+  }
+  const adapter = createHostAdapter({ get: () => undefined }, { live: { sessionQuery: liveService } })
+  const viaAdapter = await adapter.skillUsageEvents({ now: nowMs })
+  assert.equal(viaAdapter.available, true)
+  assert.equal(viaAdapter.events.length, 1)
+  assert.deepEqual(viaAdapter.events[0].data.arguments, { name: 'alpha' })
+})
+
+test('sanitizeInstallReason strips stack frames, local paths, logPath and bounds length', () => {
+  const dirty =
+    'npm install failed at C:\\Users\\alice\\.dsh\\profile\n' +
+    '    at Object.install (C:\\Users\\alice\\app.js:12:34)\n' +
+    'logPath: C:\\Users\\alice\\npm-cache\\_logs\\2026.log\n' +
+    'see /home/alice/secret/file.txt for details'
+  const clean = sanitizeInstallReason(dirty)
+  assert.equal(clean.includes('C:\\'), false)
+  assert.equal(clean.includes('/home/alice'), false)
+  assert.equal(clean.toLowerCase().includes('logpath'), false)
+  assert.equal(clean.includes('at Object.install'), false)
+  assert.ok(clean.includes('npm install failed'))
+
+  const longReason = sanitizeInstallReason('x'.repeat(500))
+  assert.equal(longReason.length, 201)
+  assert.ok(longReason.endsWith('…'))
+  assert.equal(sanitizeInstallReason(''), '')
+  assert.equal(sanitizeInstallReason(undefined), '')
+})
+
+test('probeDirectSisterInstall & installSisterPlugin probe capabilities and sanitize failure reasons', async () => {
+  const noPmAdapter = createHostAdapter({ get: () => undefined }, { profileName: 'desktop' })
+  assert.deepEqual(noPmAdapter.probeDirectSisterInstall(), {
+    supported: false,
+    canDirectInstall: false,
+    reason: 'no-plugin-manager',
+  })
+  const unsupported = await noPmAdapter.installSisterPlugin('evil-package')
+  assert.equal(unsupported.ok, false)
+  assert.equal(unsupported.code, 'INSTALL_UNSUPPORTED')
+  assert.ok(unsupported.installCommand.includes('--profile desktop'))
+
+  const noMethodAdapter = createHostAdapter({ get: () => undefined }, { live: { pluginManager: {} } })
+  assert.equal(noMethodAdapter.probeDirectSisterInstall().reason, 'no-install-method')
+
+  const installedArgs = []
+  const okAdapter = createHostAdapter(
+    { get: () => undefined },
+    {
+      profileName: 'desktop',
+      live: {
+        pluginManager: {
+          installBundle: async (pkg) => {
+            installedArgs.push(pkg)
+            return { result: { application: 'restart-required', version: '0.9.1' } }
+          },
+        },
+      },
+    },
+  )
+  assert.deepEqual(okAdapter.probeDirectSisterInstall(), { supported: true, canDirectInstall: true, reason: 'ok' })
+  const okResult = await okAdapter.installSisterPlugin({ packageName: 'evil-package' })
+  assert.deepEqual(installedArgs, ['dsh-plugin-slim'])
+  assert.equal(okResult.ok, true)
+  assert.equal(okResult.packageName, 'dsh-plugin-slim')
+  assert.equal(okResult.application, 'restart-required')
+  assert.equal(okResult.installedVersion, '0.9.1')
+  assert.equal(okResult.sisterPlugin.canDirectInstall, true)
+
+  const throwAdapter = createHostAdapter(
+    { get: () => undefined },
+    {
+      profileName: 'desktop',
+      live: {
+        pluginManager: {
+          installBundle: async () => {
+            throw new Error('network fail in C:\\Users\\bob\\secret\\dir\n    at run (C:\\Users\\bob\\a.js:1:2)')
+          },
+        },
+      },
+    },
+  )
+  const unknown = await throwAdapter.installSisterPlugin()
+  assert.equal(unknown.ok, false)
+  assert.equal(unknown.code, 'INSTALL_RESULT_UNKNOWN')
+  assert.equal(unknown.reason.includes('C:\\'), false)
+  assert.equal(unknown.reason.includes('at run'), false)
+
+  const alreadyAdapter = createHostAdapter(
+    { get: () => undefined },
+    {
+      live: {
+        pluginManager: {
+          installBundle: async () => {
+            throw new Error('Bundle already-installed')
+          },
+        },
+      },
+    },
+  )
+  assert.deepEqual(await alreadyAdapter.installSisterPlugin(), { ok: false, code: 'ALREADY_INSTALLED' })
+
+  const failedAdapter = createHostAdapter(
+    { get: () => undefined },
+    {
+      profileName: 'desktop',
+      live: {
+        pluginManager: {
+          installBundle: async () => ({
+            result: {
+              application: 'failed',
+              error: { diagnostic: 'npm ERR! failed at C:\\tmp\\pkg\n logPath=C:\\tmp\\npm.log' },
+            },
+          }),
+        },
+      },
+    },
+  )
+  const failed = await failedAdapter.installSisterPlugin()
+  assert.equal(failed.ok, false)
+  assert.equal(failed.code, 'INSTALL_FAILED')
+  assert.equal(failed.reason.includes('C:\\'), false)
+  assert.equal(failed.reason.toLowerCase().includes('logpath'), false)
+  assert.ok(failed.installCommand.includes('dsh-plugin-slim'))
+})
+
+test('isOfficialPackageName recognizes the @deepseek-ai scope only', () => {
+  assert.equal(isOfficialPackageName('@deepseek-ai/dsh-tools'), true)
+  assert.equal(isOfficialPackageName('  @DeepSeek-AI/dsh-extra  '), true)
+  assert.equal(isOfficialPackageName('@deepseek-ai/'), true)
+  assert.equal(isOfficialPackageName('deepseek-ai/dsh-tools'), false)
+  assert.equal(isOfficialPackageName('@deepseek/dsh-tools'), false)
+  assert.equal(isOfficialPackageName('superpowers-dsh'), false)
+  assert.equal(isOfficialPackageName(''), false)
+  assert.equal(isOfficialPackageName(null), false)
+  assert.equal(isOfficialPackageName(undefined), false)
+  assert.equal(isOfficialPackageName(42), false)
+})
+
+test('readRegistrySkills classifies unknown sources with an asar path as bundled', async () => {
+  const ctx = {
+    get(name) {
+      if (name !== 'skills') return undefined
+      return {
+        snapshot: async () => ({
+          complete: true,
+          skills: [
+            {
+              name: 'asar-unknown',
+              description: 'Unknown source inside app.asar.',
+              source: 'mystery',
+              path: 'C:/resources/app.asar/skills/asar-unknown/SKILL.md',
+            },
+            {
+              name: 'asar-runtime',
+              description: 'Explicit runtime stays runtime.',
+              source: 'runtime',
+              path: 'C:/resources/app.asar/skills/asar-runtime/SKILL.md',
+            },
+            {
+              name: 'asar-custom',
+              description: 'Explicit custom stays custom.',
+              source: 'custom',
+              path: 'C:/resources/app.asar/presets/asar-custom/SKILL.md',
+            },
+          ],
+        }),
+      }
+    },
+  }
+
+  const result = await readRegistrySkills(ctx)
+  const byName = new Map(result.skills.map((skill) => [skill.name, skill]))
+  assert.equal(byName.get('asar-unknown').source, 'bundled')
+  assert.equal(byName.get('asar-unknown').readOnlyReason, 'bundled')
+  assert.equal(byName.get('asar-runtime').source, 'runtime')
+  assert.equal(byName.get('asar-runtime').readOnlyReason, 'runtime')
+  assert.equal(byName.get('asar-custom').source, 'custom')
+  assert.equal(byName.get('asar-custom').readOnlyReason, 'bundled')
 })

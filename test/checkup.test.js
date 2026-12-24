@@ -292,3 +292,221 @@ test('buildCheckupReport clean workspace has zero diagnostics and empty row mark
     assert.equal(row.triggerLostByTruncation, false)
   }
 })
+
+test('excludedByHost rows have status excluded, zero resident tokens and summary.excludedSkills count', () => {
+  const resident = makeSkill({ id: 'user-dsh::resident', name: 'resident', description: 'Resident description.' })
+  const excluded1 = makeSkill({
+    id: 'user-dsh::ex-1',
+    name: 'ex-1',
+    excludedByHost: true,
+    modelInvocable: true,
+    description: 'Excluded description one.',
+  })
+  const excluded2 = makeSkill({
+    id: 'user-dsh::ex-2',
+    name: 'ex-2',
+    excludedByHost: true,
+    modelInvocable: false,
+    description: 'Excluded description two.',
+  })
+
+  const baseline = buildCheckupReport({ skills: [resident], now: '2026-12-24T00:00:00.000Z' })
+  const report = buildCheckupReport({
+    skills: [resident, excluded1, excluded2],
+    now: '2026-12-24T00:00:00.000Z',
+  })
+
+  assert.equal(report.summary.excludedSkills, 2)
+  assert.equal(baseline.summary.excludedSkills, 0)
+  assert.equal(report.summary.totalSkills, 3)
+  assert.equal(report.summary.totalResidentTokens, baseline.summary.totalResidentTokens)
+  assert.equal(report.summary.totalResidentChars, baseline.summary.totalResidentChars)
+
+  for (const id of ['user-dsh::ex-1', 'user-dsh::ex-2']) {
+    const row = report.skills.find((item) => item.id === id)
+    assert.equal(row.status, 'excluded')
+    assert.equal(row.excludedByHost, true)
+    assert.equal(row.footprint.residentTokens, 0)
+    assert.equal(row.footprint.residentChars, 0)
+    assert.ok(row.footprint.potentialResidentTokens > 0)
+  }
+  const residentRow = report.skills.find((item) => item.id === 'user-dsh::resident')
+  assert.equal(residentRow.status, 'resident')
+  assert.ok(residentRow.footprint.residentTokens > 0)
+})
+
+test('buildCheckupReport exposes normalized top-level protection and ruleScan blocks', () => {
+  const defaulted = buildCheckupReport({ skills: [], now: '2026-12-24T00:00:00.000Z' })
+  assert.deepEqual(defaulted.protection, { available: false, corrupted: false, count: 0, error: null })
+  assert.deepEqual(defaulted.ruleScan.scannedFiles, [])
+  assert.deepEqual(defaulted.ruleScan.skipped, [])
+  assert.equal(defaulted.ruleScan.incomplete, false)
+  assert.equal(typeof defaulted.ruleScan.scopeLabel, 'string')
+
+  const report = buildCheckupReport({
+    skills: [],
+    protection: { available: true, corrupted: false, count: 3.9, error: '' },
+    ruleScan: {
+      scannedFiles: ['AGENTS.md', ' AGENTS.md ', '', '~/.dsh/AGENTS.md', 42],
+      skipped: [
+        { path: 'sub/CLAUDE.md', reason: '超过 1 MiB 大小上限' },
+        { path: '', reason: 'x' },
+        { path: 'bad.md' },
+      ],
+      incomplete: true,
+      scopeLabel: '',
+    },
+    now: '2026-12-24T00:00:00.000Z',
+  })
+  assert.deepEqual(report.protection, { available: true, corrupted: false, count: 3, error: null })
+  assert.deepEqual(report.ruleScan.scannedFiles, ['AGENTS.md', '~/.dsh/AGENTS.md'])
+  assert.deepEqual(report.ruleScan.skipped, [{ path: 'sub/CLAUDE.md', reason: '超过 1 MiB 大小上限' }])
+  assert.equal(report.ruleScan.incomplete, true)
+  assert.equal(report.ruleScan.scopeLabel, defaulted.ruleScan.scopeLabel)
+
+  const corrupt = buildCheckupReport({
+    skills: [],
+    protection: { available: false, corrupted: true, count: -5, error: 'JSON 解析失败' },
+    now: '2026-12-24T00:00:00.000Z',
+  })
+  assert.deepEqual(corrupt.protection, {
+    available: false,
+    corrupted: true,
+    count: 0,
+    error: 'JSON 解析失败',
+  })
+})
+
+test('buildCheckupReport passes version through and defaults to null', () => {
+  const report = buildCheckupReport({ skills: [], version: ' 0.3.0 ', now: '2026-12-24T00:00:00.000Z' })
+  assert.equal(report.version, '0.3.0')
+  assert.equal(buildCheckupReport({ skills: [], now: '2026-12-24T00:00:00.000Z' }).version, null)
+  assert.equal(buildCheckupReport({ skills: [], version: '   ' }).version, null)
+  assert.equal(buildCheckupReport({ skills: [], version: 42 }).version, null)
+})
+
+test('buildSkillRow marks official builtin and plugin skills and emits triggerScenario', () => {
+  const builtin = buildSkillRow(
+    makeSkill({
+      id: 'bundled::office',
+      name: 'office',
+      source: 'bundled',
+      sourceLabel: '官方内置技能',
+      sourceGroup: 'builtin',
+      canToggle: false,
+      readOnlyReason: 'bundled',
+      path: 'C:/resources/app.asar/skills/office/SKILL.md',
+    }),
+  )
+  assert.equal(builtin.isOfficial, true)
+  assert.equal(builtin.officialKind, 'builtin')
+  assert.ok(builtin.triggerScenario.includes('DSH 官方内置技能'))
+  assert.ok(builtin.triggerScenario.includes('/office'))
+
+  const asarOnly = buildSkillRow(
+    makeSkill({ name: 'preset', path: '/bundled/app.asar/skills/preset/SKILL.md', canToggle: false, readOnlyReason: null }),
+  )
+  assert.equal(asarOnly.isOfficial, true)
+  assert.equal(asarOnly.officialKind, 'builtin')
+
+  const officialPlugin = buildSkillRow(
+    makeSkill({
+      id: 'plugin::doc',
+      name: 'doc',
+      source: 'plugin',
+      sourceLabel: '官方插件技能（@deepseek-ai/dsh-doc）',
+      sourceGroup: 'plugin',
+      provider: '@deepseek-ai/dsh-doc',
+      ownerPlugin: '@deepseek-ai/dsh-doc',
+      path: '/node_modules/@deepseek-ai/dsh-doc/SKILL.md',
+      canToggle: false,
+      readOnlyReason: 'plugin-provided',
+    }),
+  )
+  assert.equal(officialPlugin.isOfficial, true)
+  assert.equal(officialPlugin.officialKind, 'plugin')
+  assert.ok(officialPlugin.triggerScenario.includes('官方插件（@deepseek-ai/dsh-doc）附带技能'))
+
+  const providerOfficial = buildSkillRow(
+    makeSkill({
+      name: 'provider-official',
+      source: 'plugin',
+      provider: ' @DeepSeek-AI/dsh-extra ',
+      ownerPlugin: null,
+      canToggle: false,
+      readOnlyReason: 'plugin-provided',
+    }),
+  )
+  assert.equal(providerOfficial.isOfficial, true)
+  assert.equal(providerOfficial.officialKind, 'plugin')
+  assert.ok(providerOfficial.triggerScenario.includes('@DeepSeek-AI/dsh-extra'))
+
+  const thirdPlugin = buildSkillRow(
+    makeSkill({
+      id: 'plugin::third',
+      name: 'third',
+      source: 'plugin',
+      sourceLabel: '插件附带技能（superpowers-dsh）',
+      sourceGroup: 'plugin',
+      provider: 'superpowers-dsh',
+      ownerPlugin: 'superpowers-dsh',
+      canToggle: false,
+      readOnlyReason: 'plugin-provided',
+    }),
+  )
+  assert.equal(thirdPlugin.isOfficial, false)
+  assert.equal(thirdPlugin.officialKind, null)
+  assert.ok(thirdPlugin.triggerScenario.includes('插件（superpowers-dsh）附带技能'))
+
+  const local = buildSkillRow(
+    makeSkill({
+      ruleRefs: [{ kind: 'slash', confidence: 'high', scope: 'global', displayPath: '~/.dsh/AGENTS.md', line: 4 }],
+    }),
+  )
+  assert.equal(local.isOfficial, false)
+  assert.equal(local.officialKind, null)
+  assert.ok(local.triggerScenario.includes('本地常驻'))
+  assert.ok(local.triggerScenario.includes('已被官方规则文件引用（1 处）'))
+})
+
+test('buildSkillRow exposes normalized ruleRefs, ageDays and protected fields', () => {
+  const refs = [
+    { kind: 'slash', confidence: 'high', scope: 'global', displayPath: '~/.dsh/AGENTS.md', line: 4 },
+    { kind: 'path', confidence: 'high', scope: 'current-workspace', displayPath: 'AGENTS.md', line: '9' },
+    { kind: 'weird', confidence: 'high', scope: 'global', displayPath: 'a.md', line: 1 },
+    { kind: 'name', confidence: 'low', scope: 'global', displayPath: 'a.md', line: 1 },
+    { kind: 'name', confidence: 'weak', scope: 'other', displayPath: 'a.md', line: 1 },
+    { kind: 'name', confidence: 'weak', scope: 'global', displayPath: '', line: 1 },
+    { kind: 'name', confidence: 'weak', scope: 'global', displayPath: 'a.md', line: 0 },
+    null,
+    ...Array.from({ length: 25 }, (_, i) => ({
+      kind: 'name',
+      confidence: 'weak',
+      scope: 'global',
+      displayPath: 'AGENTS.md',
+      line: i + 10,
+    })),
+  ]
+  const row = buildSkillRow(makeSkill({ ruleRefs: refs, ageDays: 12.8, protected: true }))
+  assert.deepEqual(row.ruleRefs[0], {
+    kind: 'slash',
+    confidence: 'high',
+    scope: 'global',
+    displayPath: '~/.dsh/AGENTS.md',
+    line: 4,
+  })
+  assert.equal(row.ruleRefs.some((ref) => ref.displayPath === 'AGENTS.md' && ref.line === 9), false)
+  assert.equal(row.ruleRefs.length, 20)
+  for (const ref of row.ruleRefs) {
+    assert.deepEqual(Object.keys(ref).sort(), ['confidence', 'displayPath', 'kind', 'line', 'scope'])
+  }
+  assert.equal(row.ageDays, 12)
+  assert.equal(row.protected, true)
+
+  const defaults = buildSkillRow(makeSkill({ ageDays: -1, ruleRefs: 'bad', protected: false }))
+  assert.equal(defaults.ageDays, null)
+  assert.deepEqual(defaults.ruleRefs, [])
+  assert.equal(defaults.protected, false)
+  assert.equal(buildSkillRow(makeSkill({})).protected, false)
+  assert.equal(buildSkillRow(makeSkill({ ageDays: Number.NaN })).ageDays, null)
+})

@@ -173,7 +173,7 @@
 - [x] **Skill 描述重合 / 抢触发诊断**（`lib/overlap.js` 三层检测 + `client.js` 按需折叠诊断面板与抽屉跨技能对比）；
 - [x] **常驻大头与 500 字截断丢触发词诊断**（`lib/diagnostics.js` Top 5 占比 + 截断后半段触发词检测 + 420–500 字近限提示）；
 - [x] **同名遮蔽与跨作用域覆盖链**（`shadowChains[]` + `fileSha256` 三态内容比对）；
-- [ ] **30 天技能触发频次**（前提：DSH 0.3 后续提供可验证的技能调用日志；取不到严格标 `unknown`，绝不造假）。
+- [x] **30 天可观测技能触发记录 + 官方规则静态引用 + 保护锁 fail-closed + 对称一键安装 + 成品门面（`v0.3.0` 已本地完成并过双 Pro 审计、真机冒烟与 760px 实渲染验收，待用户拍板发版，2026-12-24）**。
 
 ---
 
@@ -186,3 +186,4 @@
 | 2026-12-21 | M3-a & M3-b 收口完成：`dsh-plugin-slim` 落地 `plugin-slim.tabs` 宿主壳与方案 A 切换器；`dsh-skill-slim` 接入协议 v1.1 并协同修完 Track C 审计 P1-1（写盘 `busy` 竞态）与 6 项 P2；两仓单测全绿（`plugin-slim` 592/592、`skill-slim` 104 项 0 失败）、760px 定高浏览器 7 项实测通过，过程文档均已归档至 `docs/archive/` |
 | 2026-12-22 | M3-c 隔离真机 5 矩阵收口完成：新增隔离双装脚本 `scripts/smoke-combo.mjs`（不打入 npm 包），实跑真实 DSH `0.3.0-rc.4` 5/5 矩阵 62/62 项全通过，并在真实 DSH 0.3 Web 宿主 + 浏览器中完成 5 种装卸顺序实渲染验收（含免重启免刷新热卸载 `dsh-plugin-slim` 自动恢复独立 `轻装 · 技能` 侧栏、联合体检严格各 1 次请求、0 控制台报错） |
 | 2026-12-24 | M5（P1 深度体检）收口并发布 `v0.2.0`：新增 `lib/overlap.js`（三层触发/描述重合检测）与 `lib/diagnostics.js`（常驻大头 Top 5、超 500 字截断丢触发词、同名遮蔽链与三态内容比对），前端新增按需折叠诊断面板（0 异常零占位、绝不自动勾选）与抽屉对比切换；过双线跨厂只读审计（4 P1 + 6 P2 全修）、137 项单测全绿、760px 浏览器实渲染 0 报错、隔离 DSH `0.3.0-rc.4` 单装 27/27 与双装 62/62 全通过；过程文档已归档至 `docs/archive/` |
+| 2026-12-24 | P2（`v0.3.0` 基础骨架一步到位）本地收口待拍板：落地正交四事实模型（独立按需 `GET /api/skill-slim/usage` + `lib/rules.js` 官方规则静态引用 + `lib/protection.js` fail-closed 保护锁 + `excludedSkills` 归零 + `ageDays`）、对称单包一键安装 `dsh-plugin-slim`、存量 `userInvocable: false` 文案与批量 `expectedHashes` 补洞；通过 Kimi K3.1 Pro + MiniMax-M4 双 Pro 跨厂只读审计并清零全部 P0/P1/P2，188 项单测全绿、隔离 DSH `0.3.0-rc.4` 单装 27/27 与双装 5 矩阵 62/62 全通过、760px 真实浏览器 6 大场景 0 报错实渲染验收通过；拍齐 6 张脱敏 `assets/readme/*.png` 成品图并升级 `README.md` 旗舰门面 |

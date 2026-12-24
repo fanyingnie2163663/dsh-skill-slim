@@ -1,8 +1,8 @@
 {
   "name": "dsh-skill-slim",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "packageManager": "pnpm@9.15.9",
-  "description": "轻装 · 技能（Skill Slim）：纯静态盘点 DSH 技能的每轮常驻开销与按需正文体积，解读用途与特点，支持本地技能免重启一键常驻休眠与随时撤销，0 Agent 工具、不读会话正文。",
+  "description": "轻装 · 技能（Skill Slim）：盘点 DSH 技能的常驻目录与按需正文双体积、官方规则引用与近 30 天可观测触发记录，支持本地技能保护锁、免重启一键常驻休眠与随时撤销，0 Agent 工具、不读聊天正文。",
   "license": "MIT",
   "author": "fanyingnie",
   "type": "module",
@@ -72,7 +72,8 @@
     "capabilities": [
       "fs:read",
       "fs:write",
-      "network:ingress"
+      "network:ingress",
+      "sessions:read"
     ],
     "labels": []
   }

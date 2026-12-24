@@ -4,7 +4,7 @@
 > **当前活路线图与嵌入协议 v1**：见 [docs/ROADMAP.md](./ROADMAP.md)（已落盘 M1 摸底结论、一步到位工作台 + 主题色区分与 M2–M5 里程碑）。
 > 历史立项交接见 `docs/archive/CONTROL_TOWER_HANDOFF_2026-12-08.md`，原始规格见 `docs/HANDOFF_SPEC.md`（注意：原规格基于 DSH `0.2.2-rc.5`，DSH `0.3.x` 差异以本文件与 `docs/ROADMAP.md` 实测为准）。
 
-最后更新：2026-12-24
+最后更新：2026-12-25
 
 ---
 
@@ -25,12 +25,12 @@
 
 | 项 | 现状 |
 |---|---|
-| 单测门禁 | `npm run verify` exit 0：28 文件语法通过、禁用模式 0 命中、**137 项单测（135 通过 / 0 失败 / 2 因 Windows 符号链接权限跳过）**，含 `test/overlap.test.js`、`test/diagnostics.test.js`、`test/packaging.test.js` 与 `test/client.test.js`（M3/M4/M5 回归全覆盖） |
-| 真机冒烟 | 单仓 `scripts/smoke-dsh.mjs`（27/27）+ 双装 5 矩阵 `scripts/smoke-combo.mjs`（**5/5 矩阵、62/62 项全通过**）均在隔离 `$DSH_HOME` 下实测 DSH `0.3.0-rc.4` 通过；真实浏览器 760px 定高浅宽/深窄/`clean` 零占位/`merged` 合体态 M5 深度体检实渲染验收通过（0 控制台报错） |
-| 宿主契约 | 后端已完成 DSH `0.3.0-rc.4` 适配与 **M5 深度体检引擎**（`lib/overlap.js` 三层重合检测 + `lib/diagnostics.js` 常驻大头/截断丢触发词/同名遮蔽链，`report.diagnostics` 完全向后兼容）；前端已完成 M2、M3-b 协议 v1.1、M4 方案 A 推荐卡与 **M5 按需折叠深度诊断面板**（通过双线跨厂只读审计并修完 4 项 P1 / 6 项 P2） |
-| 打包清单 | `npm pack --dry-run` 精确 17 个文件（`0.2.0`，新增 `lib/overlap.js` 与 `lib/diagnostics.js`；`scripts/`、`docs/`、`.npmrc` 与 `test/` 均不打入） |
-| Git 与远端 | 已推送 `origin/master`（`https://github.com/fanyingnie2163663/dsh-skill-slim`），历史任务单与回执均已归档至 `docs/archive/` |
-| 已实现核心 | 双通道扫描、八档来源优先级、同名遮蔽链（含 SHA-256 三态内容比对）、三层触发/描述重合检测、常驻大头与 500 字截断丢触发词体检、只读标注、双体积账（常驻目录 vs 按需正文）、手术式改写 `disable-model-invocation`（原子写 + 哈希乐观锁 + 快照撤销）、合体 + 独立双模式前端 |
+| 单测门禁 | `npm run verify` exit 0：34 文件语法通过、15 发布文件禁用模式 0 命中、**185 项单测（183 通过 / 0 失败 / 2 因 Windows 符号链接权限跳过）**，新增 `test/usage.test.js`（含抛错 `content` getter 防正文读取实证）、`test/rules.test.js`、`test/protection.test.js`，全覆盖 8 条路由、翻牌加载、版本号、官方识别与触发情景 |
+| 真机冒烟 | 单仓 `scripts/smoke-dsh.mjs`（27/27）+ 双装 5 矩阵 `scripts/smoke-combo.mjs`（**5/5 矩阵、62/62 项全通过**）均在隔离 `$DSH_HOME` 下实测 DSH `0.3.0-rc.4` 通过；真实浏览器 760px 定高全场景（含 `loading` 翻牌加载板、`replay=1` 落位静止、`standard` / `merged` / `uninstalled` / `protection-corrupt` / `usage-unknown` / `clean`）实渲染验收通过（0 控制台报错） |
+| 宿主契约 | 后端已完成 DSH `0.3.0-rc.4` 适配、M5 深度体检引擎与 **v0.3.0 正交四事实基础骨架**（独立按需 `GET /api/skill-slim/usage`、`lib/rules.js` 官方规则静态引用、`lib/protection.js` fail-closed 保护锁、`excludedSkills` 排除归零、对称单包 `install-sister`、`batch-toggle` 精确 `expectedHashes` 乐观锁、`report.version` 实时版本号、`isOfficial`/`officialKind` 官方技能识别、`buildTriggerScenario` 结构化触发情景）；前端已完成 760px 克制工作台、Split-Flap 翻牌加载板与 KPI 落位翻牌 + 柔入场、独立/合体版本号、官方徽章与触发情景展示、按需用量条、保护锁、损坏自救、一键安装内联确认；全部多轮跨厂只读审计 P0/P1/P2 已清零 |
+| 打包清单 | `npm pack --dry-run` 精确 20 个文件（`0.3.0`，较 `0.2.0` 新增 `lib/usage.js`、`lib/rules.js`、`lib/protection.js`；`assets/`、`scripts/`、`docs/`、`.npmrc` 与 `test/` 均不打入，README 截图通过 GitHub raw 链接引用） |
+| Git 与远端 | 已协同发布 `dsh-skill-slim@0.3.0`（`origin/master` + tag `v0.3.0` + npm + GitHub Release）与姊妹插件 `dsh-plugin-slim@0.5.1`（合体双行顶栏 + 方案 1 常驻慢速双色边缘流光切换器，625/625 单测全绿）；根目录临时包 `dsh-skill-slim-0.3.0.tgz` 已清理 |
+| 已实现核心 | 双通道扫描、八档来源优先级、宿主 `excludedSkills` 排除归零、同名遮蔽链、三层重合检测、常驻大头与 500 字截断丢触发词、独立按需 30 天结构化触发统计（不读正文，含 `SKILL_NOT_MODEL_INVOCABLE` 休眠后尝试提醒）、官方规则静态引用（不回传原文）、真实路径指纹保护锁（fail-closed）、手术式可逆休眠与快照撤销、合体协议 v1.1 + 对称单装一键安装 |
 
 ---
 
@@ -48,7 +48,7 @@
   5. **bundled / runtime 技能无 `path`**：如 `computer-use`（0.3 rc.3 起运行时注册）、`office`、`official-plugins` 等没有 `path`，必须诚实标为只读、不可休眠。
   6. **`sessionSkillCatalog.list({ sessionId })` 仅返回 `isUserInvocable`**：会漏掉 `official-plugins`、`personalized-pages` 等仅模型可见技能，不能替代 `ctx.skills` 做常驻账本。
 
-> 详细探针记录见姊妹仓：`F:\工作区\dsh-plugin-slim\docs\给指挥塔的回执-DSH0.3技能枚举接口验证-2026-12-20.md`。
+> 详细探针记录见姊妹仓：`F:\工作区\dsh-plugin-slim\docs\archive\给指挥塔的回执-DSH0.3技能枚举接口验证-2026-12-20.md`。
 
 ---
 
@@ -74,7 +74,7 @@
    - **已发布**：提交 `bbc083a`、推送 `origin/master` + tag `v0.1.0`、添加 `dsh-plugin` 等 GitHub topics、npm 发布 `dsh-skill-slim@0.1.0`（精确 15 文件，83.9 kB，shasum `c4ccaa46100c67b577d41e57b0f7fd98f10b1230`）、创建 GitHub Release `v0.1.0`；`dsh-plugin-slim@0.5.0` 已同步发布（提交 `8a755d4`）；
    - **双市场收录状态**：
      - `awesome-dsh-plugin`：✅ **已合并收录（2026-12-23）**，PR #25608（https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/pull/25608）→ `data/plugins/fanyingnie2163663__dsh-skill-slim.yml`；
-     - dshopen（`polang233/dsh-plugin-index`）：⏳ 排队待审中，Issue #1247（https://github.com/polang233/dsh-plugin-index/issues/1247）。
+     - dshopen（`polang233/dsh-plugin-index`）：✅ **已正式收录（2026-12-24）**，Issue #1247（https://github.com/polang233/dsh-plugin-index/issues/1247）已由维护者关闭完成，入库提交 `a4a8215`（已按 `0.2.0` 完成 `static-security` 审查；暂未配市场预览图，后续按需在 `assets/readme/` 补截图即可）。
 
 ### 阶段 P1（M5）：顺着 `plugin-slim` 思路做深（✅ 已完成并发布 `v0.2.0`，2026-12-24）
 - **三层触发/描述重合检测**（`lib/overlap.js`）：触发短句碰撞 + 10 域双语指纹（含 CJK-ASCII 空格折叠与负向排除）+ 平滑 IDF 余弦相似度，保守去重可省 tokens，绝不自动勾选；
@@ -83,8 +83,11 @@
 - **前端按需折叠诊断面板 + 抽屉联动**（`client.js`）：0 异常严格零占位，支持子 Tab 键盘切换、单组聚焦筛选与抽屉跨技能对比；过程规格与回执已归档至 `docs/archive/`。
 - **待用户后续统一目视验收**：真实 DSH Desktop Electron 客户端窗口内加载 `v0.2.0` 核验真实多技能重合与遮蔽链展示。
 
-### 阶段 P2：吃灰闭环（视 DSH 0.3 会话/调用日志能力而定）
-- 若宿主提供可验证的技能触发记录，再引入 30 天触发频次统计（对标 `usage.js`）；取不到时严格标 `unknown`，绝不造假数据。
+### 阶段 P2（v0.3.0 基础骨架一步到位）：✅ **已协同 `dsh-plugin-slim@0.5.1` 正式发布（2026-12-25）**
+- **正交四事实触发画像**：独立按需端点 `GET /api/skill-slim/usage`（60s 缓存 + single-flight，零污染 `report` 热路径，抛错 `content` getter 实证不读聊天正文）+ 官方 `AGENTS.md`/`CLAUDE.md` 静态规则引用（`lib/rules.js`，绝不回传规则原文）+ 本机文件年龄防新技能误判 + 休眠后模型调用 `SKILL_NOT_MODEL_INVOCABLE` 强提醒与一键恢复 + 宿主 `excludedSkills` 准确归零；
+- **本地技能保护锁（fail-closed）**：`lib/protection.js` 真实路径指纹存 `<dataRoot>/protected.json`，后端拦截休眠与冲突撤销（`409 PROTECTED_SKILL`），损坏或权限错 `503 PROTECTION_UNAVAILABLE` + 备份重置自救；
+- **对称一键安装 + 存量补洞 + 成品门面**：复刻插件版硬编码 `dsh-plugin-slim` 一键安装（零新增 capability、错误脱敏、旧宿主回退复制）、补齐 `batch-toggle` 精确 `expectedHashes` 乐观锁与 `userInvocable: false` 诚实提示；拍齐 6 张脱敏 `assets/readme/*.png` 成品图并升级 `README.md`（补 `dshopen` 徽章与 Agent 安全契约）；
+- **姊妹仓合体切换器协同升级（`dsh-plugin-slim@0.5.1`）**：响应 2026-12-25 真机深色目视反馈，在 `dsh-plugin-slim` 落地双行合体顶栏 + 方案 1 常驻慢速双色边缘流光切换器（绿×紫 `6.5s` 旋转描边、修复 `--ps-line` 缺失与深色明暗倒挂、体量升至 `42px`、`0px` 像素对齐），经 Track C 跨厂只读审查清零 4 P1 / 3 P2 及 760px 真实浏览器实测通过，并与 `dsh-skill-slim@0.3.0` 同步发版。
 
 ---
 
@@ -94,5 +97,5 @@
 - 姊妹仓架构：`F:\工作区\dsh-plugin-slim\docs\ARCHITECTURE.md`
 - 宿主身份门禁参考：`F:\工作区\dsh-plugin-slim\lib\http.js`
 - 隔离真机冒烟参考：`F:\工作区\dsh-plugin-slim\scripts\smoke-dsh.mjs`
-- 旧仓核查回执：`F:\工作区\dsh-plugin-slim\docs\给指挥塔的回执-Skill方向旧仓核查与路线修正-2026-12-20.md`
-- DSH 0.3 技能接口实测回执：`F:\工作区\dsh-plugin-slim\docs\给指挥塔的回执-DSH0.3技能枚举接口验证-2026-12-20.md`
+- 旧仓核查回执：`F:\工作区\dsh-plugin-slim\docs\archive\给指挥塔的回执-Skill方向旧仓核查与路线修正-2026-12-20.md`
+- DSH 0.3 技能接口实测回执：`F:\工作区\dsh-plugin-slim\docs\archive\给指挥塔的回执-DSH0.3技能枚举接口验证-2026-12-20.md`

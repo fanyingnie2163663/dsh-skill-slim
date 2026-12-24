@@ -13,7 +13,7 @@
  * 1. `node --check` over every real source file (lib/*.js, scripts/*.cjs,
  *    test/*.test.js, client.js once Track B has delivered it);
  * 2. banned-pattern scan over the shipped backend and client sources: no Agent
- *    tool SDK, no sessions:read, no window.confirm / eval / new Function /
+ *    tool SDK, no window.confirm / eval / new Function /
  *    innerHTML, no child_process, no external URL request. scripts/verify.cjs
  *    itself is skipped because it necessarily contains those needle strings;
  * 3. `node --test test/*.test.js`.
@@ -53,7 +53,7 @@ function collectSources() {
 
 /** Unit-test files only. */
 function collectTests() {
-  return listFiles('test', (name) => !name.startsWith('.') && name.endsWith('.test.js'))
+  return listFiles('test', (name) => !name.startsWith('.') && /\.test\.(?:js|mjs|cjs)$/.test(name))
 }
 
 /** Files scanned for banned patterns (the scanner itself is excluded). */
@@ -80,7 +80,6 @@ const BANNED_PATTERNS = [
   { name: '@deepseek-ai/schemastery', pattern: /@deepseek-ai\/schemastery/ },
   { name: 'zod import', pattern: /(?:from\s*|require\s*\(\s*)['"]zod['"]/ },
   { name: 'typert', pattern: /\btypert\b/ },
-  { name: 'sessions:read', pattern: /sessions:read/ },
   { name: 'window.confirm', pattern: /window\.confirm\s*\(/ },
   { name: 'eval(', pattern: /\beval\s*\(/ },
   { name: 'new Function', pattern: /\bnew\s+Function\b/ },
@@ -144,7 +143,7 @@ function main() {
   }
   console.log('[skill-slim] 语法检查通过：' + sources.length + ' 个文件。')
 
-  console.log('[skill-slim] 禁用模式扫描（0 Agent 工具 / 不读会话 / 不联网 / 无 eval）')
+  console.log('[skill-slim] 禁用模式扫描（0 Agent 工具 / 不读聊天正文 / 不联网 / 无 eval）')
   const scanned = collectBannedScanSources()
   let bannedFailures = 0
   for (const file of scanned) {

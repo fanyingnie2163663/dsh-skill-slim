@@ -31,6 +31,9 @@
       <button id="scenario-uninstalled" type="button" aria-pressed="false">未装轻装 · 插件</button>
       <button id="scenario-conflict" type="button" aria-pressed="false">冲突与只读</button>
       <button id="scenario-clean" type="button" aria-pressed="false">清爽无异常</button>
+      <button id="scenario-usage-unknown" type="button" aria-pressed="false">用量未知</button>
+      <button id="scenario-protection-corrupt" type="button" aria-pressed="false">保护名单损坏</button>
+      <button id="scenario-loading" type="button" aria-pressed="false">加载翻牌态</button>
     </div>
     <div class="preview-group" aria-label="主题切换">
       <span>主题</span><button id="theme-light" type="button" aria-pressed="true">浅色</button><button id="theme-dark" type="button" aria-pressed="false">深色</button>
@@ -38,6 +41,7 @@
     <div class="preview-group" aria-label="预览宽度切换">
       <span>宽度</span><button id="width-wide" type="button" aria-pressed="true">宽屏</button><button id="width-narrow" type="button" aria-pressed="false">窄屏</button>
     </div>
+    <button id="demo-replay-load" type="button" title="模拟 950ms 翻牌加载板并顺滑落位成稿">重播加载翻牌</button>
     <button id="demo-reset" type="button" title="恢复标准场景并清空内存操作记录">重置演示</button>
   </nav>
   <div id="preview-stage" class="preview-stage" data-width="wide">
@@ -92,7 +96,10 @@
         return
       }
       if (name === 'style' && value && typeof value === 'object') {
-        Object.keys(value).forEach(function (key) { node.style[key] = value[key] })
+        Object.keys(value).forEach(function (key) {
+          if (key.indexOf('--') === 0) node.style.setProperty(key, value[key])
+          else node.style[key] = value[key]
+        })
         return
       }
       if (name === 'value') { node.value = value === null || value === undefined ? '' : String(value); return }
@@ -235,7 +242,7 @@
   <script>
   (function () {
     'use strict'
-    var scenarios = ['standard', 'merged', 'uninstalled', 'incomplete', 'conflict', 'clean']
+    var scenarios = ['standard', 'merged', 'uninstalled', 'incomplete', 'conflict', 'clean', 'usage-unknown', 'protection-corrupt', 'loading']
     var params = new URLSearchParams(window.location.search)
     var scenario = params.get('scenario')
     try { if (scenarios.indexOf(scenario) === -1) scenario = localStorage.getItem('dsh-skill-slim:preview-scenario') || 'standard' } catch (_) { scenario = scenario || 'standard' }
@@ -406,7 +413,7 @@
     'use strict'
     if (window.location.protocol !== 'file:') return
     var scenario = window.__skillSlimPreviewScenario
-    var scenarios = ['standard', 'merged', 'uninstalled', 'incomplete', 'conflict', 'clean']
+    var scenarios = ['standard', 'merged', 'uninstalled', 'incomplete', 'conflict', 'clean', 'usage-unknown', 'protection-corrupt', 'loading']
     var snapshots = []
     var serial = 0
     var skillConflictArmed = scenario === 'conflict'
@@ -414,6 +421,18 @@
     var registryComplete = scenario !== 'incomplete'
 
     function clone(value) { return JSON.parse(JSON.stringify(value)) }
+    /* 64 位十六进制合成哈希：与真实后端 fileSha256 同构，保证 buildExpectedHashes() 能发出真实映射。 */
+    function hexOf(text) {
+      var hash = 5381
+      var input = 'skill-slim:' + String(text)
+      var parts = []
+      for (var round = 0; round < 8; round += 1) {
+        var acc = hash ^ (round * 2654435761)
+        for (var index = 0; index < input.length; index += 1) acc = (acc * 33 + input.charCodeAt(index) + round) >>> 0
+        parts.push(('00000000' + acc.toString(16)).slice(-8))
+      }
+      return parts.join('')
+    }
     function fp(resident, body, extra, truncated) {
       return { residentChars: resident * 2, residentTokens: resident, potentialResidentChars: resident * 2, potentialResidentTokens: resident, descriptionOriginalChars: truncated ? 642 : 160, descriptionRenderedChars: truncated ? 500 : 160, descriptionTruncated: truncated === true, bodyChars: body * 3, bodyTokens: body, bodyBytes: body * 3, extraBytes: extra, extraFileCount: extra ? 3 : 0, totalOnDemandBytes: body * 3 + extra, bodyMeasured: true }
     }
@@ -424,7 +443,7 @@
       var plugin = group === 'plugin'
       return {
         id: id, name: name, source: plugin ? 'superpowers-dsh' : group === 'builtin' ? 'bundled' : group === 'workspace' ? 'project-dsh' : 'user-dsh', sourceLabel: plugin ? '插件附带 · superpowers-dsh' : group === 'builtin' ? 'DSH 官方内置' : group === 'workspace' ? '工作区技能' : '全局技能', sourceGroup: group, provider: plugin ? 'superpowers-dsh' : 'filesystem', ownerPlugin: plugin ? 'superpowers-dsh' : null, rank: 400,
-        path: 'C:\\demo\\' + name + '\\SKILL.md（离线演示）', fileSha256: readonly ? null : 'file-' + id + '-v1', modelInvocable: !hibernated, userInvocable: true, shadowed: shadowed, shadowedBy: shadowed ? 'project-dsh' : null, canToggle: !readonly && !shadowed, readOnlyReason: readonly ? plugin ? 'plugin-provided' : 'bundled' : null, readOnlyMessage: readonly ? plugin ? '请前往插件页休眠 superpowers-dsh。' : '内置技能只读，但如实计入常驻账单。' : null, isSymlink: false,
+        path: 'C:\\demo\\' + name + '\\SKILL.md（离线演示）', fileSha256: readonly ? null : hexOf('file-' + id + '-v1'), modelInvocable: !hibernated, userInvocable: true, shadowed: shadowed, shadowedBy: shadowed ? 'project-dsh' : null, canToggle: !readonly && !shadowed, readOnlyReason: readonly ? plugin ? 'plugin-provided' : 'bundled' : null, readOnlyMessage: readonly ? plugin ? '请前往插件页休眠 superpowers-dsh。' : '内置技能只读，但如实计入常驻账单。' : null, isSymlink: false,
         description: '用于' + name + '的离线演示技能，展示真实面板中的用途、状态和双体积。', catalogDescription: '用于' + name + '的离线演示技能。', whenToUse: '需要演示 ' + name + ' 时。', purpose: '演示 ' + name + ' 的用途与静态体积。', triggerHints: ['需要演示时', '手动输入 /' + name], structure: { layout: 'directory', hasScripts: true, hasReferences: true, hasAssets: false, headings: ['使用说明', '检查清单'] }, badges: [plugin ? '插件附带' : group === 'builtin' ? '内置核心' : '带脚本', '含参考文档'], footprint: fp(resident, body, extra, false),
       }
     }
@@ -453,9 +472,9 @@
       var apiSpec = makeSkill('user-dsh::api-spec', 'api-spec', 'user', 'resident', 132, 1900, 6400)
       apiSpec.description = padTo('当需要为后端接口变更编写或更新 OpenAPI 规范、评审字段命名与错误码时使用；输出可直接提交的规范片段与差异说明。', 468); apiSpec.catalogDescription = apiSpec.description; apiSpec.whenToUse = '需要为接口变更编写或评审 OpenAPI 规范时。'; apiSpec.purpose = '为接口变更编写 OpenAPI 规范并输出评审清单。'; apiSpec.triggerHints = ['需要编写接口规范时', '评审接口字段与错误码时', '手动输入 /api-spec']
       var reviewWinner = makeSkill('project-dsh::code-review', 'code-review', 'workspace', 'resident', 86, 1500, 5200)
-      reviewWinner.rank = 100; reviewWinner.fileSha256 = 'demo-review-v1'; reviewWinner.description = '审查改动中的缺陷、回归与测试缺口，输出可执行的修改建议。'; reviewWinner.catalogDescription = reviewWinner.description; reviewWinner.purpose = '审查改动缺陷、回归风险与测试缺口。'
+      reviewWinner.rank = 100; reviewWinner.fileSha256 = hexOf('demo-review-v1'); reviewWinner.description = '审查改动中的缺陷、回归与测试缺口，输出可执行的修改建议。'; reviewWinner.catalogDescription = reviewWinner.description; reviewWinner.purpose = '审查改动缺陷、回归风险与测试缺口。'
       var reviewLoser = makeSkill('user-dsh::code-review', 'code-review', 'user', 'shadowed', 86, 1500, 5200)
-      reviewLoser.rank = 400; reviewLoser.fileSha256 = 'demo-review-v1'; reviewLoser.shadowedBy = 'project-dsh'; reviewLoser.canToggle = true; reviewLoser.readOnlyReason = null; reviewLoser.readOnlyMessage = null; reviewLoser.description = reviewWinner.description; reviewLoser.catalogDescription = reviewWinner.description; reviewLoser.purpose = '与工作区版本内容一致的全局副本，当前被遮蔽。'; reviewLoser.triggerHints = ['同名已被 project-dsh 遮蔽']
+      reviewLoser.rank = 400; reviewLoser.fileSha256 = hexOf('demo-review-v1'); reviewLoser.shadowedBy = 'project-dsh'; reviewLoser.canToggle = true; reviewLoser.readOnlyReason = null; reviewLoser.readOnlyMessage = null; reviewLoser.description = reviewWinner.description; reviewLoser.catalogDescription = reviewWinner.description; reviewLoser.purpose = '与工作区版本内容一致的全局副本，当前被遮蔽。'; reviewLoser.triggerHints = ['同名已被 project-dsh 遮蔽']
       items.push(anchor, apiSpec, reviewWinner, reviewLoser)
       items.forEach(function (skill) {
         var normalized = normalizeText(skill.description)
@@ -471,9 +490,13 @@
     function padTo(text, length) { var out = text; while (out.length < length) out += '补充说明：保持字段命名一致，标注必填项与枚举值。'; return out.slice(0, length) }
     function tokensOf(skill) { return Number(skill.footprint && skill.footprint.residentTokens) || 0 }
     function cleanSkills() {
+      var officialPlugin = makeSkill('plugin::auto-review', 'auto-review', 'plugin', 'readonly', 72, 1240, 3600)
+      officialPlugin.source = 'plugin'; officialPlugin.sourceLabel = '官方插件技能（@deepseek-ai/dsh-experimental-auto-review）'; officialPlugin.provider = '@deepseek-ai/dsh-experimental-auto-review'; officialPlugin.ownerPlugin = '@deepseek-ai/dsh-experimental-auto-review'; officialPlugin.isOfficial = true; officialPlugin.officialKind = 'plugin'; officialPlugin.badges = ['含参考文档', '插件附带']; officialPlugin.description = '由 DSH 官方实验性自动审查插件附带的技能，用于对改动做二次复核并标注风险点。'; officialPlugin.catalogDescription = officialPlugin.description; officialPlugin.purpose = '官方插件附带的改动复核与风险标注。'
       return [
         makeSkill('user-dsh::note-tidy', 'note-tidy', 'user', 'resident', 64, 820, 0),
-        makeSkill('project-dsh::changelog', 'changelog', 'workspace', 'resident', 72, 1100, 2400)
+        makeSkill('project-dsh::changelog', 'changelog', 'workspace', 'resident', 72, 1100, 2400),
+        makeSkill('bundled::office', 'office', 'builtin', 'readonly', 86, 3260, 24800),
+        officialPlugin
       ]
     }
     var OVERLAP_TEMPLATES = [
@@ -626,7 +649,13 @@
     }
     function payload(value, status) { return new Response(JSON.stringify(value), { status: status || 200, headers: { 'Content-Type': 'application/json; charset=utf-8' } }) }
     function failure(status, code, error) { return payload({ ok: false, code: code, error: error }, status) }
-    function success(value) { return payload(Object.assign({ ok: true, hotReloadHint: '离线演示：已在内存更新，无需重启；仍可 /技能名 手动唤起。', report: buildReport() }, value || {})) }
+    function honestHint(targets, hibernated) {
+      var list = (targets || []).filter(Boolean)
+      var blocked = hibernated === true ? list.filter(function (item) { return item.userInvocable === false }) : []
+      if (!blocked.length) return '离线演示：已在内存更新，无需重启；仍可 /技能名 手动唤起。'
+      return '离线演示：已在内存更新，无需重启。其中 ' + blocked.length + ' 个技能不支持 /技能名 手动唤起，休眠后需恢复常驻才能再次触发。'
+    }
+    function success(value, hint) { return payload(Object.assign({ ok: true, hotReloadHint: hint || '离线演示：已在内存更新，无需重启；仍可 /技能名 手动唤起。', report: buildReport() }, value || {})) }
     function find(id) { return skills.filter(function (skill) { return skill.id === id })[0] }
     function post(route, body) {
       if (scenario === 'conflict' && route === 'batch-toggle') {
@@ -637,30 +666,39 @@
         if (!target) return failure(404, 'SKILL_NOT_FOUND', '没有找到这个技能。')
         if (!target.canToggle) return failure(403, 'READONLY_SKILL', target.readOnlyMessage || '这个技能是只读的。')
         if ((scenario === 'conflict' && skillConflictArmed) || (body.expectedSha256 && body.expectedSha256 !== target.fileSha256)) { skillConflictArmed = false; return failure(409, 'SKILL_CONFLICT', '文件已被外部编辑，本次未写入。') }
-        if (target.modelInvocable === !body.hibernated) return success({ snapshotId: null, applied: { id: target.id, name: target.name, hibernated: body.hibernated }, changed: false })
+        if (target.modelInvocable === !body.hibernated) return success({ snapshotId: null, applied: { id: target.id, name: target.name, hibernated: body.hibernated }, changed: false }, honestHint([target], body.hibernated === true))
         var one = snapshot([{ id: target.id, hibernated: !target.modelInvocable }], body.hibernated ? '常驻休眠 ' + target.name : '恢复常驻 ' + target.name)
         target.modelInvocable = !body.hibernated
-        target.fileSha256 += '-next'
-        return success({ snapshotId: one.id, applied: { id: target.id, name: target.name, hibernated: body.hibernated }, changed: true })
+        target.fileSha256 = hexOf(target.fileSha256 + ':next')
+        return success({ snapshotId: one.id, applied: { id: target.id, name: target.name, hibernated: body.hibernated }, changed: true }, honestHint([target], body.hibernated === true))
       }
       if (route === 'batch-toggle') {
         if (!Array.isArray(body.ids) || !body.ids.length || typeof body.hibernated !== 'boolean') return failure(400, 'INVALID_INPUT', '批量参数不合法。')
         var targets = body.ids.map(find)
         if (targets.some(function (item) { return !item })) return failure(404, 'SKILL_NOT_FOUND', '有技能不存在，整批未修改。')
         if (targets.some(function (item) { return !item.canToggle })) return failure(403, 'READONLY_SKILL', '有只读技能，整批未修改。')
+        /* 与真实后端对齐：非空 expectedHashes 必须与 ids 精确覆盖且每个值都是 64 位 hex。 */
+        if (body.expectedHashes && typeof body.expectedHashes === 'object' && !Array.isArray(body.expectedHashes) && Object.keys(body.expectedHashes).length > 0) {
+          var hashKeys = Object.keys(body.expectedHashes)
+          var covers = hashKeys.length === body.ids.length && body.ids.every(function (id) { return Object.prototype.hasOwnProperty.call(body.expectedHashes, id) })
+          var allHex = hashKeys.every(function (key) { return typeof body.expectedHashes[key] === 'string' && /^[0-9a-fA-F]{64}$/.test(body.expectedHashes[key]) })
+          if (!covers || !allHex) return failure(400, 'INVALID_INPUT', 'expectedHashes 必须与 ids 精确覆盖，且每个值都是 64 位十六进制文件哈希。')
+          var stale = targets.filter(function (item) { return body.expectedHashes[item.id] !== item.fileSha256 })
+          if (stale.length) return failure(409, 'SKILL_CONFLICT', '批量写入前检测到外部修改，整批未写入。')
+        }
         if (scenario === 'conflict' && skillConflictArmed) { skillConflictArmed = false; return failure(409, 'SKILL_CONFLICT', '检测到外部修改，整批未写入。') }
         var changing = targets.filter(function (item) { return item.modelInvocable !== !body.hibernated })
-        if (!changing.length) return success({ snapshotId: null, applied: [], changedCount: 0 })
+        if (!changing.length) return success({ snapshotId: null, applied: [], changedCount: 0 }, honestHint(targets, body.hibernated === true))
         var batch = snapshot(changing.map(function (item) { return { id: item.id, hibernated: !item.modelInvocable } }), '批量切换 ' + changing.length + ' 个技能')
-        changing.forEach(function (item) { item.modelInvocable = !body.hibernated; item.fileSha256 += '-next' })
-        return success({ snapshotId: batch.id, applied: changing.map(function (item) { return { id: item.id, name: item.name, hibernated: body.hibernated } }), changedCount: changing.length })
+        changing.forEach(function (item) { item.modelInvocable = !body.hibernated; item.fileSha256 = hexOf(item.fileSha256 + ':next') })
+        return success({ snapshotId: batch.id, applied: changing.map(function (item) { return { id: item.id, name: item.name, hibernated: body.hibernated } }), changedCount: changing.length }, honestHint(changing, body.hibernated === true))
       }
       if (route === 'undo') {
         var targetSnapshot = body.snapshotId ? snapshots.filter(function (item) { return item.id === body.snapshotId })[0] : null
         if (!body.snapshotId) snapshots.forEach(function (item) { if (!item.restored) targetSnapshot = item })
         if (!targetSnapshot) return failure(404, 'SNAPSHOT_NOT_FOUND', '没有可撤销的快照。')
         if (scenario === 'conflict' && undoConflictArmed && !targetSnapshot.restored) { undoConflictArmed = false; return failure(409, 'UNDO_CONFLICT', '文件在快照后又被外部修改，已拒绝回滚。') }
-        targetSnapshot.changes.forEach(function (change) { var item = find(change.id); if (item) { item.modelInvocable = !change.hibernated; item.fileSha256 += '-undo' } })
+        targetSnapshot.changes.forEach(function (change) { var item = find(change.id); if (item) { item.modelInvocable = !change.hibernated; item.fileSha256 = hexOf(item.fileSha256 + ':undo') } })
         targetSnapshot.restored = true
         return success({ restoredSnapshotId: targetSnapshot.id, restoredCount: targetSnapshot.changes.length })
       }
@@ -689,12 +727,288 @@
     }
   })()
   </script>
+  <script>
+  (function () {
+    'use strict'
+    /* v0.3.0 离线叠加层（仅 file:// 生效）：补齐 8 条路由、正交四事实字段、规则引用、近 30 天触发与保护锁闭环。 */
+    if (window.location.protocol !== 'file:') return
+    var inner = window.fetch
+    var SCENARIOS = ['standard', 'merged', 'uninstalled', 'incomplete', 'conflict', 'clean', 'usage-unknown', 'protection-corrupt', 'loading']
+    var scenario = window.__skillSlimPreviewScenario
+    var READONLY = { 'superpowers-dsh::brainstorming': true, 'bundled::office': true, 'plugin::frontend-design': true, 'plugin::auto-review': true }
+    var WRITABLE = { 'user-dsh::ui-ux-pro-max': true, 'project-dsh::release-check': true, 'user-dsh::meeting-notes': true, 'user-dsh::api-spec': true, 'project-dsh::code-review': true, 'user-dsh::code-review': true, 'project-agents::release-check': true }
+    var RULE_REFS = {
+      'user-dsh::ui-ux-pro-max': [{ kind: 'slash', confidence: 'high', scope: 'current-workspace', displayPath: 'AGENTS.md', line: 14 }, { kind: 'path', confidence: 'high', scope: 'global', displayPath: '~/.dsh/AGENTS.md', line: 8 }],
+      'project-dsh::release-check': [{ kind: 'slash', confidence: 'high', scope: 'current-workspace', displayPath: 'AGENTS.md', line: 22 }],
+      'project-dsh::deploy-guard': [{ kind: 'path', confidence: 'high', scope: 'current-workspace', displayPath: 'sub/AGENTS.md', line: 5 }, { kind: 'slash', confidence: 'high', scope: 'global', displayPath: '~/.dsh/AGENTS.md', line: 8 }],
+      'user-dsh::api-spec': [{ kind: 'name', confidence: 'weak', scope: 'global', displayPath: '~/.agents/CLAUDE.md', line: 12 }],
+      'user-dsh::incident-runbook': [{ kind: 'slash', confidence: 'high', scope: 'global', displayPath: '~/.dsh/AGENTS.md', line: 19 }]
+    }
+    var state = {}
+    function seed() {
+      state = { corrupted: scenario === 'protection-corrupt', installed: scenario !== 'uninstalled', protectedIds: { 'project-dsh::deploy-guard': true }, usageAt: 0, usagePayload: null, lastStatus: {}, everHibernated: {} }
+    }
+    seed()
+    function clone(value) { return JSON.parse(JSON.stringify(value)) }
+    function hexOf(text) {
+      var hash = 5381
+      var input = 'skill-slim:' + String(text)
+      var parts = []
+      for (var round = 0; round < 8; round += 1) {
+        var acc = hash ^ (round * 2654435761)
+        for (var index = 0; index < input.length; index += 1) acc = (acc * 33 + input.charCodeAt(index) + round) >>> 0
+        parts.push(('00000000' + acc.toString(16)).slice(-8))
+      }
+      return parts.join('')
+    }
+    function json(value, status) { return new Response(JSON.stringify(value), { status: status || 200, headers: { 'Content-Type': 'application/json; charset=utf-8' } }) }
+    function failure(status, code, error, extra) { return json(Object.assign({ ok: false, code: code, error: error }, extra || {}), status) }
+    function cleanPath(value) {
+      return String(value || '')
+        .split('C:\\Users\\demo\\.dsh\\plugins\\node_modules').join('~/.dsh/plugins/node_modules')
+        .split('C:\\Users\\demo\\.dsh').join('~/.dsh')
+        .split('C:\\Users\\demo\\.agents').join('~/.agents')
+        .split('C:\\demo').join('~/.dsh/skills')
+        .split('\\').join('/')
+    }
+    function fp(resident, body, extra) {
+      return { residentChars: resident * 2, residentTokens: resident, potentialResidentChars: resident * 2, potentialResidentTokens: resident, descriptionOriginalChars: 60, descriptionRenderedChars: 60, descriptionTruncated: false, bodyChars: body * 3, bodyTokens: body, bodyBytes: body * 3, extraBytes: extra, extraFileCount: extra ? 1 : 0, totalOnDemandBytes: body * 3 + extra, bodyMeasured: true }
+    }
+    function demoSkill(id, name, sourceLabel, sourceGroup, rank, path, resident, body, extra, description, opts) {
+      return Object.assign({
+        id: id, name: name, source: sourceGroup === 'workspace' ? 'project-dsh' : 'user-dsh', sourceLabel: sourceLabel, sourceGroup: sourceGroup, provider: 'filesystem', ownerPlugin: null, rank: rank,
+        path: path, fileSha256: hexOf('demo-' + name + '-v1'), modelInvocable: true, userInvocable: true, shadowed: false, shadowedBy: null, canToggle: true, readOnlyReason: null, readOnlyMessage: null, isSymlink: false,
+        description: description, catalogDescription: description, whenToUse: null, purpose: description, triggerHints: ['手动输入 /' + name],
+        structure: { layout: 'directory', hasScripts: false, hasReferences: false, hasAssets: false, headings: ['使用说明'] }, badges: [], footprint: fp(resident, body, extra),
+        overlapGroupIds: [], triggerLostByTruncation: false
+      }, opts || {})
+    }
+    function extraSkills() {
+      return [
+        demoSkill('project-dsh::deploy-guard', 'deploy-guard', '工作区技能', 'workspace', 100, '/workspace/demo-app/.dsh/skills/deploy-guard/SKILL.md（离线演示）', 92, 1400, 4200, '发布前核对灰度开关、回滚预案与监控告警，输出可执行的发布守则。', { status: 'resident', ageDays: 46, protected: true }),
+        demoSkill('project-dsh::onboarding-kit', 'onboarding-kit', '工作区技能', 'workspace', 100, '/workspace/demo-app/.dsh/skills/onboarding-kit/SKILL.md（离线演示）', 78, 1150, 2600, '为新成员生成上手路线、环境准备清单与首周任务。', { status: 'resident', ageDays: 2, badges: ['新加入'] }),
+        demoSkill('user-dsh::legacy-report', 'legacy-report', '全局技能', 'user', 400, '~/.dsh/skills/legacy-report/SKILL.md（离线演示）', 88, 1620, 3100, '生成旧版月报模板；仅供模型按需调用，不支持手动唤起。', { status: 'resident', userInvocable: false, ageDays: 120 }),
+        demoSkill('user-dsh::incident-runbook', 'incident-runbook', '全局技能', 'user', 400, '~/.dsh/skills/incident-runbook/SKILL.md（离线演示）', 0, 2050, 5400, '线上故障分级、止血步骤与复盘模板。', { status: 'hibernated', modelInvocable: false, ageDays: 64, badges: ['已休眠'], footprint: Object.assign(fp(96, 2050, 5400), { residentTokens: 0, residentChars: 0 }) }),
+        demoSkill('user-dsh::noisy-helper', 'noisy-helper', '全局技能', 'user', 400, '~/.dsh/skills/noisy-helper/SKILL.md（离线演示）', 0, 1380, 0, '已被宿主 tool-skill excludedSkills 排除的技能，不计入每轮常驻开销。', { status: 'excluded', excludedByHost: true, ageDays: 210, footprint: Object.assign(fp(104, 1380, 0), { residentTokens: 0, residentChars: 0 }) }),
+        demoSkill('plugin::auto-review', 'auto-review', '官方插件技能（@deepseek-ai/dsh-experimental-auto-review）', 'plugin', 300, '~/.dsh/plugins/node_modules/@deepseek-ai/dsh-experimental-auto-review/skills/auto-review/SKILL.md（离线演示）', 102, 1880, 6200, '在提交与发版前做自动代码审查、风险标注与回归清单核对。', { source: 'plugin', provider: '@deepseek-ai/dsh-experimental-auto-review', ownerPlugin: '@deepseek-ai/dsh-experimental-auto-review', status: 'readonly', canToggle: false, fileSha256: null, readOnlyReason: 'plugin-provided', readOnlyMessage: '插件附带技能不能单独改写；请停用或休眠 @deepseek-ai/dsh-experimental-auto-review 插件。', isOfficial: true, officialKind: 'plugin', ageDays: null, badges: ['插件附带', '含参考文档'] })
+      ]
+    }
+    function scenarioTextOf(skill) {
+      if (typeof skill.triggerScenario === 'string' && skill.triggerScenario) return skill.triggerScenario
+      var name = skill.name || '技能名'
+      var base = ''
+      if (skill.shadowed === true) base = '同名已被高优先级来源（' + (skill.shadowedBy || '其他目录') + '）遮蔽，当前不会进入每轮目录，也不会被触发。'
+      else if (skill.excludedByHost === true || skill.status === 'excluded') base = '已被宿主 tool-skill 的 excludedSkills 配置排除，不进入每轮目录（常驻 0）。'
+      else if (skill.officialKind === 'builtin') base = 'DSH 官方内置技能，每轮常驻技能目录；模型匹配对应任务时自动触发，也可输入 /' + name + ' 手动唤起（只读）。'
+      else if (skill.officialKind === 'plugin') base = '官方插件（' + (skill.ownerPlugin || '@deepseek-ai/dsh') + '）附带技能，随插件启用进入每轮目录，模型匹配任务时自动触发或输入 /' + name + ' 手动唤起；停用插件可一并移除。'
+      else if (skill.sourceGroup === 'plugin' || skill.readOnlyReason === 'plugin-provided') base = '插件（' + (skill.ownerPlugin || skill.provider || '插件') + '）附带技能，随插件启用进入每轮目录，模型匹配任务时自动触发或输入 /' + name + ' 手动唤起；停用插件可一并移除。'
+      else if (skill.modelInvocable === false && skill.userInvocable === false) base = '本地技能已休眠且不支持 /' + name + ' 手动唤起，恢复常驻前将无法被模型或斜杠命令触发。'
+      else if (skill.modelInvocable === false) base = '本地技能已常驻休眠（不占每轮目录），需要时在聊天中输入 /' + name + ' 手动唤起。'
+      else if (skill.userInvocable === false) base = '本地常驻技能，仅由模型在匹配任务时自动触发，不支持 /' + name + ' 手动唤起。'
+      else base = '本地常驻技能，每轮进入技能目录由模型按需自动触发，也可输入 /' + name + ' 手动唤起。'
+      if (skill.shadowed !== true && skill.excludedByHost !== true && Array.isArray(skill.ruleRefs) && skill.ruleRefs.length > 0) {
+        base += ' 已被官方规则文件引用（' + skill.ruleRefs.length + ' 处），在对应范围内可能被规则显式引导触发。'
+      }
+      return base
+    }
+    function patch(skill) {
+      skill.path = cleanPath(skill.path)
+      skill.protected = state.protectedIds[skill.id] === true
+      if (typeof skill.excludedByHost !== 'boolean') skill.excludedByHost = skill.status === 'excluded'
+      if (typeof skill.userInvocable !== 'boolean') skill.userInvocable = true
+      var officialPlugin = typeof skill.ownerPlugin === 'string' && skill.ownerPlugin.toLowerCase().indexOf('@deepseek-ai/') === 0
+      var officialBuiltin = skill.source === 'bundled' || skill.readOnlyReason === 'bundled'
+      if (typeof skill.isOfficial !== 'boolean') skill.isOfficial = officialBuiltin || officialPlugin
+      if (typeof skill.officialKind !== 'string' && skill.officialKind !== null) skill.officialKind = officialBuiltin ? 'builtin' : officialPlugin ? 'plugin' : null
+      skill.ruleRefs = RULE_REFS[skill.id] ? clone(RULE_REFS[skill.id]) : []
+      skill.triggerScenario = scenarioTextOf(skill)
+      if (typeof skill.ageDays !== 'number') skill.ageDays = skill.canToggle === true ? 20 + (skill.name.length * 3) % 45 : null
+      skill.createdAt = skill.ageDays === null ? null : new Date(Date.now() - skill.ageDays * 86400000).toISOString()
+      skill.modifiedAt = skill.ageDays === null ? null : new Date(Date.now() - Math.max(0, skill.ageDays - 3) * 86400000).toISOString()
+      if (skill.status === 'hibernated') state.everHibernated[skill.id] = true
+      state.lastStatus[skill.id] = skill.status
+      return skill
+    }
+    function augment(report) {
+      if (!report || typeof report !== 'object') return report
+      report.version = '0.3.0'
+      var skills = (report.skills || []).map(patch)
+      if (scenario !== 'clean') skills = skills.concat(extraSkills().map(patch))
+      report.skills = skills
+      report.host = report.host || {}
+      report.host.dshHome = '~/.dsh（离线演示）'
+      report.host.workspaceRoot = '/workspace/demo-app'
+      report.host.sisterPlugin = Object.assign({}, report.host.sisterPlugin, { packageName: 'dsh-plugin-slim', installed: state.installed, canDirectInstall: true, directInstallReason: 'ok', installCommand: 'dsh plugin --profile desktop add dsh-plugin-slim' })
+      report.protection = state.corrupted ? { available: false, corrupted: true, count: 0, error: '保护名单 JSON 解析失败' } : { available: true, corrupted: false, count: Object.keys(state.protectedIds).length, error: null }
+      report.ruleScan = { scannedFiles: ['AGENTS.md', 'sub/AGENTS.md', '~/.dsh/AGENTS.md', '~/.agents/CLAUDE.md'], skipped: [], incomplete: false, scopeLabel: '全局规则 + 当前工作区' }
+      /* 追加演示技能后，从最终 report.skills 统一全量重算摘要，绝不只改少数字段。 */
+      var resident = skills.filter(function (skill) { return skill.shadowed !== true && skill.modelInvocable === true && skill.status !== 'excluded' })
+      var hibernated = skills.filter(function (skill) { return skill.status === 'hibernated' })
+      var wrapper = resident.length ? 185 : 0
+      var totalResident = resident.reduce(function (sum, skill) { return sum + ((skill.footprint && skill.footprint.residentTokens) || 0) }, 0)
+      report.summary = Object.assign({}, report.summary, {
+        totalSkills: skills.length,
+        activeResidentSkills: resident.length,
+        hibernatedSkills: hibernated.length,
+        shadowedSkills: skills.filter(function (skill) { return skill.shadowed === true }).length,
+        excludedSkills: skills.filter(function (skill) { return skill.status === 'excluded' }).length,
+        writableSkills: skills.filter(function (skill) { return skill.canToggle === true }).length,
+        readOnlySkills: skills.filter(function (skill) { return skill.canToggle !== true }).length,
+        truncatedDescriptions: skills.filter(function (skill) { return Boolean(skill.footprint) && skill.footprint.descriptionTruncated === true }).length,
+        totalResidentChars: resident.reduce(function (sum, skill) { return sum + ((skill.footprint && skill.footprint.residentChars) || 0) }, 0),
+        totalResidentTokens: totalResident,
+        catalogWrapperChars: resident.length ? 612 : 0,
+        catalogWrapperTokens: wrapper,
+        totalCatalogTokens: totalResident + wrapper,
+        writableResidentTokens: resident.filter(function (skill) { return skill.canToggle === true }).reduce(function (sum, skill) { return sum + ((skill.footprint && skill.footprint.residentTokens) || 0) }, 0),
+        savedResidentTokens: hibernated.reduce(function (sum, skill) { return sum + ((skill.footprint && skill.footprint.potentialResidentTokens) || 0) }, 0),
+        totalBodyChars: skills.reduce(function (sum, skill) { return sum + ((skill.footprint && skill.footprint.bodyChars) || 0) }, 0),
+        totalBodyTokens: skills.reduce(function (sum, skill) { return sum + ((skill.footprint && skill.footprint.bodyTokens) || 0) }, 0),
+        totalOnDemandBytes: skills.reduce(function (sum, skill) { return sum + ((skill.footprint && skill.footprint.totalOnDemandBytes) || 0) }, 0)
+      })
+      return report
+    }
+    function usageRow(name, attempts, succeeded, failed, notInvocable, manual, daysAgo) {
+      var at = function (offset) { return new Date(Date.now() - offset * 86400000).toISOString() }
+      return { name: name, modelAttempts: attempts, modelSucceeded: succeeded, modelFailed: failed, modelNotInvocableFailed: notInvocable, modelOutcomeUnknown: 0, manualInvocations: manual, lastAttemptAt: attempts ? at(daysAgo) : null, lastSuccessAt: succeeded ? at(daysAgo + 1) : null, lastManualAt: manual ? at(daysAgo + 2) : null, lastUsedAt: attempts || manual ? at(daysAgo) : null, attribution: 'name-level' }
+    }
+    function buildUsage(refresh) {
+      var unknown = scenario === 'usage-unknown'
+      if (state.usagePayload && !refresh && Date.now() - state.usageAt < 60000) return Object.assign({}, state.usagePayload, { cached: true })
+      var rows = {}
+      if (scenario === 'clean') {
+        rows['note-tidy'] = usageRow('note-tidy', 4, 4, 0, 0, 2, 3)
+        rows['changelog'] = usageRow('changelog', 6, 6, 0, 0, 5, 1)
+      } else {
+        rows['ui-ux-pro-max'] = usageRow('ui-ux-pro-max', 12, 11, 1, 0, 4, 1)
+        rows['release-check'] = usageRow('release-check', 6, 6, 0, 0, 2, 2)
+        rows['api-spec'] = usageRow('api-spec', 3, 2, 1, 0, 0, 5)
+        rows['code-review'] = usageRow('code-review', 9, 9, 0, 0, 5, 1)
+        rows['meeting-notes'] = usageRow('meeting-notes', 0, 0, 0, 0, 7, 4)
+        rows['brainstorming'] = usageRow('brainstorming', 4, 4, 0, 0, 1, 6)
+        rows['office'] = usageRow('office', 2, 2, 0, 0, 0, 9)
+        rows['deploy-guard'] = usageRow('deploy-guard', 5, 5, 0, 0, 3, 2)
+        rows['incident-runbook'] = usageRow('incident-runbook', 3, 0, 3, 3, 1, 1)
+        rows['legacy-report'] = usageRow('legacy-report', 1, 1, 0, 0, 0, 8)
+      }
+      var payload = {
+        ok: true, generatedAt: new Date().toISOString(), cached: false, windowDays: 30,
+        coverage: unknown
+          ? { status: 'unknown', unknown: true, truncated: false, sessionsScanned: 0, maxSessions: 300, eventsScanned: 0, maxTotalEvents: 300000, oldestSessionAt: null, windowCoveredDays: 0, reason: '宿主未提供会话查询（离线演示）', note: '仅统计本地技能元数据与结构化触发记录，绝不读取聊天消息正文。' }
+          : { status: 'complete', unknown: false, truncated: false, sessionsScanned: 42, maxSessions: 300, eventsScanned: 8600, maxTotalEvents: 300000, oldestSessionAt: new Date(Date.now() - 28 * 86400000).toISOString(), windowCoveredDays: 28, reason: null, note: '仅统计宿主可枚举会话中的 skill 工具调用与 /技能名 手动唤起，不读取消息正文，不含文件直读。' },
+        bySkillName: unknown ? {} : rows,
+        unknownNameCalls: unknown || scenario === 'clean' ? [] : [{ name: 'ghost-skill', attempts: 2, lastAttemptAt: new Date(Date.now() - 4 * 86400000).toISOString() }]
+      }
+      state.usagePayload = payload
+      state.usageAt = Date.now()
+      return payload
+    }
+    function withReport(extra, status) {
+      return inner('api/skill-slim/report?prepare=1').then(function (res) { return res.json() }).then(function (report) {
+        return json(Object.assign({ ok: true, report: augment(report) }, extra || {}), status || 200)
+      })
+    }
+    function guardWrite(route, body) {
+      /* 损坏只拦截「会进入休眠态」的写操作；恢复常驻（hibernated === false）必须放行。 */
+      var toHibernate = (route === 'toggle' || route === 'batch-toggle') && body.hibernated === true
+      var undoRisky = route === 'undo' && Object.keys(state.protectedIds).some(function (id) { return state.lastStatus[id] === 'resident' && state.everHibernated[id] === true })
+      if (state.corrupted && (toHibernate || undoRisky)) return failure(503, 'PROTECTION_UNAVAILABLE', '保护名单文件已损坏，无法确认保护锁，已拒绝本次休眠写操作；恢复常驻不受影响，请先在顶部横幅备份并重置保护名单。')
+      if (route === 'toggle' && body.hibernated === true && state.protectedIds[body.id] === true) return failure(409, 'PROTECTED_SKILL', '受保护锁保护的技能不能被休眠，本次未修改任何技能文件。', { failedItems: [{ id: body.id, reason: 'protected' }] })
+      if (route === 'batch-toggle' && body.hibernated === true) {
+        var blocked = (body.ids || []).filter(function (id) { return state.protectedIds[id] === true })
+        if (blocked.length) return failure(409, 'PROTECTED_SKILL', '批量操作中有受保护技能，整批未修改。', { failedItems: blocked.map(function (id) { return { id: id, reason: 'protected' } }) })
+      }
+      if (route === 'undo') {
+        var risky = Object.keys(state.protectedIds).filter(function (id) { return state.lastStatus[id] === 'resident' && state.everHibernated[id] === true })
+        if (risky.length) return failure(409, 'PROTECTED_SKILL', '撤销会把受保护技能退回休眠，本次未回滚。', { failedItems: risky.map(function (id) { return { id: id, reason: 'protected' } }) })
+      }
+      return null
+    }
+    window.fetch = function (input, init) {
+      var raw = String(input)
+      if (raw.indexOf('api/skill-slim/') === -1) return inner(input, init)
+      var parts = raw.split('?')
+      var route = parts[0].slice(parts[0].indexOf('api/skill-slim/') + 'api/skill-slim/'.length)
+      var params = new URLSearchParams(parts[1] || '')
+      if (route === 'report') {
+        var requested = params.get('scenario')
+        if (params.get('reset') === '1' || (SCENARIOS.indexOf(requested) !== -1 && requested !== scenario)) {
+          scenario = params.get('reset') === '1' ? 'standard' : requested
+          window.__skillSlimPreviewScenario = scenario
+          seed()
+        }
+        return inner(input, init).then(function (res) { return res.json().then(function (data) { return json(augment(data)) }) })
+      }
+      if (route === 'usage') return Promise.resolve(json(buildUsage(params.get('refresh') === '1')))
+      var body = {}
+      try { body = init && init.body ? JSON.parse(init.body) : {} } catch (_) { return Promise.resolve(failure(400, 'INVALID_JSON', '请求体必须是 JSON。')) }
+      if (route === 'protect') {
+        if (typeof body.id !== 'string' || !body.id || typeof body.protected !== 'boolean') return Promise.resolve(failure(400, 'INVALID_INPUT', 'id 必须是非空字符串，protected 必须是布尔值。'))
+        if (state.corrupted) return Promise.resolve(failure(503, 'PROTECTION_UNAVAILABLE', '保护名单文件已损坏，无法读写保护锁；请先备份并重置保护名单。'))
+        var known = WRITABLE[body.id] === true || READONLY[body.id] === true || body.id === 'project-dsh::deploy-guard' || body.id === 'project-dsh::onboarding-kit' || body.id === 'user-dsh::legacy-report' || body.id === 'user-dsh::incident-runbook' || body.id === 'user-dsh::noisy-helper'
+        if (!known) return Promise.resolve(failure(404, 'SKILL_NOT_FOUND', '没有找到这个技能。'))
+        if (READONLY[body.id] === true) return Promise.resolve(failure(403, 'READONLY_SKILL', '只有拥有真实路径的本地可写技能可以加保护锁。'))
+        if (body.protected) state.protectedIds[body.id] = true
+        else delete state.protectedIds[body.id]
+        return withReport({ id: body.id, protected: body.protected })
+      }
+      if (route === 'protect-reset') {
+        if (body.confirm !== true) return Promise.resolve(failure(400, 'INVALID_INPUT', '重置保护名单必须显式提交 confirm: true。'))
+        state.corrupted = false
+        state.protectedIds = {}
+        return withReport({ reset: true, backup: 'protected.corrupt.' + Date.now() + '.json（离线演示）' })
+      }
+      if (route === 'install-sister') {
+        var demo = params.get('demo')
+        if (demo === 'busy') return Promise.resolve(failure(409, 'INSTALL_BUSY', '已有一次插件安装在后台进行。'))
+        if (demo === 'unsupported') return Promise.resolve(failure(501, 'INSTALL_UNSUPPORTED', '当前 DSH 宿主不支持一键安装。', { installCommand: 'dsh plugin --profile desktop add dsh-plugin-slim' }))
+        if (state.installed) return Promise.resolve(failure(409, 'ALREADY_INSTALLED', '轻装 · 插件已经安装过，无需重复安装。', { sisterPlugin: { packageName: 'dsh-plugin-slim', installed: true } }))
+        if (demo === 'fail') return Promise.resolve(failure(502, 'INSTALL_FAILED', '宿主安装 dsh-plugin-slim 失败（离线演示，已脱敏）。', { installCommand: 'dsh plugin --profile desktop add dsh-plugin-slim' }))
+        state.installed = true
+        return withReport({ packageName: 'dsh-plugin-slim', application: 'applied', installedVersion: '0.5.0', sisterPlugin: { packageName: 'dsh-plugin-slim', installed: true, canDirectInstall: true, directInstallReason: 'ok' }, hotReloadHint: '已安装 dsh-plugin-slim，宿主热加载后自动合体到同一个「轻装」顶栏。' })
+      }
+      var guard = guardWrite(route, body)
+      if (guard) return Promise.resolve(guard)
+      return inner(input, init).then(function (res) {
+        return res.json().then(function (data) { if (data && data.report) data.report = augment(data.report); return json(data, res.status) })
+      })
+    }
+  })()
+  </script>
+  <script>
+  (function () {
+    'use strict'
+    /* 通用预览加载控制（同时覆盖 file:// 与 http://）：支持 loading 停留态与 replay=1 950ms 翻牌加载重播。 */
+    var rawFetch = window.fetch
+    var params = new URLSearchParams(window.location.search)
+    var replayFromStorage = false
+    try {
+      replayFromStorage = sessionStorage.getItem('dsh-skill-slim:preview-replay') === '1'
+      if (replayFromStorage) sessionStorage.removeItem('dsh-skill-slim:preview-replay')
+    } catch (_) {}
+    var replayPending = params.get('replay') === '1' || replayFromStorage
+    window.fetch = function (input, init) {
+      var url = String(input)
+      var isPanelReport = url.indexOf('api/skill-slim/report') !== -1 && url.indexOf('prepare=1') === -1
+      if (isPanelReport && window.__skillSlimPreviewScenario === 'loading') {
+        return new Promise(function () {})
+      }
+      if (isPanelReport && replayPending) {
+        replayPending = false
+        return new Promise(function (resolve, reject) {
+          setTimeout(function () { rawFetch(input, init).then(resolve, reject) }, 950)
+        })
+      }
+      return rawFetch(input, init)
+    }
+  })()
+  </script>
   <script src="../client.js"></script>
   <script>
   (function () {
     'use strict'
     var root = document.documentElement
-    var scenarios = ['standard', 'merged', 'uninstalled', 'incomplete', 'conflict', 'clean']
+    var scenarios = ['standard', 'merged', 'uninstalled', 'incomplete', 'conflict', 'clean', 'usage-unknown', 'protection-corrupt', 'loading']
     var scenario = window.__skillSlimPreviewScenario
     var params = new URLSearchParams(window.location.search)
     var theme = params.get('theme') === 'dark' ? 'dark' : 'light'
@@ -723,13 +1037,27 @@
       scenarios.forEach(function (item) { document.getElementById('scenario-' + item).setAttribute('aria-pressed', item === scenario ? 'true' : 'false') })
       document.getElementById('owner-tabs').hidden = scenario !== 'merged'
     }
-    function reloadWith(next, reset) {
+    function reloadWith(next, reset, replay) {
       scenario = next
       window.__skillSlimPreviewScenario = next
       try { localStorage.setItem('dsh-skill-slim:preview-scenario', next) } catch (_) {}
       var targetUrl = new URL(window.location.href)
       if (reset) targetUrl.searchParams.delete('scenario')
       else targetUrl.searchParams.set('scenario', next)
+      if (replay) {
+        targetUrl.searchParams.set('replay', '1')
+        try { sessionStorage.setItem('dsh-skill-slim:preview-replay', '1') } catch (_) {}
+      } else {
+        targetUrl.searchParams.delete('replay')
+        try { sessionStorage.removeItem('dsh-skill-slim:preview-replay') } catch (_) {}
+      }
+      if (next === 'loading') {
+        if (window.location.protocol !== 'file:' && window.history && typeof window.history.replaceState === 'function') {
+          try { window.history.replaceState(null, '', targetUrl.pathname + targetUrl.search + targetUrl.hash) } catch (_) {}
+        }
+        window.location.reload()
+        return
+      }
       var query = reset ? '?reset=1&prepare=1' : '?scenario=' + encodeURIComponent(next) + '&prepare=1'
       window.fetch('api/skill-slim/report' + query, { cache: 'no-store' }).then(function (response) {
         if (!response.ok) throw new Error('场景切换失败（HTTP ' + response.status + '）')
@@ -770,8 +1098,9 @@
     }
     var viewport = 'fixed'
     try { viewport = localStorage.getItem('dsh-skill-slim:preview-viewport') === 'free' ? 'free' : 'fixed' } catch (_) {}
-    scenarios.forEach(function (item) { document.getElementById('scenario-' + item).addEventListener('click', function () { reloadWith(item, false) }) })
-    document.getElementById('demo-reset').addEventListener('click', function () { try { localStorage.removeItem('dsh-skill-slim:hide-sister-tab') } catch (_) {}; reloadWith('standard', true) })
+    scenarios.forEach(function (item) { document.getElementById('scenario-' + item).addEventListener('click', function () { reloadWith(item, false, false) }) })
+    document.getElementById('demo-replay-load').addEventListener('click', function () { reloadWith(scenario === 'loading' ? 'standard' : scenario, false, true) })
+    document.getElementById('demo-reset').addEventListener('click', function () { try { localStorage.removeItem('dsh-skill-slim:hide-sister-tab') } catch (_) {}; reloadWith('standard', true, false) })
     setTheme(theme)
     setWidth(width)
     setViewport(viewport)

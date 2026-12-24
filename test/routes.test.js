@@ -1,7 +1,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { EventEmitter } from 'node:events'
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { SkillWriteError } from '../lib/frontmatter.js'
+import { createProtectionStore, fingerprintPath } from '../lib/protection.js'
 import { apply } from '../lib/index.js'
 import { ROUTE_PATHS, createRoutes } from '../lib/routes.js'
 
@@ -68,15 +72,19 @@ function routeOf(routes, path) {
 test('ROUTE_PATHS matches the shared contract exactly', () => {
   assert.deepEqual(ROUTE_PATHS, {
     report: '/api/skill-slim/report',
+    usage: '/api/skill-slim/usage',
     toggle: '/api/skill-slim/toggle',
     batchToggle: '/api/skill-slim/batch-toggle',
     undo: '/api/skill-slim/undo',
+    protect: '/api/skill-slim/protect',
+    protectReset: '/api/skill-slim/protect-reset',
+    installSister: '/api/skill-slim/install-sister',
   })
 })
 
 test('routes declare the host identity policy: report optional, writes required', () => {
   const routes = createRoutes({ service: makeService([makeSkill()]), store: makeStore() })
-  assert.equal(routes.length, 4)
+  assert.equal(routes.length, 8)
   assert.equal(routeOf(routes, ROUTE_PATHS.report).hostIdentity, 'optional')
   assert.equal(routeOf(routes, ROUTE_PATHS.toggle).hostIdentity, 'required')
   assert.equal(routeOf(routes, ROUTE_PATHS.batchToggle).hostIdentity, 'required')
@@ -349,7 +357,7 @@ test('apply mounts auth:required only on write routes and captures/disposes live
     },
   }
   apply(ctx, { home: process.cwd(), cwd: process.cwd() })
-  assert.equal(registrations.length, 4)
+  assert.equal(registrations.length, 8)
   const byPath = new Map(registrations.map((r) => [r.path, r]))
   assert.equal(byPath.get(ROUTE_PATHS.report).auth, undefined)
   assert.equal(byPath.get(ROUTE_PATHS.toggle).auth, 'required')
@@ -376,6 +384,8 @@ test('apply mounts auth:required only on write routes and captures/disposes live
   }
   await byPath.get(ROUTE_PATHS.report).handler(req, res)
   const json = JSON.parse(body)
+  const pkg = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'))
+  assert.equal(json.version, pkg.version)
   assert.equal(acquired, 1)
   assert.equal(disposedLease, 1)
   assert.equal(receivedScope, scopeSym)
@@ -384,4 +394,579 @@ test('apply mounts auth:required only on write routes and captures/disposes live
   // After dispose hook fires, live reference is released
   disposers.skills()
   disposers.agentPresets()
+})
+
+function makeProtectionStub(overrides = {}) {
+  return {
+    readStatus: async () => ({ available: true, corrupted: false, count: 0, error: null }),
+    isProtectedPath: async () => false,
+    listStatus: async () => {
+      const status = typeof overrides.readStatus === 'function'
+        ? await overrides.readStatus()
+        : { available: true, corrupted: false, count: 0, error: null }
+      return {
+        ok: status.available !== false && status.corrupted !== true,
+        status,
+        fingerprints: Array.isArray(overrides.fingerprints) ? overrides.fingerprints : [],
+      }
+    },
+    setProtected: async () => ({ ok: true }),
+    resetCorrupted: async () => ({ ok: true }),
+    ...overrides,
+  }
+}
+
+function usagePayload(tag) {
+  return {
+    generatedAt: '2026-12-24T00:00:00.000Z',
+    windowDays: 30,
+    coverage: { status: 'complete', tag },
+    bySkillName: {},
+    unknownNameCalls: [],
+    tag,
+  }
+}
+
+test('GET usage serves 60s cache hits, refresh=1 bypass, TTL expiry and never runs from report', async () => {
+  let usageCalls = 0
+  let reportCalls = 0
+  let clock = Date.parse('2026-12-24T00:00:00.000Z')
+  const routes = createRoutes({
+    service: {
+      buildReport: async () => {
+        reportCalls += 1
+        return { skills: [], roots: [] }
+      },
+      buildUsage: async () => {
+        usageCalls += 1
+        return usagePayload('scan-' + usageCalls)
+      },
+    },
+    now: () => new Date(clock),
+  })
+  const usage = routeOf(routes, ROUTE_PATHS.usage).handler
+  const report = routeOf(routes, ROUTE_PATHS.report).handler
+
+  const first = await usage({})
+  assert.equal(first.status, 200)
+  assert.equal(first.json.ok, true)
+  assert.equal(first.json.cached, false)
+  assert.equal(first.json.tag, 'scan-1')
+  assert.equal(usageCalls, 1)
+
+  const hit = await usage({})
+  assert.equal(hit.status, 200)
+  assert.equal(hit.json.cached, true)
+  assert.equal(hit.json.tag, 'scan-1')
+  assert.equal(usageCalls, 1)
+
+  const refreshed = await usage({ refresh: '1' })
+  assert.equal(refreshed.status, 200)
+  assert.equal(refreshed.json.cached, false)
+  assert.equal(refreshed.json.tag, 'scan-2')
+  assert.equal(usageCalls, 2)
+
+  clock += 59999
+  const nearExpiry = await usage({})
+  assert.equal(nearExpiry.json.cached, true)
+  assert.equal(usageCalls, 2)
+
+  clock += 2
+  const expired = await usage({})
+  assert.equal(expired.json.cached, false)
+  assert.equal(expired.json.tag, 'scan-3')
+  assert.equal(usageCalls, 3)
+
+  const rep1 = await report({})
+  const rep2 = await report({ refresh: '1' })
+  assert.equal(rep1.status, 200)
+  assert.equal(rep2.status, 200)
+  assert.equal(reportCalls, 2)
+  assert.equal(usageCalls, 3, 'GET report must never trigger buildUsage')
+})
+
+test('GET usage shares concurrent non-refresh scans via single-flight while refresh=1 starts fresh', async () => {
+  let usageCalls = 0
+  const resolvers = []
+  const routes = createRoutes({
+    service: {
+      buildReport: async () => ({ skills: [], roots: [] }),
+      buildUsage: () => {
+        usageCalls += 1
+        const tag = 'scan-' + usageCalls
+        return new Promise((resolvePromise) => {
+          resolvers.push(() => resolvePromise(usagePayload(tag)))
+        })
+      },
+    },
+  })
+  const usage = routeOf(routes, ROUTE_PATHS.usage).handler
+  const p1 = usage({})
+  const p2 = usage({})
+  await new Promise((resolveNow) => setImmediate(resolveNow))
+  assert.equal(usageCalls, 1)
+  const p3 = usage({ refresh: '1' })
+  await new Promise((resolveNow) => setImmediate(resolveNow))
+  assert.equal(usageCalls, 2)
+  for (const done of resolvers) done()
+  const [r1, r2, r3] = await Promise.all([p1, p2, p3])
+  assert.equal(r1.status, 200)
+  assert.equal(r2.status, 200)
+  assert.equal(r3.status, 200)
+  assert.equal(r1.json.tag, 'scan-1')
+  assert.equal(r2.json.tag, 'scan-1')
+  assert.equal(r3.json.tag, 'scan-2')
+  const after = await usage({})
+  assert.equal(after.json.cached, true)
+  assert.equal(usageCalls, 2)
+})
+
+test('GET usage degrades a throwing buildUsage to honest unknown coverage', async () => {
+  const routes = createRoutes({
+    service: {
+      buildReport: async () => ({ skills: [], roots: [] }),
+      buildUsage: async () => {
+        throw new Error('boom')
+      },
+    },
+  })
+  const result = await routeOf(routes, ROUTE_PATHS.usage).handler({})
+  assert.equal(result.status, 200)
+  assert.equal(result.json.coverage.status, 'unknown')
+  assert.equal(result.json.coverage.unknown, true)
+})
+
+async function makeProtectionFixture(t) {
+  const root = await mkdtemp(join(tmpdir(), 'slim-routes-prot-'))
+  t.after(() => rm(root, { recursive: true, force: true }))
+  const alphaDir = join(root, 'skills', 'alpha')
+  await mkdir(alphaDir, { recursive: true })
+  const alphaPath = join(alphaDir, 'SKILL.md')
+  await writeFile(alphaPath, '---\nname: alpha\ndescription: A.\n---\n', 'utf8')
+  const dataRoot = join(root, 'data')
+  await mkdir(dataRoot, { recursive: true })
+  const protection = createProtectionStore({ dataRoot })
+  return { root, dataRoot, alphaPath, protection }
+}
+
+test('POST protect adds and removes protection with a refreshed report; readonly and missing rejected', async (t) => {
+  const fixture = await makeProtectionFixture(t)
+  const service = {
+    buildReport: async () => ({
+      roots: [{ source: 'user-dsh', path: join(fixture.root, 'skills'), writable: true }],
+      skills: [
+        makeSkill({
+          path: fixture.alphaPath,
+          protected: await fixture.protection.isProtectedPath(fixture.alphaPath),
+        }),
+        makeSkill({
+          id: 'plugin::ro',
+          name: 'ro',
+          path: join(fixture.root, 'ro.md'),
+          canToggle: false,
+          readOnlyReason: 'plugin-provided',
+          readOnlyMessage: '插件附带只读',
+        }),
+      ],
+    }),
+  }
+  const routes = createRoutes({ service, protection: fixture.protection })
+  const protect = routeOf(routes, ROUTE_PATHS.protect).handler
+
+  const added = await protect({ id: 'user-dsh::alpha', protected: true })
+  assert.equal(added.status, 200)
+  assert.equal(added.json.ok, true)
+  assert.equal(added.json.protected, true)
+  assert.equal(added.json.report.skills.find((row) => row.id === 'user-dsh::alpha').protected, true)
+  assert.equal((await fixture.protection.readStatus()).count, 1)
+  assert.equal(await fixture.protection.isProtectedPath(fixture.alphaPath), true)
+
+  const removed = await protect({ id: 'user-dsh::alpha', protected: false })
+  assert.equal(removed.status, 200)
+  assert.equal(removed.json.protected, false)
+  assert.equal(added.json.report.skills.length, 2)
+  assert.equal(removed.json.report.skills.find((row) => row.id === 'user-dsh::alpha').protected, false)
+  assert.equal(await fixture.protection.isProtectedPath(fixture.alphaPath), false)
+
+  const ro = await protect({ id: 'plugin::ro', protected: true })
+  assert.equal(ro.status, 403)
+  assert.equal(ro.json.code, 'READONLY_SKILL')
+
+  const missing = await protect({ id: 'missing', protected: true })
+  assert.equal(missing.status, 404)
+  assert.equal(missing.json.code, 'SKILL_NOT_FOUND')
+})
+
+test('POST protect fails closed with 503 on a corrupt list and protect-reset requires confirm: true', async (t) => {
+  const fixture = await makeProtectionFixture(t)
+  const filePath = join(fixture.dataRoot, 'protected.json')
+  await writeFile(filePath, '{ broken json', 'utf8')
+  const routes = createRoutes({
+    service: makeService([makeSkill({ path: fixture.alphaPath })]),
+    protection: fixture.protection,
+  })
+  const protect = routeOf(routes, ROUTE_PATHS.protect).handler
+  const protectReset = routeOf(routes, ROUTE_PATHS.protectReset).handler
+
+  for (const flag of [true, false]) {
+    const refused = await protect({ id: 'user-dsh::alpha', protected: flag })
+    assert.equal(refused.status, 503)
+    assert.equal(refused.json.code, 'PROTECTION_UNAVAILABLE')
+  }
+  assert.equal(await readFile(filePath, 'utf8'), '{ broken json')
+
+  for (const body of [{}, { confirm: false }, { confirm: 'true' }]) {
+    const bad = await protectReset(body)
+    assert.equal(bad.status, 400)
+    assert.equal(bad.json.code, 'INVALID_INPUT')
+  }
+
+  const reset = await protectReset({ confirm: true })
+  assert.equal(reset.status, 200)
+  assert.equal(reset.json.ok, true)
+  assert.equal(reset.json.reset, true)
+  assert.deepEqual(await fixture.protection.readStatus(), {
+    available: true,
+    corrupted: false,
+    count: 0,
+    error: null,
+  })
+
+  const afterAdd = await protect({ id: 'user-dsh::alpha', protected: true })
+  assert.equal(afterAdd.status, 200)
+  assert.equal(await fixture.protection.isProtectedPath(fixture.alphaPath), true)
+})
+
+test('toggle and batch-toggle block protected hibernation with 409 and corrupt protection with 503', async () => {
+  const protectedSkill = makeSkill({ protected: true })
+  const store = makeStore()
+  const routesProtected = createRoutes({
+    service: makeService([protectedSkill]),
+    store,
+    protection: makeProtectionStub({ isProtectedPath: async () => true }),
+  })
+  const toggleProtected = await routeOf(routesProtected, ROUTE_PATHS.toggle).handler({
+    id: protectedSkill.id,
+    hibernated: true,
+  })
+  assert.equal(toggleProtected.status, 409)
+  assert.equal(toggleProtected.json.code, 'PROTECTED_SKILL')
+
+  const batchProtected = await routeOf(routesProtected, ROUTE_PATHS.batchToggle).handler({
+    ids: [protectedSkill.id],
+    hibernated: true,
+  })
+  assert.equal(batchProtected.status, 409)
+  assert.equal(batchProtected.json.code, 'PROTECTED_SKILL')
+  assert.ok(batchProtected.json.failures.some((item) => item.code === 'PROTECTED_SKILL'))
+  assert.equal(store.calls.length, 0)
+
+  const storeCorrupt = makeStore()
+  const corruptProtection = makeProtectionStub({
+    readStatus: async () => ({ available: false, corrupted: true, count: 0, error: 'JSON broken' }),
+  })
+  const routesCorrupt = createRoutes({
+    service: makeService([protectedSkill]),
+    store: storeCorrupt,
+    protection: corruptProtection,
+  })
+  const toggleCorrupt = await routeOf(routesCorrupt, ROUTE_PATHS.toggle).handler({
+    id: protectedSkill.id,
+    hibernated: true,
+  })
+  assert.equal(toggleCorrupt.status, 503)
+  assert.equal(toggleCorrupt.json.code, 'PROTECTION_UNAVAILABLE')
+  const batchCorrupt = await routeOf(routesCorrupt, ROUTE_PATHS.batchToggle).handler({
+    ids: [protectedSkill.id],
+    hibernated: true,
+  })
+  assert.equal(batchCorrupt.status, 503)
+  assert.equal(batchCorrupt.json.code, 'PROTECTION_UNAVAILABLE')
+  assert.equal(storeCorrupt.calls.length, 0)
+})
+
+test('toggle and batch-toggle allow restoring resident even for protected skills or a corrupt list', async () => {
+  const sleepingProtected = makeSkill({ modelInvocable: false, status: 'hibernated', protected: true })
+  const store = makeStore()
+  const routes = createRoutes({
+    service: makeService([sleepingProtected]),
+    store,
+    protection: makeProtectionStub({
+      readStatus: async () => ({ available: false, corrupted: true, count: 0, error: 'broken' }),
+      isProtectedPath: async () => true,
+    }),
+  })
+  const toggled = await routeOf(routes, ROUTE_PATHS.toggle).handler({ id: sleepingProtected.id, hibernated: false })
+  assert.equal(toggled.status, 200)
+  assert.equal(toggled.json.changed, true)
+  assert.equal(store.calls.length, 1)
+
+  const batched = await routeOf(routes, ROUTE_PATHS.batchToggle).handler({
+    ids: [sleepingProtected.id],
+    hibernated: false,
+  })
+  assert.equal(batched.status, 200)
+  assert.equal(store.calls.length, 2)
+})
+
+test('undo blocks restoring hibernation on a protected skill (409), corrupt list (503) and allows safe undo', async () => {
+  const skill = makeSkill({ modelInvocable: false, status: 'hibernated' })
+  const fp = await fingerprintPath(skill.path)
+  const rawBase64 = Buffer.from('---\nname: alpha\ndescription: A.\n"disable-model-invocation": yes\n---\n', 'utf8').toString('base64')
+  const afterBase64 = Buffer.from('---\nname: alpha\ndescription: A.\n---\nBody mentions disable-model-invocation: true\n', 'utf8').toString('base64')
+  let undoCalls = 0
+  const store = makeStore({
+    readSnapshot: async () => ({ id: 'snap-1', entries: [{ path: skill.path, rawBase64, afterBase64 }] }),
+    undo: async (snapshotId) => {
+      undoCalls += 1
+      return { snapshot: { id: snapshotId ?? 'snap-1' }, restoredCount: 1, changed: true, alreadyRestored: false }
+    },
+  })
+  const protectedRoutes = createRoutes({
+    service: makeService([skill]),
+    store,
+    protection: makeProtectionStub({ fingerprints: [fp] }),
+  })
+  const blocked = await routeOf(protectedRoutes, ROUTE_PATHS.undo).handler({ snapshotId: 'snap-1' })
+  assert.equal(blocked.status, 409)
+  assert.equal(blocked.json.code, 'PROTECTED_SKILL')
+  assert.equal(undoCalls, 0)
+
+  const corruptRoutes = createRoutes({
+    service: makeService([skill]),
+    store,
+    protection: makeProtectionStub({
+      readStatus: async () => ({ available: false, corrupted: true, count: 0, error: 'broken' }),
+    }),
+  })
+  const blockedCorrupt = await routeOf(corruptRoutes, ROUTE_PATHS.undo).handler({ snapshotId: 'snap-1' })
+  assert.equal(blockedCorrupt.status, 503)
+  assert.equal(blockedCorrupt.json.code, 'PROTECTION_UNAVAILABLE')
+  assert.equal(undoCalls, 0)
+
+  const safeRoutes = createRoutes({
+    service: makeService([skill]),
+    store,
+    protection: makeProtectionStub(),
+  })
+  const allowed = await routeOf(safeRoutes, ROUTE_PATHS.undo).handler({ snapshotId: 'snap-1' })
+  assert.equal(allowed.status, 200)
+  assert.equal(allowed.json.restoredCount, 1)
+  assert.equal(undoCalls, 1)
+})
+
+test('batch-toggle validates expectedHashes format and passes hashes through to conflict checks', async () => {
+  const currentHash = 'a'.repeat(64)
+  const store = makeStore()
+  const guardedStore = {
+    calls: store.calls,
+    applyBatch: async (mutations, options) => {
+      for (const mutation of mutations) {
+        if (mutation.expectedSha256 !== currentHash) {
+          throw new SkillWriteError('SKILL_CONFLICT', '文件已被外部修改，请刷新后重试', { status: 409 })
+        }
+      }
+      return store.applyBatch(mutations, options)
+    },
+  }
+  const routes = createRoutes({ service: makeService([makeSkill({ fileSha256: currentHash })]), store: guardedStore })
+  const batch = routeOf(routes, ROUTE_PATHS.batchToggle).handler
+
+  for (const expectedHashes of [
+    { 'user-dsh::alpha': 'not-a-sha' },
+    { 'user-dsh::alpha': 'g'.repeat(64) },
+    { '': currentHash },
+    ['x'],
+  ]) {
+    const bad = await batch({ ids: ['user-dsh::alpha'], hibernated: true, expectedHashes })
+    assert.equal(bad.status, 400)
+    assert.equal(bad.json.code, 'INVALID_INPUT')
+  }
+  assert.equal(store.calls.length, 0)
+
+  const stale = await batch({
+    ids: ['user-dsh::alpha'],
+    hibernated: true,
+    expectedHashes: { 'user-dsh::alpha': 'b'.repeat(64) },
+  })
+  assert.equal(stale.status, 409)
+  assert.equal(stale.json.code, 'SKILL_CONFLICT')
+  assert.equal(store.calls.length, 0)
+
+  const fresh = await batch({
+    ids: ['user-dsh::alpha'],
+    hibernated: true,
+    expectedHashes: { 'user-dsh::alpha': 'A'.repeat(64) },
+  })
+  assert.equal(fresh.status, 200)
+  assert.equal(fresh.json.changedCount, 1)
+  assert.equal(store.calls.length, 1)
+  assert.equal(store.calls[0].mutations[0].expectedSha256, currentHash)
+})
+
+test('toggle and batch-toggle give honest hibernation hints when userInvocable is false', async () => {
+  const manualBlocked = makeSkill({ userInvocable: false })
+  const toggleStore = makeStore()
+  const toggleRoutes = createRoutes({ service: makeService([manualBlocked]), store: toggleStore })
+  const toggled = await routeOf(toggleRoutes, ROUTE_PATHS.toggle).handler({
+    id: manualBlocked.id,
+    hibernated: true,
+  })
+  assert.equal(toggled.status, 200)
+  assert.equal(toggled.json.hotReloadHint.includes('仍可输入'), false)
+  assert.equal(toggled.json.hotReloadHint.includes('仍可随时输入'), false)
+  assert.ok(toggled.json.hotReloadHint.includes('禁用 /alpha 手动唤起'))
+  assert.ok(toggled.json.hotReloadHint.includes('无法通过模型或斜杠命令触发'))
+
+  const normalToggle = await routeOf(
+    createRoutes({ service: makeService([makeSkill({ userInvocable: true })]), store: makeStore() }),
+    ROUTE_PATHS.toggle,
+  ).handler({ id: 'user-dsh::alpha', hibernated: true })
+  assert.ok(normalToggle.json.hotReloadHint.includes('仍可随时输入 /alpha 手动唤起'))
+
+  const batchRoutes = createRoutes({
+    service: makeService([
+      makeSkill({ userInvocable: false }),
+      makeSkill({ id: 'user-dsh::beta', name: 'beta', path: '/skills/beta/SKILL.md', userInvocable: true }),
+    ]),
+    store: makeStore(),
+  })
+  const batched = await routeOf(batchRoutes, ROUTE_PATHS.batchToggle).handler({
+    ids: ['user-dsh::alpha', 'user-dsh::beta'],
+    hibernated: true,
+  })
+  assert.equal(batched.status, 200)
+  assert.ok(batched.json.hotReloadHint.includes('1 个技能不支持 /技能名 手动唤起'))
+  assert.ok(batched.json.hotReloadHint.includes('无法触发'))
+})
+
+test('POST install-sister ignores malicious body package names and returns application & sisterPlugin on success', async () => {
+  const receivedArgs = []
+  const routes = createRoutes({
+    service: {
+      buildReport: async () => ({ skills: [], roots: [] }),
+      probeDirectSisterInstall: () => ({ supported: true, canDirectInstall: true, reason: 'ok' }),
+      installSister: (...args) => {
+        receivedArgs.push(args)
+        return Promise.resolve({
+          ok: true,
+          packageName: 'dsh-plugin-slim',
+          application: 'applied',
+          installedVersion: '0.4.0',
+          sisterPlugin: { packageName: 'dsh-plugin-slim', installed: true },
+          hotReloadHint: 'installed',
+        })
+      },
+    },
+  })
+  const install = routeOf(routes, ROUTE_PATHS.installSister).handler
+  const response = await install({
+    packageName: 'evil-package',
+    name: '../../evil',
+    installCommand: 'rm -rf /',
+  })
+  assert.equal(response.status, 200)
+  assert.equal(response.json.ok, true)
+  assert.equal(response.json.packageName, 'dsh-plugin-slim')
+  assert.equal(response.json.application, 'applied')
+  assert.deepEqual(response.json.sisterPlugin, { packageName: 'dsh-plugin-slim', installed: true })
+  assert.deepEqual(receivedArgs, [[]])
+})
+
+test('POST install-sister rejects concurrent calls with 409 INSTALL_BUSY and releases the lock', async () => {
+  let releaseInstall
+  let calls = 0
+  const routes = createRoutes({
+    service: {
+      buildReport: async () => ({ skills: [], roots: [] }),
+      probeDirectSisterInstall: () => ({ supported: true, canDirectInstall: true, reason: 'ok' }),
+      installSister: () => {
+        calls += 1
+        return new Promise((resolvePromise) => {
+          releaseInstall = () =>
+            resolvePromise({
+              ok: true,
+              packageName: 'dsh-plugin-slim',
+              application: 'restart-required',
+              sisterPlugin: { packageName: 'dsh-plugin-slim', installed: false },
+            })
+        })
+      },
+    },
+  })
+  const install = routeOf(routes, ROUTE_PATHS.installSister).handler
+  const firstPromise = install({})
+  await new Promise((resolveNow) => setImmediate(resolveNow))
+  const busy = await install({})
+  assert.equal(busy.status, 409)
+  assert.equal(busy.json.code, 'INSTALL_BUSY')
+  releaseInstall()
+  const first = await firstPromise
+  assert.equal(first.status, 200)
+  assert.equal(first.json.application, 'restart-required')
+  assert.equal(calls, 1)
+
+  const after = install({})
+  assert.equal(calls, 2)
+  releaseInstall()
+  assert.equal((await after).status, 200)
+})
+
+test('POST install-sister maps unsupported (501), already installed (409) and exceptions (502)', async () => {
+  const unsupportedProbe = createRoutes({
+    service: {
+      buildReport: async () => ({ skills: [], roots: [] }),
+      probeDirectSisterInstall: () => ({ supported: false, canDirectInstall: false, reason: 'no-plugin-manager' }),
+      installSister: async () => ({ ok: true }),
+    },
+  })
+  const unsupported1 = await routeOf(unsupportedProbe, ROUTE_PATHS.installSister).handler({})
+  assert.equal(unsupported1.status, 501)
+  assert.equal(unsupported1.json.code, 'INSTALL_UNSUPPORTED')
+  assert.ok(unsupported1.json.installCommand.includes('dsh-plugin-slim'))
+
+  const unsupportedResult = createRoutes({
+    service: {
+      buildReport: async () => ({ skills: [], roots: [] }),
+      probeDirectSisterInstall: () => ({ supported: true, canDirectInstall: true, reason: 'ok' }),
+      installSister: async () => ({ ok: false, code: 'INSTALL_UNSUPPORTED', reason: 'no-install-method' }),
+    },
+  })
+  const unsupported2 = await routeOf(unsupportedResult, ROUTE_PATHS.installSister).handler({})
+  assert.equal(unsupported2.status, 501)
+  assert.equal(unsupported2.json.code, 'INSTALL_UNSUPPORTED')
+
+  const alreadyRoutes = createRoutes({
+    service: {
+      buildReport: async () => ({ skills: [], roots: [] }),
+      probeDirectSisterInstall: () => ({ supported: true, canDirectInstall: true, reason: 'ok' }),
+      installSister: async () => ({ ok: false, code: 'ALREADY_INSTALLED' }),
+      sisterPlugin: async () => ({
+        packageName: 'dsh-plugin-slim',
+        installed: true,
+        installCommand: 'dsh plugin --profile desktop add dsh-plugin-slim',
+      }),
+    },
+  })
+  const already = await routeOf(alreadyRoutes, ROUTE_PATHS.installSister).handler({})
+  assert.equal(already.status, 409)
+  assert.equal(already.json.code, 'ALREADY_INSTALLED')
+  assert.equal(already.json.sisterPlugin.installed, true)
+
+  const throwingRoutes = createRoutes({
+    service: {
+      buildReport: async () => ({ skills: [], roots: [] }),
+      probeDirectSisterInstall: () => ({ supported: true, canDirectInstall: true, reason: 'ok' }),
+      installSister: async () => {
+        throw new Error('boom at C:\\Users\\secret\\plugin.js:1:2\n    at install (C:\\Users\\secret\\pm.js:10:5)')
+      },
+    },
+  })
+  const installThrow = routeOf(throwingRoutes, ROUTE_PATHS.installSister).handler
+  const failed = await installThrow({})
+  assert.equal(failed.status, 502)
+  assert.equal(failed.json.code, 'INSTALL_RESULT_UNKNOWN')
+  assert.equal(String(failed.json.detail ?? '').includes('C:\\'), false)
+  assert.equal(String(failed.json.detail ?? '').includes('at install'), false)
+  assert.ok(failed.json.installCommand.includes('dsh-plugin-slim'))
 })
