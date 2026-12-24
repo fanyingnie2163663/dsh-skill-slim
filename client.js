@@ -17,6 +17,7 @@
     { id: 'readonly', label: '只读（插件/内置）' },
     { id: 'truncated', label: '超长截断' },
     { id: 'shadowed', label: '被遮蔽' },
+    { id: 'overlap', label: '描述重合' },
   ]
 
   var SOURCES = [
@@ -99,6 +100,19 @@
     '.ss-banner{display:flex;align-items:flex-start;gap:9px;padding:12px 14px;border:1px solid var(--ss-border);border-radius:11px;background:var(--ss-card);color:var(--ss-text2)}.ss-banner-success{background:var(--ss-f-successbg)}.ss-banner-error{border-color:var(--ss-f-danger);background:var(--ss-f-dangerbg);color:var(--ss-f-danger)}',
     '.ss-banner-body{flex:1;min-width:0}.ss-banner-title{color:var(--ss-text);font-weight:650}.ss-banner-error .ss-banner-title{color:var(--ss-f-danger)}.ss-banner-hint{margin-top:4px;font-size:12px;overflow-wrap:anywhere}.ss-banner-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:9px}',
     '.ss-banner details{margin-top:6px;font-size:12px}.ss-banner summary{cursor:pointer}.ss-banner pre{margin:6px 0 0;white-space:pre-wrap;overflow-wrap:anywhere}',
+    '.ss-diag{flex-shrink:0;display:flex;flex-direction:column;gap:10px;padding:11px 14px;border:1px solid var(--ss-f-brandline);border-radius:12px;background:var(--ss-f-brandtint)}',
+    '.ss-diagbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.ss-diagtitle{color:var(--ss-text);font-weight:650}.ss-diagcount{display:inline-flex;align-items:center;padding:1px 8px;border:1px solid var(--ss-border);border-radius:999px;background:var(--ss-card);color:var(--ss-text2);font-size:11px;font-weight:620}',
+    '.ss-diagtabs{display:flex;gap:4px;flex-wrap:wrap}.ss-diagtab{min-height:30px;padding:3px 11px;border:1px solid var(--ss-border);border-radius:8px;color:var(--ss-text2);background:var(--ss-card);font-size:12px}.ss-diagtab[aria-selected="true"]{border-color:var(--ss-accent);color:var(--ss-f-accent);font-weight:650}',
+    '.ss-diagbody{display:flex;flex-direction:column;gap:10px}.ss-diagcard{display:flex;flex-direction:column;gap:7px;padding:11px 12px;border:1px solid var(--ss-border);border-radius:11px;background:var(--ss-card)}.ss-diagcardhead{display:flex;align-items:center;gap:7px;flex-wrap:wrap}.ss-diagcardtitle{margin:0;color:var(--ss-text);font-size:13px;font-weight:650;overflow-wrap:anywhere}',
+    '.ss-sev{display:inline-flex;align-items:center;padding:1px 8px;border-radius:999px;font-size:11px;font-weight:650}.ss-sev-high{color:var(--ss-f-danger);background:var(--ss-f-dangerbg)}.ss-sev-medium{color:var(--ss-f-warn);background:var(--ss-f-warnbg)}.ss-sev-info{color:var(--ss-f-info);background:var(--ss-f-infobg)}',
+    '.ss-diagtext{margin:0;color:var(--ss-text2);font-size:12px;line-height:1.55;overflow-wrap:anywhere}.ss-diagkeep{margin:0;padding:7px 9px;border-radius:8px;background:var(--ss-f-successbg);color:var(--ss-text2);font-size:12px;overflow-wrap:anywhere}',
+    '.ss-chips{display:flex;gap:6px;flex-wrap:wrap}.ss-chip{display:inline-flex;align-items:center;padding:2px 8px;border:1px solid var(--ss-border);border-radius:999px;background:var(--ss-soft);color:var(--ss-text2);font-size:11px}',
+    '.ss-members{display:flex;flex-direction:column;gap:6px;margin:0;padding:0;list-style:none}.ss-member{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:7px 9px;border:1px solid var(--ss-hair);border-radius:9px;background:var(--ss-soft)}.ss-memberrole{color:var(--ss-text3);font-size:11px;overflow-wrap:anywhere}.ss-membername{padding:0;border:0;background:transparent;color:var(--ss-accent);font-weight:650;text-align:left;overflow-wrap:anywhere}.ss-membername:hover{text-decoration:underline}',
+    '.ss-diagactions{display:flex;gap:8px;flex-wrap:wrap}.ss-diagwarn{padding:8px 10px;border:1px solid var(--ss-f-warnline);border-radius:9px;background:var(--ss-f-warnbg);color:var(--ss-f-warn);font-size:12px;overflow-wrap:anywhere}.ss-diagdanger{padding:8px 10px;border:1px solid var(--ss-f-danger);border-radius:9px;background:var(--ss-f-dangerbg);color:var(--ss-f-danger);font-size:12px;overflow-wrap:anywhere}',
+    '.ss-chain{display:flex;align-items:center;gap:7px;flex-wrap:wrap;font-size:12px}.ss-chainarrow{color:var(--ss-text3)}.ss-sharebar{display:flex;align-items:center;gap:8px}.ss-sharebar .ss-meter{flex:1;margin-top:0}.ss-sharename{min-width:120px;padding:0;border:0;background:transparent;color:var(--ss-text);text-align:left;overflow-wrap:anywhere}.ss-sharepct{color:var(--ss-text2);font-variant-numeric:tabular-nums;white-space:nowrap}',
+    '.ss-focuschip{flex-shrink:0;display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 12px;border:1px solid var(--ss-f-brandline);border-radius:11px;background:var(--ss-f-brandtint);color:var(--ss-text2);font-size:12px}',
+    '.ss-warnbadge{display:inline-flex;align-items:center;min-height:20px;padding:2px 8px;border-radius:6px;font-size:11px;font-weight:620}.ss-warnbadge-overlap{color:var(--ss-f-warn);background:var(--ss-f-warnbg)}.ss-warnbadge-trigger{color:var(--ss-f-danger);background:var(--ss-f-dangerbg)}',
+    '@container skill-slim (max-width:650px){.ss-diagcardhead{align-items:flex-start}.ss-sharename{min-width:96px}.ss-member{align-items:flex-start}}',
     '.ss-toolbar{display:flex;flex-direction:column;gap:9px;padding:12px 14px;border:1px solid var(--ss-border);border-radius:12px;background:var(--ss-card)}.ss-toolrow{display:flex;align-items:center;gap:9px;flex-wrap:wrap}',
     '.ss-search{position:relative;flex:1 1 260px;min-width:180px}.ss-search .ss-icon{position:absolute;left:11px;top:50%;transform:translateY(-50%);color:var(--ss-text3);pointer-events:none}.ss-search input{width:100%;height:36px;padding:7px 12px 7px 34px;border:1px solid var(--ss-border);border-radius:9px;color:var(--ss-text);background:var(--ss-card)}.ss-search input::placeholder{color:var(--ss-text3)}.ss-search input:focus{border-color:var(--ss-focus)}',
     '.ss-tabs{display:flex;gap:4px;flex-wrap:wrap;padding:3px;border:1px solid var(--ss-border);border-radius:11px;background:var(--ss-soft)}.ss-tab{min-height:30px;padding:3px 11px;border:0;border-radius:7px;color:var(--ss-text2);background:transparent;font-size:12px}.ss-tab:hover{color:var(--ss-text);background:var(--ss-card)}.ss-tab[aria-selected="true"]{color:var(--ss-text);background:var(--ss-card);font-weight:650;box-shadow:0 1px 4px rgba(24,12,34,.1)}',
@@ -218,6 +232,7 @@
     return FILTERS.filter(function (item) {
       if (item.id === 'truncated') return number(current.truncated) > 0 || activeFilter === 'truncated'
       if (item.id === 'shadowed') return number(current.shadowed) > 0 || activeFilter === 'shadowed'
+      if (item.id === 'overlap') return number(current.overlap) > 0 || activeFilter === 'overlap'
       return true
     })
   }
@@ -231,9 +246,12 @@
     return list.filter(function (skill) {
       var footprint = skill.footprint || {}
       var filterMatch = filter === 'all'
-        || (filter === 'truncated' ? skill.shadowed !== true && footprint.descriptionTruncated === true : skill.status === filter)
+        || (filter === 'truncated' ? skill.shadowed !== true && footprint.descriptionTruncated === true
+          : filter === 'overlap' ? Array.isArray(skill.overlapGroupIds) && skill.overlapGroupIds.length > 0
+            : skill.status === filter)
       var sourceMatch = source === 'all' || skill.sourceGroup === source
       if (!filterMatch || !sourceMatch) return false
+      if (Array.isArray(opts.focusIds) && opts.focusIds.indexOf(skill.id) === -1) return false
       if (!needle) return true
       var haystack = [skill.name, skill.purpose, skill.description, skill.sourceLabel, skill.source]
         .concat(Array.isArray(skill.badges) ? skill.badges : []).join(' ').toLocaleLowerCase()
@@ -329,6 +347,93 @@
         },
       ],
     }
+  }
+
+  /* M5 深度诊断：纯函数归一化。旧报告没有 diagnostics 时安全降级为空结构，绝不抛错。 */
+  function arrayOf(value) { return Array.isArray(value) ? value : [] }
+
+  function emptyDiagnostics() {
+    return {
+      overlapGroups: [], overlapTruncated: false, overlapSkillIds: [],
+      budget: { totalResidentLineTokens: 0, topResident: [], topResidentSharePercent: 0, truncationRisks: [], nearLimitSkills: [] },
+      shadowChains: [],
+      summary: { overlapGroupCount: 0, overlapSkillCount: 0, overlapSavableTokens: 0, truncationRiskCount: 0, triggerLostCount: 0, nearLimitCount: 0, shadowChainCount: 0, totalDiagnosticCount: 0 },
+    }
+  }
+
+  function normalizeDiagnostics(report) {
+    var base = emptyDiagnostics()
+    var diag = report && typeof report === 'object' ? report.diagnostics : null
+    if (!diag || typeof diag !== 'object') return base
+    var budget = diag.budget && typeof diag.budget === 'object' ? diag.budget : {}
+    var summary = diag.summary && typeof diag.summary === 'object' ? diag.summary : {}
+    var groups = arrayOf(diag.overlapGroups)
+    var chains = arrayOf(diag.shadowChains)
+    var risks = arrayOf(budget.truncationRisks)
+    var nearLimit = arrayOf(budget.nearLimitSkills)
+    base.overlapGroups = groups
+    base.overlapTruncated = diag.overlapTruncated === true
+    base.overlapSkillIds = arrayOf(diag.overlapSkillIds)
+    base.budget = {
+      totalResidentLineTokens: number(budget.totalResidentLineTokens),
+      topResident: arrayOf(budget.topResident),
+      topResidentSharePercent: number(budget.topResidentSharePercent),
+      truncationRisks: risks,
+      nearLimitSkills: nearLimit,
+    }
+    base.shadowChains = chains
+    var lost = risks.filter(function (risk) { return risk && risk.triggerLost === true }).length
+    base.summary = {
+      overlapGroupCount: number(summary.overlapGroupCount) || groups.length,
+      overlapSkillCount: number(summary.overlapSkillCount) || base.overlapSkillIds.length,
+      overlapSavableTokens: number(summary.overlapSavableTokens),
+      truncationRiskCount: number(summary.truncationRiskCount) || risks.length,
+      triggerLostCount: number(summary.triggerLostCount) || lost,
+      nearLimitCount: number(summary.nearLimitCount) || nearLimit.length,
+      shadowChainCount: number(summary.shadowChainCount) || chains.length,
+      totalDiagnosticCount: 0,
+    }
+    base.summary.totalDiagnosticCount = number(summary.totalDiagnosticCount)
+      || (base.summary.overlapGroupCount + base.summary.truncationRiskCount + base.summary.shadowChainCount)
+    return base
+  }
+
+  /* 0 异常且无近限/分析截断时，诊断区完全不渲染（零占位）；绝不因普通 topResident 非空强行占位。 */
+  function hasDiagnostics(diag) {
+    if (!diag) return false
+    return diag.summary.totalDiagnosticCount > 0 || diag.summary.nearLimitCount > 0 || diag.overlapTruncated === true
+  }
+
+  function hasDiagnosticAnomalies(diag) {
+    if (!diag) return false
+    var s = diag.summary
+    return s.overlapGroupCount > 0 || s.truncationRiskCount > 0 || s.shadowChainCount > 0
+  }
+
+  function overlapGroupsForSkill(diag, skillId) {
+    return arrayOf(diag && diag.overlapGroups).filter(function (group) {
+      return arrayOf(group && group.members).some(function (member) { return member && member.id === skillId })
+    })
+  }
+
+  function shadowChainsForSkill(diag, skillId) {
+    return arrayOf(diag && diag.shadowChains).filter(function (chain) {
+      if (!chain) return false
+      if (chain.winner && chain.winner.id === skillId) return true
+      return arrayOf(chain.losers).some(function (loser) { return loser && loser.id === skillId })
+    })
+  }
+
+  function truncationRiskForSkill(diag, skillId) {
+    return arrayOf(diag && diag.budget && diag.budget.truncationRisks).filter(function (risk) { return risk && risk.id === skillId })[0] || null
+  }
+
+  function overlapGroupById(diag, groupId) {
+    return arrayOf(diag && diag.overlapGroups).filter(function (group) { return group && group.id === groupId })[0] || null
+  }
+
+  function focusSkillIdsForGroup(group) {
+    return arrayOf(group && group.members).map(function (member) { return member && member.id }).filter(Boolean)
   }
 
   function request(path, options) {
@@ -480,9 +585,14 @@
       var report = props.report
       var summary = report.summary || {}
       var conclusion = '当前共有 ' + formatNumber(summary.activeResidentSkills) + ' 个技能常驻在每轮技能目录中，共占约 ' + formatTokens(summary.totalCatalogTokens) + '；另有 ' + formatNumber(summary.hibernatedSkills) + ' 个本地技能已常驻休眠（省下 ' + formatTokens(summary.savedResidentTokens) + '），仍可随时输入 /技能名 手动唤起。'
+      var diagSummary = (props.diagnostics && props.diagnostics.summary) || {}
       var quick = []
-      if (number(summary.truncatedDescriptions) > 0) quick.push({ id: 'truncated', text: formatNumber(summary.truncatedDescriptions) + ' 个简介超 500 字被截断' })
-      if (number(summary.shadowedSkills) > 0) quick.push({ id: 'shadowed', text: formatNumber(summary.shadowedSkills) + ' 个同名技能被遮蔽' })
+      if (number(summary.truncatedDescriptions) > 0) {
+        var lostCount = number(diagSummary.triggerLostCount)
+        quick.push({ id: 'truncated', tab: lostCount > 0 ? 'budget' : '', text: formatNumber(summary.truncatedDescriptions) + ' 个简介超 500 字' + (lostCount > 0 ? '（含 ' + formatNumber(lostCount) + ' 个丢失触发词）' : '被截断') })
+      }
+      if (number(summary.shadowedSkills) > 0) quick.push({ id: 'shadowed', tab: number(diagSummary.shadowChainCount) > 0 ? 'shadow' : '', text: formatNumber(summary.shadowedSkills) + ' 个同名技能被遮蔽' })
+      if (number(diagSummary.overlapGroupCount) > 0) quick.push({ id: 'overlap', tab: 'overlap', text: formatNumber(diagSummary.overlapGroupCount) + ' 组描述重合' })
       return h('section', { className: 'ss-hero', 'aria-labelledby': 'ss-conclusion' },
         h('div', { className: 'ss-herobody' },
           h('div', { className: 'ss-eyebrow' }, glyph('spark', 14), '本次静态体检结论'),
@@ -495,7 +605,14 @@
         quick.length ? h('div', { className: 'ss-quickbar', role: 'note' },
           h('span', null, '异常速览：'),
           quick.map(function (item) {
-            return h('button', { key: item.id, type: 'button', className: 'ss-btn ss-btn-small', onClick: function () { props.onQuickFilter(item.id) } }, item.text)
+            return h('button', { key: item.id, type: 'button', className: 'ss-btn ss-btn-small', onClick: function () {
+              if (item.tab && typeof props.onOpenDiag === 'function') {
+                props.onOpenDiag(item.tab)
+                if (item.id === 'truncated' || item.id === 'shadowed') props.onQuickFilter(item.id)
+              } else {
+                props.onQuickFilter(item.id)
+              }
+            } }, item.text)
           })) : null)
     }
 
@@ -534,6 +651,9 @@
       var maximum = Math.max(resident, body, 1)
       var hints = Array.isArray(skill.triggerHints) ? skill.triggerHints.slice(0, 3) : []
       var badges = Array.isArray(skill.badges) ? skill.badges.slice(0, 4) : []
+      var warnBadges = []
+      if (Array.isArray(skill.overlapGroupIds) && skill.overlapGroupIds.length > 0) warnBadges.push({ cls: 'ss-warnbadge-overlap', text: '描述重合 ' + skill.overlapGroupIds.length + ' 组' })
+      if (skill.triggerLostByTruncation === true) warnBadges.push({ cls: 'ss-warnbadge-trigger', text: '截断丢失触发词' })
       return h('article', { className: 'ss-skill', key: skill.id },
         h('div', { className: 'ss-skillmain' },
           manageable ? h('label', { className: 'ss-check' }, h('input', { type: 'checkbox', checked: props.selected === true, onChange: function () { props.onSelect(skill.id) }, 'aria-label': '选择 ' + skill.name + ' 进行批量操作', disabled: Boolean(props.busy) })) : null,
@@ -544,6 +664,7 @@
               h('span', { className: 'ss-status ss-status-' + skill.status }, statusLabel(skill))),
             h('p', { className: 'ss-purpose' }, skill.purpose || skill.catalogDescription || '这个技能没有填写用途摘要。'),
             badges.length ? h('div', { className: 'ss-badges' }, badges.map(function (badge, index) { return h('span', { className: 'ss-badge', key: index }, badge) })) : null,
+            warnBadges.length ? h('div', { className: 'ss-badges' }, warnBadges.map(function (item, index) { return h('span', { className: 'ss-warnbadge ' + item.cls, key: 'w' + index }, item.text) })) : null,
             h('div', { className: 'ss-footprints' },
               h('div', { className: 'ss-footprint' },
                 h('div', { className: 'ss-footprinthead' }, h('span', null, hibernated ? '恢复后的每轮常驻' : '每轮常驻'), h('strong', null, formatTokens(skill.status === 'shadowed' ? 0 : resident))),
@@ -562,6 +683,132 @@
             h('button', { type: 'button', className: 'ss-btn ss-btn-quiet ss-btn-small', onClick: function () { props.onOpenDetail(skill.id) } }, '详情'))))
     }
 
+    function severityLabel(severity) {
+      if (severity === 'high') return '高风险'
+      if (severity === 'info') return '仅供参考'
+      return '值得留意'
+    }
+
+    function roleLabel(member) {
+      if (!member) return ''
+      if (member.role === 'readonly-anchor' || member.canToggle !== true) return '只读锚点'
+      if (member.role === 'local-candidate') return '本地可写候选'
+      return '本地可写'
+    }
+
+    function contentBadge(chain) {
+      if (!chain) return '无法比对'
+      if (chain.allSameContent === true) return '内容完全一致'
+      if (chain.allSameContent === false) return '内容不同'
+      return '无法比对'
+    }
+
+    function DiagPanel(props) {
+      var diag = props.diagnostics
+      if (!hasDiagnostics(diag)) return null
+      var summary = diag.summary
+      var open = props.open === true
+      var tabs = []
+      if (summary.overlapGroupCount > 0 || diag.overlapTruncated === true) tabs.push({ id: 'overlap', label: '触发/描述重合 ' + formatNumber(summary.overlapGroupCount) })
+      if (summary.truncationRiskCount > 0 || summary.nearLimitCount > 0 || diag.budget.topResident.length > 0) tabs.push({ id: 'budget', label: '常驻大头与截断 ' + formatNumber(summary.truncationRiskCount) })
+      if (summary.shadowChainCount > 0) tabs.push({ id: 'shadow', label: '同名遮蔽链 ' + formatNumber(summary.shadowChainCount) })
+      var head = h('div', { className: 'ss-diagbar' },
+        h('span', { className: 'ss-diagtitle' }, '深度诊断'),
+        summary.overlapGroupCount > 0 ? h('span', { className: 'ss-diagcount' }, formatNumber(summary.overlapGroupCount) + ' 组重合') : null,
+        diag.overlapTruncated === true && summary.overlapGroupCount === 0 ? h('span', { className: 'ss-diagcount' }, '重合分析已截断') : null,
+        summary.truncationRiskCount > 0 ? h('span', { className: 'ss-diagcount' }, formatNumber(summary.truncationRiskCount) + ' 个截断隐患') : null,
+        summary.nearLimitCount > 0 && summary.truncationRiskCount === 0 ? h('span', { className: 'ss-diagcount' }, formatNumber(summary.nearLimitCount) + ' 个接近 500 字') : null,
+        summary.shadowChainCount > 0 ? h('span', { className: 'ss-diagcount' }, formatNumber(summary.shadowChainCount) + ' 条遮蔽链') : null,
+        h('button', { type: 'button', className: 'ss-btn ss-btn-small', onClick: props.onToggle, 'aria-expanded': open ? 'true' : 'false' }, open ? '收起深度诊断' : '展开深度诊断'))
+      if (!open) {
+        return h('section', { className: 'ss-diag', 'aria-label': '深度诊断总览' }, head,
+          h('p', { className: 'ss-diagtext' }, '默认折叠，不占用技能清单首屏；展开后可查看重合组、常驻大头与截断、同名遮蔽链。'))
+      }
+      var activeTab = tabs.some(function (item) { return item.id === props.tab }) ? props.tab : (tabs[0] ? tabs[0].id : 'overlap')
+
+      function diagTabKeyDown(event, index) {
+        if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
+        if (typeof event.preventDefault === 'function') event.preventDefault()
+        if (!tabs.length) return
+        var next = (index + (event.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length
+        props.onSelectTab(tabs[next].id)
+        if (typeof document !== 'undefined') {
+          var node = document.getElementById('ss-diagtab-' + tabs[next].id)
+          if (node && typeof node.focus === 'function') node.focus()
+        }
+      }
+
+      function overlapBody() {
+        return h('div', { className: 'ss-diagbody', id: 'ss-diagpanel', role: 'tabpanel', 'aria-labelledby': 'ss-diagtab-overlap' },
+          diag.overlapTruncated ? h('p', { className: 'ss-diagtext' }, diag.overlapGroups.length ? '技能数量过多，已按常驻开销优先分析前 400 个。' : '技能数量过多，已按常驻开销优先分析前 400 个，当前未发现重合组。') : null,
+          diag.overlapGroups.map(function (group) {
+            return h('article', { className: 'ss-diagcard', key: group.id },
+              h('div', { className: 'ss-diagcardhead' },
+                h('span', { className: 'ss-sev ss-sev-' + (group.severity || 'medium') }, severityLabel(group.severity)),
+                h('h4', { className: 'ss-diagcardtitle' }, group.title || '描述重合'),
+                number(group.potentialSavableTokens) > 0 ? h('span', { className: 'ss-diagcount' }, '保守可省 ~' + formatNumber(group.potentialSavableTokens) + ' tokens') : null),
+              h('p', { className: 'ss-diagtext' }, group.reason || ''),
+              arrayOf(group.matchedFeatures).length ? h('div', { className: 'ss-chips' }, arrayOf(group.matchedFeatures).map(function (feature, index) { return h('span', { className: 'ss-chip', key: index }, '共享特征：' + feature) })) : null,
+              group.keepWhen ? h('p', { className: 'ss-diagkeep' }, '何时建议都保留：' + group.keepWhen) : null,
+              h('ul', { className: 'ss-members' }, arrayOf(group.members).map(function (member) {
+                return h('li', { className: 'ss-member', key: member.id },
+                  h('button', { type: 'button', className: 'ss-membername', onClick: function () { props.onOpenDetail(member.id) } }, member.name || member.id),
+                  h('span', { className: 'ss-memberrole' }, roleLabel(member) + ' · ' + (member.sourceLabel || member.source || '') + ' · ' + formatTokens(member.residentTokens)),
+                  member.canToggle === true && member.status === 'resident' ? h('button', { type: 'button', className: 'ss-btn ss-btn-small', disabled: Boolean(props.busy), onClick: function () { props.onToggleMember(member) } }, '常驻休眠') : null)
+              })),
+              h('div', { className: 'ss-diagactions' },
+                h('button', { type: 'button', className: 'ss-btn ss-btn-small', onClick: function () { props.onFocusGroup(group.id) } }, '在下方只看本组技能'),
+                props.focusGroupId === group.id ? h('button', { type: 'button', className: 'ss-btn ss-btn-quiet ss-btn-small', onClick: props.onClearFocus }, '清除本组筛选') : null))
+          }))
+      }
+
+      function budgetBody() {
+        var budget = diag.budget
+        return h('div', { className: 'ss-diagbody', id: 'ss-diagpanel', role: 'tabpanel', 'aria-labelledby': 'ss-diagtab-budget' },
+          budget.topResident.length ? h('div', { className: 'ss-diagcard' },
+            h('h4', { className: 'ss-diagcardtitle' }, '常驻大头 Top ' + formatNumber(budget.topResident.length) + '（合计占 ' + formatNumber(budget.topResidentSharePercent) + '%）'),
+            budget.topResident.map(function (item) {
+              return h('div', { className: 'ss-sharebar', key: item.id },
+                h('button', { type: 'button', className: 'ss-sharename', onClick: function () { props.onOpenDetail(item.id) } }, item.name || item.id),
+                h('div', { className: 'ss-meter' }, h('span', { style: { width: Math.max(2, Math.min(100, number(item.sharePercent))) + '%' } })),
+                h('span', { className: 'ss-sharepct' }, formatTokens(item.residentTokens) + ' · ' + formatNumber(item.sharePercent) + '%'))
+            })) : null,
+          budget.truncationRisks.map(function (risk) {
+            return h('article', { className: 'ss-diagcard', key: risk.id },
+              h('div', { className: 'ss-diagcardhead' },
+                h('span', { className: 'ss-sev ss-sev-' + (risk.severity === 'high' ? 'high' : 'medium') }, risk.triggerLost === true ? '丢失触发词' : '超 500 字'),
+                h('button', { type: 'button', className: 'ss-membername', onClick: function () { props.onOpenDetail(risk.id) } }, risk.name || risk.id),
+                h('span', { className: 'ss-memberrole' }, '原文 ' + formatNumber(risk.originalChars) + ' 字 · 被砍掉 ' + formatNumber(risk.lostChars) + ' 字')),
+              risk.triggerLost === true ? h('div', { className: 'ss-diagdanger' }, '被截断的 500 字之后包含触发条件，模型每轮可能看不到。') : h('div', { className: 'ss-diagwarn' }, '简介超过 500 字，后半段不进入每轮目录。'),
+              arrayOf(risk.lostTriggerClauses).length ? h('ul', { className: 'ss-triggers' }, arrayOf(risk.lostTriggerClauses).map(function (clause, index) { return h('li', { key: index }, '丢失短句：' + clause) })) : null)
+          }),
+          budget.nearLimitSkills.length ? h('div', { className: 'ss-diagwarn' }, '接近 500 字截断线：' + budget.nearLimitSkills.map(function (item) { return (item.name || item.id) + '（还剩 ' + formatNumber(item.remainingChars) + ' 字）' }).join('、') + '。再多写几句就可能被截断。') : null)
+      }
+
+      function shadowBody() {
+        return h('div', { className: 'ss-diagbody', id: 'ss-diagpanel', role: 'tabpanel', 'aria-labelledby': 'ss-diagtab-shadow' }, diag.shadowChains.map(function (chain, index) {
+          var winner = chain.winner || {}
+          return h('article', { className: 'ss-diagcard', key: (chain.name || 'chain') + ':' + index },
+            h('div', { className: 'ss-diagcardhead' },
+              h('h4', { className: 'ss-diagcardtitle' }, chain.name || '同名技能'),
+              h('span', { className: 'ss-chip' }, contentBadge(chain))),
+            h('div', { className: 'ss-chain' },
+              h('button', { type: 'button', className: 'ss-membername', onClick: function () { props.onOpenDetail(winner.id) } }, '胜出：' + (winner.sourceLabel || winner.source || '') + '（rank ' + formatNumber(winner.rank) + '）'),
+              h('span', { className: 'ss-chainarrow' }, '▸ 覆盖 ▸'),
+              arrayOf(chain.losers).map(function (loser) {
+                return h('button', { type: 'button', className: 'ss-membername', key: loser.id, onClick: function () { props.onOpenDetail(loser.id) } }, '被遮蔽：' + (loser.sourceLabel || loser.source || '') + '（rank ' + formatNumber(loser.rank) + '）')
+              })),
+            h('p', { className: 'ss-diagtext' }, chain.explanation || '同名技能中优先级更高的一方胜出，其余被遮蔽，不进入每轮目录。'))
+        }))
+      }
+
+      return h('section', { className: 'ss-diag', 'aria-label': '深度诊断' }, head,
+        h('div', { className: 'ss-diagtabs', role: 'tablist', 'aria-label': '深度诊断子分类' }, tabs.map(function (item, index) {
+          return h('button', { key: item.id, id: 'ss-diagtab-' + item.id, type: 'button', className: 'ss-diagtab', role: 'tab', 'aria-selected': activeTab === item.id ? 'true' : 'false', 'aria-controls': 'ss-diagpanel', tabIndex: activeTab === item.id ? 0 : -1, onClick: function () { props.onSelectTab(item.id) }, onKeyDown: function (event) { diagTabKeyDown(event, index) } }, item.label)
+        })),
+        activeTab === 'overlap' ? overlapBody() : activeTab === 'budget' ? budgetBody() : shadowBody())
+    }
+
     function SkillDetailDrawer(props) {
       var skill = props.skill
       var footprint = skill.footprint || {}
@@ -571,6 +818,8 @@
       var manageable = skill.canToggle === true && (skill.status === 'resident' || skill.status === 'hibernated')
       var hibernated = skill.status === 'hibernated'
       var pluginReadonly = skill.canToggle !== true && skill.sourceGroup === 'plugin' && props.canManagePlugin
+      var overlapGroups = props.diagnostics ? overlapGroupsForSkill(props.diagnostics, skill.id) : []
+      var shadowChains = props.diagnostics ? shadowChainsForSkill(props.diagnostics, skill.id) : []
       function handleDrawerKeyDown(event) {
         if (event.key === 'Escape') { props.onClose(); return }
         if (event.key !== 'Tab' || !props.drawerRef || !props.drawerRef.current) return
@@ -596,6 +845,32 @@
                 h('span', { className: 'ss-status ss-status-' + skill.status }, statusLabel(skill)))),
             h('button', { type: 'button', className: 'ss-btn ss-btn-small', ref: props.closeRef, onClick: props.onClose, 'aria-label': '关闭详情' }, glyph('close', 14), '关闭')),
           h('div', { className: 'ss-drawerbody' },
+            skill.triggerLostByTruncation === true ? h('div', { className: 'ss-diagdanger', role: 'alert' }, '被截断的 500 字之后包含触发条件，模型每轮可能看不到；建议把关键触发句挪到简介前 500 字内。') : null,
+            overlapGroups.length ? h('section', { className: 'ss-drawersection' },
+              h('h3', null, '描述重合'),
+              overlapGroups.map(function (group) {
+                return h('div', { className: 'ss-diagcard', key: group.id, style: { marginTop: '8px' } },
+                  h('div', { className: 'ss-diagcardhead' },
+                    h('span', { className: 'ss-sev ss-sev-' + (group.severity || 'medium') }, severityLabel(group.severity)),
+                    h('h4', { className: 'ss-diagcardtitle' }, group.title || '描述重合')),
+                  h('p', { className: 'ss-diagtext' }, group.reason || ''),
+                  group.keepWhen ? h('p', { className: 'ss-diagkeep' }, '何时建议都保留：' + group.keepWhen) : null,
+                  h('div', { className: 'ss-chips' }, arrayOf(group.members).filter(function (member) { return member && member.id !== skill.id }).map(function (member) {
+                    return h('button', { type: 'button', className: 'ss-btn ss-btn-small', key: member.id, onClick: function () { if (typeof props.onSwitchDetail === 'function') props.onSwitchDetail(member.id) } }, '对比：' + (member.name || member.id))
+                  })))
+              })) : null,
+            shadowChains.length ? h('section', { className: 'ss-drawersection' },
+              h('h3', null, '同名遮蔽链'),
+              shadowChains.map(function (chain, index) {
+                var winner = chain.winner || {}
+                return h('div', { className: 'ss-diagcard', key: (chain.name || 'chain') + ':' + index, style: { marginTop: '8px' } },
+                  h('div', { className: 'ss-chain' },
+                    h('span', null, '胜出：' + (winner.sourceLabel || winner.source || '') + '（rank ' + formatNumber(winner.rank) + '）'),
+                    h('span', { className: 'ss-chainarrow' }, '▸ 覆盖 ▸'),
+                    arrayOf(chain.losers).map(function (loser) { return h('span', { key: loser.id }, '被遮蔽：' + (loser.sourceLabel || loser.source || '') + '（rank ' + formatNumber(loser.rank) + '）') })),
+                  h('span', { className: 'ss-chip' }, contentBadge(chain)),
+                  h('p', { className: 'ss-diagtext' }, chain.explanation || '同名技能中优先级更高的一方胜出，其余被遮蔽。'))
+              })) : null,
             h('section', { className: 'ss-drawersection' }, h('h3', null, '完整 description（含 500 字截断点）'), DescriptionDetail(skill)),
             skill.whenToUse || hints.length ? h('section', { className: 'ss-drawersection' },
               h('h3', null, '何时使用与触发提示'),
@@ -708,6 +983,9 @@
       }), promoVisible = promoVisibleState[0], setPromoVisible = promoVisibleState[1]
       var copyState = useState(''), copyStatus = copyState[0], setCopyStatus = copyState[1]
       var drawerState = useState(''), drawerId = drawerState[0], setDrawerId = drawerState[1]
+      var diagOpenState = useState(false), diagOpen = diagOpenState[0], setDiagOpen = diagOpenState[1]
+      var diagTabState = useState('overlap'), diagTab = diagTabState[0], setDiagTab = diagTabState[1]
+      var focusGroupState = useState(''), focusGroupId = focusGroupState[0], setFocusGroupId = focusGroupState[1]
       var alive = useRef(true), requestSerial = useRef(0), feedbackRef = useRef(null), errorRef = useRef(null)
       var retryTimer = useRef(null), registryRetried = useRef(false), drawerCloseRef = useRef(null), drawerRef = useRef(null), drawerTriggerRef = useRef(null)
       var reportRef = useRef(null), busyRef = useRef(''), promoRef = useRef(null), promoTimerRef = useRef(null)
@@ -977,6 +1255,12 @@
       }
 
       var skills = useMemo(function () { return report && Array.isArray(report.skills) ? report.skills : [] }, [report])
+      var diagnostics = useMemo(function () { return normalizeDiagnostics(report) }, [report])
+      var focusGroup = useMemo(function () { return focusGroupId ? overlapGroupById(diagnostics, focusGroupId) : null }, [diagnostics, focusGroupId])
+      var focusIds = useMemo(function () { return focusGroup ? focusSkillIdsForGroup(focusGroup) : null }, [focusGroup])
+      useEffect(function () {
+        if (focusGroupId && !focusGroup) setFocusGroupId('')
+      }, [focusGroupId, focusGroup])
       var counts = useMemo(function () {
         return {
           all: skills.length,
@@ -985,12 +1269,13 @@
           readonly: skills.filter(function (skill) { return skill.status === 'readonly' }).length,
           truncated: skills.filter(function (skill) { return skill.shadowed !== true && skill.footprint && skill.footprint.descriptionTruncated === true }).length,
           shadowed: skills.filter(function (skill) { return skill.status === 'shadowed' }).length,
+          overlap: skills.filter(function (skill) { return Array.isArray(skill.overlapGroupIds) && skill.overlapGroupIds.length > 0 }).length,
         }
       }, [skills])
       var filters = useMemo(function () { return visibleFiltersForCounts(counts, filter) }, [counts, filter])
       var visible = useMemo(function () {
-        return sortSkills(filterSkills(skills, { filter: filter, source: source, query: query }), sortKey)
-      }, [skills, filter, source, query, sortKey])
+        return sortSkills(filterSkills(skills, { filter: filter, source: source, query: query, focusIds: focusIds }), sortKey)
+      }, [skills, filter, source, query, sortKey, focusIds])
       var chosen = useMemo(function () {
         return skills.filter(function (skill) { return selected[skill.id] === true && skill.canToggle === true && (skill.status === 'resident' || skill.status === 'hibernated') })
       }, [skills, selected])
@@ -1028,6 +1313,29 @@
         setFilter(id); setSource('all'); setQuery(''); setBatchConfirm('')
       }
 
+      /* 诊断区按需展开：绝不自动勾选任何技能，只做展示与聚焦筛选。 */
+      function openDiag(tab) {
+        if (!hasDiagnostics(diagnostics)) return
+        setDiagOpen(true)
+        if (tab) setDiagTab(tab)
+      }
+
+      function focusGroupById(id) {
+        setFocusGroupId(id); setFilter('all'); setSource('all'); setQuery(''); setBatchConfirm('')
+      }
+
+      function clearFocus() { setFocusGroupId('') }
+
+      function toggleDiagMember(member) {
+        var row = skills.filter(function (skill) { return skill.id === member.id })[0]
+        if (row && row.canToggle === true) toggleSkill(row)
+      }
+
+      function switchDrawer(id) {
+        setCopyStatus('')
+        setDrawerId(id)
+      }
+
       var batchDeltaText = delta.hibernateCount > 0 && delta.restoreCount === 0
         ? '预计每轮省下 ' + formatTokens(delta.savedTokens)
         : delta.restoreCount > 0 && delta.hibernateCount === 0
@@ -1056,7 +1364,16 @@
               h('p', { className: 'ss-heronote' }, readableError(loadError)),
               h('div', { className: 'ss-sisteractions', style: { marginTop: '12px' } }, h('button', { type: 'button', className: 'ss-btn ss-btn-primary', onClick: refresh }, '重新体检')))) : null,
             report ? h(React.Fragment, null,
-              Hero({ report: report, onQuickFilter: quickFilter }),
+              Hero({ report: report, diagnostics: diagnostics, onQuickFilter: quickFilter, onOpenDiag: openDiag }),
+              hasDiagnostics(diagnostics) ? DiagPanel({
+                diagnostics: diagnostics, open: diagOpen, tab: diagTab, busy: busy, focusGroupId: focusGroupId,
+                onToggle: function () { setDiagOpen(!diagOpen) },
+                onSelectTab: function (id) { setDiagTab(id) },
+                onOpenDetail: openDetail,
+                onToggleMember: toggleDiagMember,
+                onFocusGroup: focusGroupById,
+                onClearFocus: clearFocus,
+              }) : null,
               !embedded && promoVisible ? PluginPromoCard({
                 report: report, copyStatus: copyStatus, promoRef: promoRef,
                 onCopy: function (text) { copyText(text, '安装命令') }, onHide: hidePromo,
@@ -1080,6 +1397,9 @@
                     return h('button', { key: item.id, type: 'button', className: 'ss-source', 'aria-pressed': source === item.id ? 'true' : 'false', onClick: function () { setSource(item.id); setBatchConfirm('') } }, item.label)
                   })),
                   h('span', { className: 'ss-pill' }, '共 ' + formatNumber(skills.length) + ' 个 · 显示 ' + formatNumber(visible.length) + ' 个'))),
+              focusGroup ? h('div', { className: 'ss-focuschip', role: 'status' },
+                h('span', null, '正在查看重合组：' + (focusGroup.title || focusGroup.id)),
+                h('button', { type: 'button', className: 'ss-btn ss-btn-quiet ss-btn-small', onClick: clearFocus }, '× 清除')) : null,
               chosen.length ? h('div', { className: 'ss-batch', role: 'region', 'aria-label': '批量减负' },
                 h('span', { className: 'ss-batch-label' }, '已选 ' + chosen.length + ' 个本地可写技能 · ', h('span', { className: 'ss-batch-delta' }, batchDeltaText)),
                 chosen.some(function (skill) { return skill.status === 'resident' }) ? h('button', { type: 'button', className: 'ss-btn ss-btn-small', disabled: Boolean(busy), onClick: function () { setBatchConfirm('hibernate') } }, '批量常驻休眠') : null,
@@ -1171,6 +1491,7 @@
           body),
         drawerSkill ? SkillDetailDrawer({
           skill: drawerSkill, busy: busy, canManagePlugin: canManagePlugin, closeRef: drawerCloseRef, drawerRef: drawerRef, copyStatus: copyStatus,
+          diagnostics: diagnostics, onSwitchDetail: switchDrawer,
           onClose: closeDetail, onToggle: toggleSkill, onManagePlugin: managePlugin,
           onCopy: function (text) { copyText(text, '路径') },
         }) : null)
@@ -1307,6 +1628,14 @@
         sortSkills: sortSkills,
         computeSelectionDelta: computeSelectionDelta,
         visibleFiltersForCounts: visibleFiltersForCounts,
+        normalizeDiagnostics: normalizeDiagnostics,
+        hasDiagnostics: hasDiagnostics,
+        hasDiagnosticAnomalies: hasDiagnosticAnomalies,
+        overlapGroupsForSkill: overlapGroupsForSkill,
+        shadowChainsForSkill: shadowChainsForSkill,
+        truncationRiskForSkill: truncationRiskForSkill,
+        overlapGroupById: overlapGroupById,
+        focusSkillIdsForGroup: focusSkillIdsForGroup,
       })
     } catch (_) {}
   }

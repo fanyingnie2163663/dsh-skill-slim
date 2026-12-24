@@ -8,7 +8,7 @@ const ROOT = path.resolve(__dirname, '..')
 const HOST = '127.0.0.1'
 const MAX_BODY = 64 * 1024
 const MAX_SNAPSHOTS = 20
-const SCENARIOS = ['standard', 'merged', 'uninstalled', 'incomplete', 'conflict']
+const SCENARIOS = ['standard', 'merged', 'uninstalled', 'incomplete', 'conflict', 'clean']
 const HOT_RELOAD_HINT = '已写入 SKILL.md 头部 disable-model-invocation；DSH 文件监听会自动热更新，无需重启。聊天中仍可随时输入 /技能名 手动唤起。'
 
 function parsePort(argv) {
@@ -45,8 +45,9 @@ function footprint(residentTokens, bodyTokens, extraBytes, extraFileCount, trunc
 }
 
 function baseSkills() {
-  const longDescription = '创建或改版 Web UI 时使用，覆盖设计原则、色彩系统、排版、组件规范与可访问性检查。'.repeat(14)
-  return [
+  const longDescription = '创建或改版 Web UI 时使用，覆盖设计原则、色彩系统、排版、组件规范与可访问性检查。'.repeat(14) + 'Use when creating or redesigning a web page, or when the user asks for a design system review.'
+  const apiDescription = padTo('当需要为后端接口变更编写或更新 OpenAPI 规范、评审字段命名与错误码时使用；输出可直接提交的规范片段与差异说明。', 468)
+  const items = [
     {
       id: 'user-dsh::ui-ux-pro-max', name: 'ui-ux-pro-max', source: 'user-dsh', sourceLabel: '全局技能 (~/.dsh/skills)', sourceGroup: 'user', provider: 'filesystem', ownerPlugin: null, rank: 400,
       path: 'C:\\Users\\demo\\.dsh\\skills\\ui-ux-pro-max\\SKILL.md（离线演示）', fileSha256: 'demo-ui-v1', modelInvocable: true, userInvocable: true, shadowed: false, shadowedBy: null, canToggle: true, readOnlyReason: null, readOnlyMessage: null, isSymlink: false,
@@ -89,7 +90,261 @@ function baseSkills() {
       description: '链接到团队共享运行手册的只读技能。', catalogDescription: '链接到团队共享运行手册的只读技能。', whenToUse: null, purpose: '读取团队共享运行手册。', triggerHints: ['手动输入 /linked-runbook'],
       structure: { layout: 'directory', hasScripts: false, hasReferences: true, hasAssets: false, headings: ['运行手册'] }, badges: ['含参考文档', '符号链接只读'], footprint: footprint(58, 760, 2300, 1, false),
     },
+    {
+      id: 'plugin::frontend-design', name: 'frontend-design', source: 'plugin', sourceLabel: '插件附带技能（dsh-frontend-design）', sourceGroup: 'plugin', provider: 'dsh-frontend-design', ownerPlugin: 'dsh-frontend-design', rank: 300,
+      path: 'C:\\Users\\demo\\.dsh\\plugins\\node_modules\\dsh-frontend-design\\skills\\frontend-design\\SKILL.md（离线演示）', fileSha256: null, modelInvocable: true, userInvocable: true, shadowed: false, shadowedBy: null, canToggle: false, readOnlyReason: 'plugin-provided', readOnlyMessage: '插件附带技能不能单独改写；请休眠 dsh-frontend-design 插件。', isSymlink: false,
+      description: '创建或改版 Web UI 时使用，提供界面设计规范、组件与页面布局审查。', catalogDescription: '创建或改版 Web UI 时使用，提供界面设计规范、组件与页面布局审查。', whenToUse: '创建、审查或改版网站与应用界面时使用。', purpose: '插件附带的前端界面设计规范与页面布局审查。', triggerHints: ['创建或改版 Web UI 时', '需要界面设计规范审查时', '手动输入 /frontend-design'],
+      structure: { layout: 'directory', hasScripts: false, hasReferences: true, hasAssets: false, headings: ['设计规范', '布局审查'] }, badges: ['含参考文档', '插件附带'], footprint: footprint(128, 2100, 9800, 2, false),
+    },
+    {
+      id: 'user-dsh::api-spec', name: 'api-spec', source: 'user-dsh', sourceLabel: '全局技能 (~/.dsh/skills)', sourceGroup: 'user', provider: 'filesystem', ownerPlugin: null, rank: 400,
+      path: 'C:\\Users\\demo\\.dsh\\skills\\api-spec\\SKILL.md（离线演示）', fileSha256: 'demo-api-v1', modelInvocable: true, userInvocable: true, shadowed: false, shadowedBy: null, canToggle: true, readOnlyReason: null, readOnlyMessage: null, isSymlink: false,
+      description: apiDescription, catalogDescription: apiDescription, whenToUse: '需要为接口变更编写或评审 OpenAPI 规范时。', purpose: '为接口变更编写 OpenAPI 规范并输出评审清单。', triggerHints: ['需要编写接口规范时', '评审接口字段与错误码时', '手动输入 /api-spec'],
+      structure: { layout: 'directory', hasScripts: true, hasReferences: false, hasAssets: false, headings: ['规范片段', '评审清单'] }, badges: ['带脚本'], footprint: footprint(132, 1900, 6400, 1, false),
+    },
+    {
+      id: 'project-dsh::code-review', name: 'code-review', source: 'project-dsh', sourceLabel: '工作区技能 (.dsh/skills)', sourceGroup: 'workspace', provider: 'filesystem', ownerPlugin: null, rank: 100,
+      path: 'F:\\workspace\\demo\\.dsh\\skills\\code-review\\SKILL.md（离线演示）', fileSha256: 'demo-review-v1', modelInvocable: true, userInvocable: true, shadowed: false, shadowedBy: null, canToggle: true, readOnlyReason: null, readOnlyMessage: null, isSymlink: false,
+      description: '审查改动中的缺陷、回归与测试缺口，输出可执行的修改建议。', catalogDescription: '审查改动中的缺陷、回归与测试缺口，输出可执行的修改建议。', whenToUse: '提交或合并前需要代码评审时。', purpose: '审查改动缺陷、回归风险与测试缺口。', triggerHints: ['提交前需要代码评审时', '手动输入 /code-review'],
+      structure: { layout: 'directory', hasScripts: false, hasReferences: true, hasAssets: false, headings: ['评审清单', '风险分级'] }, badges: ['含参考文档'], footprint: footprint(86, 1500, 5200, 2, false),
+    },
+    {
+      id: 'user-dsh::code-review', name: 'code-review', source: 'user-dsh', sourceLabel: '全局技能 (~/.dsh/skills)', sourceGroup: 'user', provider: 'filesystem', ownerPlugin: null, rank: 400,
+      path: 'C:\\Users\\demo\\.dsh\\skills\\code-review\\SKILL.md（离线演示）', fileSha256: 'demo-review-v1', modelInvocable: true, userInvocable: true, shadowed: true, shadowedBy: 'project-dsh', canToggle: true, readOnlyReason: null, readOnlyMessage: null, isSymlink: false,
+      description: '审查改动中的缺陷、回归与测试缺口，输出可执行的修改建议。', catalogDescription: '审查改动中的缺陷、回归与测试缺口，输出可执行的修改建议。', whenToUse: null, purpose: '与工作区版本内容一致的全局副本，当前被遮蔽。', triggerHints: ['同名已被 project-dsh 遮蔽'],
+      structure: { layout: 'directory', hasScripts: false, hasReferences: true, hasAssets: false, headings: ['评审清单', '风险分级'] }, badges: ['同名已被遮蔽'], footprint: footprint(86, 1500, 5200, 2, false),
+    },
   ]
+  items.forEach((skill) => {
+    const normalized = normalizeText(skill.description)
+    skill.footprint.descriptionOriginalChars = normalized.length
+    skill.footprint.descriptionRenderedChars = skill.footprint.descriptionTruncated === true ? 500 : normalized.length
+  })
+  return items
+}
+
+/* M5 离线演示诊断：每次生成报告都按当前内存状态重算，toggle / batch-toggle / undo 后不会出现坏数据。 */
+const TRIGGER_CLAUSE = /(?:用于|当|适用|適合|适合|触发|唤起|use when|trigger when|use this when|triggered when|invoke when|when the user)/i
+
+function normalizeText(value) { return String(value || '').replace(/\s+/g, ' ').trim() }
+
+function round1(value) { return Math.round(value * 10) / 10 }
+
+function padTo(text, length) {
+  let out = text
+  while (out.length < length) out += '补充说明：保持字段命名一致，标注必填项与枚举值。'
+  return out.slice(0, length)
+}
+
+function cleanSkills() {
+  const make = (id, name, source, sourceLabel, sourceGroup, rank, path, residentTokens, bodyTokens, extraBytes, extraFileCount, description) => ({
+    id, name, source, sourceLabel, sourceGroup, provider: 'filesystem', ownerPlugin: null, rank,
+    path, fileSha256: 'demo-' + name + '-v1', modelInvocable: true, userInvocable: true, shadowed: false, shadowedBy: null, canToggle: true, readOnlyReason: null, readOnlyMessage: null, isSymlink: false,
+    description, catalogDescription: description, whenToUse: null, purpose: description, triggerHints: ['手动输入 /' + name],
+    structure: { layout: 'directory', hasScripts: false, hasReferences: false, hasAssets: false, headings: ['使用说明'] }, badges: [], footprint: footprint(residentTokens, bodyTokens, extraBytes, extraFileCount, false),
+  })
+  return [
+    make('user-dsh::note-tidy', 'note-tidy', 'user-dsh', '全局技能 (~/.dsh/skills)', 'user', 400, 'C:\\Users\\demo\\.dsh\\skills\\note-tidy\\SKILL.md（离线演示）', 64, 820, 0, 0, '整理零散笔记为结构化待办，简洁无重合无截断。'),
+    make('project-dsh::changelog', 'changelog', 'project-dsh', '工作区技能 (.dsh/skills)', 'workspace', 100, 'F:\\workspace\\demo\\.dsh\\skills\\changelog\\SKILL.md（离线演示）', 72, 1100, 2400, 1, '根据提交记录生成发布变更说明，简洁无重合无截断。'),
+  ]
+}
+
+const OVERLAP_TEMPLATES = [
+  {
+    id: 'overlap-domain-frontend-design',
+    kind: 'domain-overlap',
+    domainId: 'frontend-design',
+    title: '多个常驻技能覆盖相似的前端界面设计触发面',
+    reason: '这些常驻技能在每轮注入的目录描述或触发条件中命中了相同的界面设计特征，模型可能同时纠结调用哪一个。',
+    keepWhen: '若一个侧重规范审查、另一个侧重页面出稿，或工作区与全局有明确分工，可保留多个。',
+    matchedFeatures: ['前端界面设计', '组件与页面布局'],
+    similarity: 0.46,
+    memberIds: ['plugin::frontend-design', 'user-dsh::ui-ux-pro-max'],
+  },
+  {
+    id: 'overlap-semantic-release-api',
+    kind: 'semantic-overlap',
+    domainId: null,
+    title: '两个本地技能都在核对「变更能否安全交付」',
+    reason: '这两个本地技能在目录描述与触发条件中共享了变更核对与清单输出特征，模型可能同时纠结调用哪一个。',
+    keepWhen: '若一个只管接口规范、另一个只管发布流程，且触发描述已写清边界，可保留多个。',
+    matchedFeatures: ['变更核对清单', '交付前检查'],
+    similarity: 0.41,
+    memberIds: ['project-dsh::release-check', 'user-dsh::api-spec'],
+  },
+]
+
+function residentTokensOf(skill) { return Number(skill.footprint && skill.footprint.residentTokens) || 0 }
+
+function buildOverlapGroups(views) {
+  const byId = new Map(views.map((skill) => [skill.id, skill]))
+  const groups = []
+  OVERLAP_TEMPLATES.forEach((template) => {
+    const members = template.memberIds.map((id) => byId.get(id)).filter((skill) => skill && !skill.shadowed && skill.modelInvocable)
+    if (members.length < 2) return
+    const hasReadonly = members.some((skill) => skill.canToggle !== true)
+    const hasWritable = members.some((skill) => skill.canToggle === true)
+    const roles = new Map()
+    members.forEach((skill) => {
+      if (hasReadonly && hasWritable) roles.set(skill.id, skill.canToggle === true ? 'local-candidate' : 'readonly-anchor')
+      else if (hasWritable) roles.set(skill.id, 'peer')
+      else roles.set(skill.id, 'readonly-anchor')
+    })
+    const sorted = members.slice().sort((left, right) => {
+      const leftAnchor = roles.get(left.id) === 'readonly-anchor' ? 0 : 1
+      const rightAnchor = roles.get(right.id) === 'readonly-anchor' ? 0 : 1
+      if (leftAnchor !== rightAnchor) return leftAnchor - rightAnchor
+      return residentTokensOf(right) - residentTokensOf(left) || left.name.localeCompare(right.name)
+    })
+    const writable = sorted.filter((skill) => roles.get(skill.id) !== 'readonly-anchor')
+    const total = sorted.reduce((sum, skill) => sum + residentTokensOf(skill), 0)
+    const potentialSavableTokens = !writable.length ? 0 : hasReadonly ? writable.reduce((sum, skill) => sum + residentTokensOf(skill), 0) : total - Math.max.apply(null, writable.map(residentTokensOf))
+    let severity = 'medium'
+    if (!writable.length) severity = 'info'
+    else if (template.kind === 'trigger-collision' || (hasReadonly && potentialSavableTokens >= 100)) severity = 'high'
+    groups.push({
+      id: template.id, kind: template.kind, severity, domainId: template.domainId, title: template.title, reason: template.reason, keepWhen: template.keepWhen,
+      matchedFeatures: template.matchedFeatures.slice(), similarity: template.similarity,
+      members: sorted.map((skill) => ({
+        id: skill.id, name: skill.name, source: skill.source, sourceLabel: skill.sourceLabel, sourceGroup: skill.sourceGroup,
+        status: skill.status, canToggle: skill.canToggle === true, residentTokens: residentTokensOf(skill), role: roles.get(skill.id),
+      })),
+      writableMemberCount: writable.length,
+      readonlyMemberCount: sorted.length - writable.length,
+      potentialSavableTokens,
+    })
+  })
+  const rank = { high: 0, medium: 1, info: 2 }
+  groups.sort((left, right) => (rank[left.severity] - rank[right.severity]) || (right.potentialSavableTokens - left.potentialSavableTokens) || left.id.localeCompare(right.id))
+  return groups
+}
+
+function buildBudget(views) {
+  const active = views.filter((skill) => !skill.shadowed && skill.modelInvocable)
+  const totalResidentLineTokens = active.reduce((sum, skill) => sum + residentTokensOf(skill), 0)
+  const topResident = active.filter((skill) => residentTokensOf(skill) > 0)
+    .sort((left, right) => residentTokensOf(right) - residentTokensOf(left) || left.name.localeCompare(right.name))
+    .slice(0, 5)
+    .map((skill) => ({
+      id: skill.id, name: skill.name, sourceLabel: skill.sourceLabel, status: skill.status, canToggle: skill.canToggle === true,
+      residentTokens: residentTokensOf(skill),
+      sharePercent: totalResidentLineTokens ? round1(residentTokensOf(skill) / totalResidentLineTokens * 100) : 0,
+    }))
+  const topSum = topResident.reduce((sum, item) => sum + item.residentTokens, 0)
+  const truncationRisks = active.filter((skill) => skill.footprint && skill.footprint.descriptionTruncated === true).map((skill) => {
+    const normalized = normalizeText(skill.description)
+    const lostSegment = normalized.slice(500)
+    const originalChars = normalized.length
+    const lostTriggerClauses = lostSegment.split(/[。；;\n!?！？]+/).map((clause) => clause.trim()).filter((clause) => clause && TRIGGER_CLAUSE.test(clause)).slice(0, 3).map((clause) => clause.slice(0, 90))
+    const triggerLost = lostTriggerClauses.length > 0
+    return {
+      id: skill.id, name: skill.name, sourceLabel: skill.sourceLabel, status: skill.status, canToggle: skill.canToggle === true,
+      originalChars, lostChars: Math.max(0, originalChars - 500), lostTriggerClauses, triggerLost, severity: triggerLost ? 'high' : 'medium',
+    }
+  }).sort((left, right) => (right.triggerLost === true) - (left.triggerLost === true) || right.lostChars - left.lostChars || left.name.localeCompare(right.name))
+  const nearLimitSkills = active.filter((skill) => skill.footprint && skill.footprint.descriptionTruncated !== true && Number(skill.footprint.descriptionOriginalChars) >= 420)
+    .map((skill) => {
+      const originalChars = Number(skill.footprint.descriptionOriginalChars) || 0
+      return { id: skill.id, name: skill.name, sourceLabel: skill.sourceLabel, status: skill.status, canToggle: skill.canToggle === true, originalChars, remainingChars: 500 - originalChars }
+    })
+    .sort((left, right) => left.remainingChars - right.remainingChars || left.name.localeCompare(right.name))
+  return {
+    totalResidentLineTokens,
+    topResident,
+    topResidentSharePercent: totalResidentLineTokens ? Math.min(100, round1(topSum / totalResidentLineTokens * 100)) : 0,
+    truncationRisks,
+    nearLimitSkills,
+  }
+}
+
+function buildShadowChains(views) {
+  const byName = new Map()
+  views.forEach((skill) => {
+    if (!byName.has(skill.name)) byName.set(skill.name, [])
+    byName.get(skill.name).push(skill)
+  })
+  const chains = []
+  byName.forEach((members, name) => {
+    if (members.length < 2 || !members.some((skill) => skill.shadowed === true)) return
+    const winner = members.filter((skill) => skill.shadowed !== true)[0]
+    if (!winner) return
+    const losers = members.filter((skill) => skill.shadowed === true).sort((left, right) => left.rank - right.rank || left.id.localeCompare(right.id))
+    const mappedLosers = losers.map((skill) => {
+      const winnerSha = typeof winner.fileSha256 === 'string' && winner.fileSha256 ? winner.fileSha256 : null
+      const loserSha = typeof skill.fileSha256 === 'string' && skill.fileSha256 ? skill.fileSha256 : null
+      const sameContentAsWinner = winnerSha && loserSha ? winnerSha === loserSha : null
+      return {
+        id: skill.id, source: skill.source, sourceLabel: skill.sourceLabel, rank: skill.rank, status: 'shadowed', path: skill.path,
+        potentialResidentTokens: Number(skill.footprint && skill.footprint.potentialResidentTokens) || 0, canToggle: skill.canToggle === true, sameContentAsWinner,
+      }
+    })
+    const allSameContent = mappedLosers.every((loser) => loser.sameContentAsWinner === true) ? true : mappedLosers.some((loser) => loser.sameContentAsWinner === false) ? false : null
+    const difference = allSameContent === true ? '文件内容完全一致，可安心清理冗余副本。' : allSameContent === false ? '内容不同，低优先级版本当前不会生效。' : '含虚拟或无哈希来源，无法比对文件内容。'
+    chains.push({
+      name,
+      winner: { id: winner.id, source: winner.source, sourceLabel: winner.sourceLabel, rank: winner.rank, status: winner.status, path: winner.path, residentTokens: residentTokensOf(winner), canToggle: winner.canToggle === true },
+      losers: mappedLosers,
+      allSameContent,
+      explanation: winner.sourceLabel + '（rank ' + winner.rank + '）优先级高于' + mappedLosers.map((loser) => loser.sourceLabel + '（rank ' + loser.rank + '）').join('、') + '，后者已被遮蔽。' + difference,
+    })
+  })
+  chains.sort((left, right) => right.losers.length - left.losers.length || left.name.localeCompare(right.name))
+  return chains
+}
+
+function buildDiagnostics(views) {
+  const overlapGroups = buildOverlapGroups(views)
+  const budget = buildBudget(views)
+  const shadowChains = buildShadowChains(views)
+  const overlapSkillIds = []
+  const seen = new Set()
+  overlapGroups.forEach((group) => group.members.forEach((member) => { if (!seen.has(member.id)) { seen.add(member.id); overlapSkillIds.push(member.id) } }))
+  const counted = new Set()
+  let overlapSavableTokens = 0
+  overlapGroups.forEach((group) => {
+    const writable = group.members.filter((member) => member.role !== 'readonly-anchor')
+    if (!writable.length) return
+    const keepId = group.members.some((member) => member.role === 'local-candidate') ? null : writable.slice().sort((left, right) => right.residentTokens - left.residentTokens)[0].id
+    writable.forEach((member) => {
+      if (member.id === keepId || counted.has(member.id)) return
+      counted.add(member.id)
+      overlapSavableTokens += member.residentTokens
+    })
+  })
+  const truncationRiskCount = budget.truncationRisks.length
+  const triggerLostCount = budget.truncationRisks.filter((risk) => risk.triggerLost === true).length
+  return {
+    overlapGroups,
+    overlapTruncated: false,
+    overlapSkillIds,
+    budget,
+    shadowChains,
+    summary: {
+      overlapGroupCount: overlapGroups.length,
+      overlapSkillCount: overlapSkillIds.length,
+      overlapSavableTokens,
+      truncationRiskCount,
+      triggerLostCount,
+      nearLimitCount: budget.nearLimitSkills.length,
+      shadowChainCount: shadowChains.length,
+      totalDiagnosticCount: overlapGroups.length + truncationRiskCount + shadowChains.length,
+    },
+  }
+}
+
+function attachDiagnostics(views) {
+  const diagnostics = buildDiagnostics(views)
+  const groupIds = new Map()
+  diagnostics.overlapGroups.forEach((group) => group.members.forEach((member) => {
+    if (!groupIds.has(member.id)) groupIds.set(member.id, [])
+    groupIds.get(member.id).push(group.id)
+  }))
+  const lostIds = new Set(diagnostics.budget.truncationRisks.filter((risk) => risk.triggerLost === true).map((risk) => risk.id))
+  views.forEach((skill) => {
+    skill.overlapGroupIds = groupIds.get(skill.id) || []
+    skill.triggerLostByTruncation = lostIds.has(skill.id)
+  })
+  return diagnostics
 }
 
 let scenario = 'standard'
@@ -116,7 +371,7 @@ function createSnapshot(changes, summary) {
 
 function resetDemo(nextScenario) {
   scenario = SCENARIOS.includes(nextScenario) ? nextScenario : 'standard'
-  skills = baseSkills()
+  skills = scenario === 'clean' ? cleanSkills() : baseSkills()
   snapshots = []
   snapshotSerial = 0
   skillConflictArmed = scenario === 'conflict'
@@ -169,24 +424,27 @@ function buildReport() {
     const rightTokens = right.status === 'hibernated' ? right.footprint.potentialResidentTokens : right.footprint.residentTokens
     return rightTokens - leftTokens || right.footprint.bodyTokens - left.footprint.bodyTokens || left.name.localeCompare(right.name)
   })
-  const resident = views.filter((skill) => !skill.shadowed && skill.modelInvocable)
-  const hibernated = views.filter((skill) => skill.status === 'hibernated')
+  const shown = registryComplete ? views : views.slice(0, 3)
+  const resident = shown.filter((skill) => !skill.shadowed && skill.modelInvocable)
+  const hibernated = shown.filter((skill) => skill.status === 'hibernated')
   const wrapperTokens = resident.length ? 185 : 0
   const totalResidentTokens = resident.reduce((sum, skill) => sum + skill.footprint.residentTokens, 0)
+  const diagnostics = attachDiagnostics(shown)
   return {
     generatedAt: new Date().toISOString(),
+    diagnostics,
     host: {
       profileName: 'desktop', dshHome: 'C:\\Users\\demo\\.dsh（离线演示）', workspaceRoot: 'F:\\workspace\\demo', registryAvailable: true, registryComplete,
       sisterPlugin: { packageName: 'dsh-plugin-slim', installed: scenario !== 'uninstalled', installCommand: 'dsh plugin --profile desktop add dsh-plugin-slim' },
     },
     summary: {
-      totalSkills: views.length,
+      totalSkills: shown.length,
       activeResidentSkills: resident.length,
       hibernatedSkills: hibernated.length,
-      shadowedSkills: views.filter((skill) => skill.shadowed).length,
-      writableSkills: views.filter((skill) => skill.canToggle).length,
-      readOnlySkills: views.filter((skill) => !skill.canToggle).length,
-      truncatedDescriptions: views.filter((skill) => skill.footprint.descriptionTruncated).length,
+      shadowedSkills: shown.filter((skill) => skill.shadowed).length,
+      writableSkills: shown.filter((skill) => skill.canToggle).length,
+      readOnlySkills: shown.filter((skill) => !skill.canToggle).length,
+      truncatedDescriptions: shown.filter((skill) => skill.footprint.descriptionTruncated).length,
       totalResidentChars: resident.reduce((sum, skill) => sum + skill.footprint.residentChars, 0),
       totalResidentTokens,
       catalogWrapperChars: resident.length ? 612 : 0,
@@ -194,15 +452,15 @@ function buildReport() {
       totalCatalogTokens: totalResidentTokens + wrapperTokens,
       writableResidentTokens: resident.filter((skill) => skill.canToggle).reduce((sum, skill) => sum + skill.footprint.residentTokens, 0),
       savedResidentTokens: hibernated.reduce((sum, skill) => sum + skill.footprint.potentialResidentTokens, 0),
-      totalBodyChars: views.reduce((sum, skill) => sum + skill.footprint.bodyChars, 0),
-      totalBodyTokens: views.reduce((sum, skill) => sum + skill.footprint.bodyTokens, 0),
-      totalOnDemandBytes: views.reduce((sum, skill) => sum + skill.footprint.totalOnDemandBytes, 0),
+      totalBodyChars: shown.reduce((sum, skill) => sum + skill.footprint.bodyChars, 0),
+      totalBodyTokens: shown.reduce((sum, skill) => sum + skill.footprint.bodyTokens, 0),
+      totalOnDemandBytes: shown.reduce((sum, skill) => sum + skill.footprint.totalOnDemandBytes, 0),
     },
     roots: [
       { source: 'project-dsh', label: '工作区技能 (.dsh/skills)', path: 'F:\\workspace\\demo\\.dsh\\skills', exists: true, writable: true, skillCount: 1 },
       { source: 'user-dsh', label: '全局技能 (~/.dsh/skills)', path: 'C:\\Users\\demo\\.dsh\\skills', exists: true, writable: true, skillCount: 1 },
     ],
-    skills: registryComplete ? views : views.slice(0, 3),
+    skills: shown,
     latestSnapshot: latestSnapshot(),
     warnings: scenario === 'conflict' ? ['演示：下一次技能写入和下一次撤销会分别触发乐观锁冲突；重新体检可解除对应演示冲突。'] : [],
   }

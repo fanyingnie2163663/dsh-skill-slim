@@ -1562,3 +1562,266 @@ test('M4-6 去插件管理停用单装降级：已装旧版选插件面板、未
   assert.ok(restoredPromo[0].__focusCalls.length >= 1, 'restored promo should receive focus')
   fallbackMounted.page.unmount()
 })
+
+/* ------------------------------------------------------------------ *
+ * M5 深度体检（Track B 前端）：按需浮现、防误杀、旧报告兼容
+ * ------------------------------------------------------------------ */
+
+function makeDiagnostics(overrides) {
+  const base = {
+    overlapGroups: [
+      {
+        id: 'overlap-domain-frontend-design',
+        kind: 'domain-overlap',
+        severity: 'high',
+        domainId: 'frontend-design',
+        title: '多个常驻技能覆盖相似的前端界面设计触发面',
+        reason: '这些常驻技能命中了相同的界面设计特征，模型可能同时纠结调用哪一个。',
+        keepWhen: '若一个侧重规范审查、另一个侧重页面出稿，可保留多个。',
+        matchedFeatures: ['前端界面设计', '组件与页面布局'],
+        similarity: 0.46,
+        members: [
+          { id: 'plugin::frontend-design', name: 'frontend-design', source: 'plugin', sourceLabel: '插件附带技能（dsh-frontend-design）', sourceGroup: 'plugin', status: 'readonly', canToggle: false, residentTokens: 128, role: 'readonly-anchor' },
+          { id: 'skill-a', name: 'alpha-skill', source: 'user-dsh', sourceLabel: '全局', sourceGroup: 'user', status: 'resident', canToggle: true, residentTokens: 120, role: 'local-candidate' },
+        ],
+        writableMemberCount: 1,
+        readonlyMemberCount: 1,
+        potentialSavableTokens: 120,
+      },
+    ],
+    overlapTruncated: false,
+    overlapSkillIds: ['plugin::frontend-design', 'skill-a'],
+    budget: {
+      totalResidentLineTokens: 400,
+      topResident: [{ id: 'skill-a', name: 'alpha-skill', sourceLabel: '全局', status: 'resident', canToggle: true, residentTokens: 120, sharePercent: 30 }],
+      topResidentSharePercent: 30,
+      truncationRisks: [{ id: 'skill-a', name: 'alpha-skill', sourceLabel: '全局', status: 'resident', canToggle: true, originalChars: 642, lostChars: 142, lostTriggerClauses: ['Use when creating or redesigning a web page'], triggerLost: true, severity: 'high' }],
+      nearLimitSkills: [{ id: 'skill-b', name: 'beta-skill', sourceLabel: '工作区', status: 'resident', canToggle: true, originalChars: 468, remainingChars: 32 }],
+    },
+    shadowChains: [
+      {
+        name: 'code-review',
+        winner: { id: 'skill-b', source: 'project-dsh', sourceLabel: '工作区', rank: 100, status: 'resident', canToggle: true, residentTokens: 86 },
+        losers: [{ id: 'skill-c', source: 'user-dsh', sourceLabel: '全局', rank: 400, status: 'shadowed', canToggle: true, potentialResidentTokens: 86, sameContentAsWinner: true }],
+        allSameContent: true,
+        explanation: '工作区（rank 100）优先级高于全局（rank 400），后者已被遮蔽（文件内容完全一致）。',
+      },
+    ],
+    summary: { overlapGroupCount: 1, overlapSkillCount: 2, overlapSavableTokens: 120, truncationRiskCount: 1, triggerLostCount: 1, nearLimitCount: 1, shadowChainCount: 1, totalDiagnosticCount: 3 },
+  }
+  return Object.assign(base, overrides || {})
+}
+
+function emptyDiagnostics() {
+  return {
+    overlapGroups: [],
+    overlapTruncated: false,
+    overlapSkillIds: [],
+    budget: { totalResidentLineTokens: 0, topResident: [], topResidentSharePercent: 0, truncationRisks: [], nearLimitSkills: [] },
+    shadowChains: [],
+    summary: { overlapGroupCount: 0, overlapSkillCount: 0, overlapSavableTokens: 0, truncationRiskCount: 0, triggerLostCount: 0, nearLimitCount: 0, shadowChainCount: 0, totalDiagnosticCount: 0 },
+  }
+}
+
+function makeDiagReport() {
+  return makeReport({
+    summary: { truncatedDescriptions: 1, shadowedSkills: 1 },
+    skills: [
+      makeSkill({ id: 'skill-a', overlapGroupIds: ['overlap-domain-frontend-design'], triggerLostByTruncation: true }),
+      makeSkill({ id: 'plugin::frontend-design', name: 'frontend-design', source: 'plugin', sourceLabel: '插件附带技能（dsh-frontend-design）', sourceGroup: 'plugin', status: 'readonly', canToggle: false, overlapGroupIds: ['overlap-domain-frontend-design'], triggerLostByTruncation: false }),
+      makeSkill({ id: 'skill-b', name: 'beta-skill', source: 'project-dsh', sourceLabel: '工作区', sourceGroup: 'workspace', status: 'resident', overlapGroupIds: [], triggerLostByTruncation: false }),
+      makeSkill({ id: 'skill-c', name: 'code-review', source: 'user-dsh', sourceLabel: '全局', status: 'shadowed', overlapGroupIds: [], triggerLostByTruncation: false }),
+    ],
+    diagnostics: makeDiagnostics(),
+  })
+}
+
+test('M5-1 诊断纯函数：旧报告安全降级、0 异常零占位、按技能查组/链/截断与 overlap 筛选', () => {
+  const { exports } = loadClientSandbox()
+  const legacy = exports.normalizeDiagnostics({ summary: {}, skills: [] })
+  assert.equal(legacy.overlapGroups.length, 0)
+  assert.equal(legacy.shadowChains.length, 0)
+  assert.equal(legacy.summary.totalDiagnosticCount, 0)
+  assert.equal(exports.hasDiagnostics(legacy), false)
+  assert.equal(exports.hasDiagnosticAnomalies(legacy), false)
+
+  const diag = exports.normalizeDiagnostics(makeDiagReport())
+  assert.equal(exports.hasDiagnostics(diag), true)
+  assert.equal(diag.summary.overlapGroupCount, 1)
+  assert.equal(diag.summary.triggerLostCount, 1)
+  assert.equal(exports.overlapGroupsForSkill(diag, 'skill-a').length, 1)
+  assert.equal(exports.overlapGroupsForSkill(diag, 'skill-b').length, 0)
+  assert.equal(exports.shadowChainsForSkill(diag, 'skill-c').length, 1)
+  assert.equal(exports.shadowChainsForSkill(diag, 'skill-b').length, 1)
+  assert.equal(exports.truncationRiskForSkill(diag, 'skill-a').triggerLost, true)
+  assert.equal(exports.truncationRiskForSkill(diag, 'skill-b'), null)
+  const group = exports.overlapGroupById(diag, 'overlap-domain-frontend-design')
+  assert.deepEqual(Array.from(exports.focusSkillIdsForGroup(group)), ['plugin::frontend-design', 'skill-a'])
+
+  const withOverlap = Array.from(exports.visibleFiltersForCounts({ truncated: 0, shadowed: 0, overlap: 2 }, 'all'), (item) => item.id)
+  assert.ok(withOverlap.includes('overlap'))
+  const withoutOverlap = Array.from(exports.visibleFiltersForCounts({ truncated: 0, shadowed: 0 }, 'all'), (item) => item.id)
+  assert.equal(withoutOverlap.includes('overlap'), false)
+
+  const skills = makeDiagReport().skills
+  assert.equal(exports.filterSkills(skills, { filter: 'overlap' }).length, 2)
+  assert.equal(exports.filterSkills(skills, { focusIds: ['skill-b'] }).length, 1)
+})
+
+test('M5-2 0 异常零占位：旧报告、空诊断及「含正常常驻 topResident 但 0 异常」均不渲染诊断区', async () => {
+  const cleanWithTopResident = emptyDiagnostics()
+  cleanWithTopResident.budget.totalResidentLineTokens = 136
+  cleanWithTopResident.budget.topResident = [
+    { id: 'skill-a', name: 'alpha-skill', sourceLabel: '全局', status: 'resident', canToggle: true, residentTokens: 72, sharePercent: 52.9 },
+    { id: 'skill-b', name: 'beta-skill', sourceLabel: '工作区', status: 'resident', canToggle: true, residentTokens: 64, sharePercent: 47.1 },
+  ]
+  cleanWithTopResident.budget.topResidentSharePercent = 100
+  const reports = [makeReport(), makeReport({ diagnostics: emptyDiagnostics() }), makeReport({ diagnostics: cleanWithTopResident })]
+  for (const report of reports) {
+    const mounted = mountPage({ mode: 'standalone', fetch: createFetchMock({ report }), props: {} })
+    await settle(mounted.page)
+    assert.equal(findNodesByClass(mounted.page.tree, 'ss-diag').length, 0)
+    assert.equal(findButton(mounted.page.tree, '展开深度诊断'), undefined)
+    mounted.page.unmount()
+  }
+})
+
+test('M5-3 默认折叠、胶囊展开对应子 Tab、绝不自动勾选、只看本组聚焦筛选', async () => {
+  const mounted = mountPage({ mode: 'standalone', fetch: createFetchMock({ report: makeDiagReport() }), props: {} })
+  await settle(mounted.page)
+  const tree = () => mounted.page.tree
+  assert.equal(findNodesByClass(tree(), 'ss-diag').length, 1)
+  assert.equal(findNodesByClass(tree(), 'ss-diagtabs').length, 0, '默认折叠，不渲染子 Tab，不挤占技能清单首屏')
+  assert.ok(findButton(tree(), '展开深度诊断'))
+
+  const hero = findNodesByClass(tree(), 'ss-hero')[0]
+  clickNode(findButton(hero, '组描述重合'))
+  mounted.page.flush()
+  assert.equal(findNodesByClass(tree(), 'ss-diagtabs').length, 1)
+  const text = textContent(tree())
+  assert.ok(text.includes('多个常驻技能覆盖相似的前端界面设计触发面'))
+  assert.ok(text.includes('何时建议都保留'))
+  assert.ok(text.includes('共享特征：前端界面设计'))
+  assert.ok(text.includes('只读锚点'))
+
+  assert.equal(collectNodes(tree(), (node) => node.type === 'input' && node.props.checked === true).length, 0, '诊断区绝不自动勾选任何技能')
+
+  clickNode(findButton(tree(), '在下方只看本组技能'))
+  mounted.page.flush()
+  assert.ok(textContent(tree()).includes('正在查看重合组'))
+  assert.equal(findNodesByClass(tree(), 'ss-skill').length, 2)
+  assert.equal(collectNodes(tree(), (node) => node.type === 'input' && node.props.checked === true).length, 0, '聚焦筛选后依然不自动勾选')
+
+  clickNode(findButton(tree(), '× 清除'))
+  mounted.page.flush()
+  assert.equal(findNodesByClass(tree(), 'ss-skill').length, 4)
+  assert.equal(textContent(tree()).includes('正在查看重合组'), false)
+  mounted.page.unmount()
+})
+
+test('M5-4 常驻大头与截断：高亮丢失触发词，Hero 胶囊直达 budget 子 Tab', async () => {
+  const mounted = mountPage({ mode: 'standalone', fetch: createFetchMock({ report: makeDiagReport() }), props: {} })
+  await settle(mounted.page)
+  const hero = findNodesByClass(mounted.page.tree, 'ss-hero')[0]
+  clickNode(findButton(hero, '丢失触发词'))
+  mounted.page.flush()
+  const text = textContent(mounted.page.tree)
+  assert.ok(text.includes('被截断的 500 字之后包含触发条件'))
+  assert.ok(text.includes('Use when creating or redesigning a web page'))
+  assert.ok(text.includes('常驻大头 Top 1'))
+  assert.ok(text.includes('接近 500 字截断线'))
+  mounted.page.unmount()
+})
+
+test('M5-5 遮蔽链展示与抽屉跨技能切换对比', async () => {
+  const mounted = mountPage({ mode: 'standalone', fetch: createFetchMock({ report: makeDiagReport() }), props: {} })
+  await settle(mounted.page)
+  clickNode(findButton(mounted.page.tree, '展开深度诊断'))
+  mounted.page.flush()
+  clickNode(findButton(mounted.page.tree, '同名遮蔽链'))
+  mounted.page.flush()
+  const chainText = textContent(mounted.page.tree)
+  assert.ok(chainText.includes('内容完全一致'))
+  assert.ok(chainText.includes('▸ 覆盖 ▸'))
+
+  const card = findNodesByClass(mounted.page.tree, 'ss-skill')[0]
+  clickNode(findButton(card, '查看 alpha-skill 详情'))
+  mounted.page.flush()
+  const drawer = findNodesByClass(mounted.page.tree, 'ss-drawer')[0]
+  assert.ok(drawer, '抽屉应打开')
+  const drawerText = textContent(drawer)
+  assert.ok(drawerText.includes('描述重合'))
+  assert.ok(drawerText.includes('被截断的 500 字之后包含触发条件'))
+
+  clickNode(findButton(mounted.page.tree, '对比：frontend-design'))
+  mounted.page.flush()
+  const switched = findNodesByClass(mounted.page.tree, 'ss-drawer')[0]
+  assert.ok(switched)
+  assert.equal(switched.props['aria-label'], 'frontend-design 详情')
+  mounted.page.unmount()
+})
+
+test('M5-6 卡片警示微标与 overlap 状态筛选 Tab 按需出现', async () => {
+  const mounted = mountPage({ mode: 'standalone', fetch: createFetchMock({ report: makeDiagReport() }), props: {} })
+  await settle(mounted.page)
+  const tree = () => mounted.page.tree
+  assert.equal(findNodesByClass(tree(), 'ss-warnbadge-overlap').length, 2)
+  assert.equal(findNodesByClass(tree(), 'ss-warnbadge-trigger').length, 1)
+  const overlapTab = collectNodes(tree(), (node) => node.type === 'button' && node.props.id === 'ss-tab-overlap')[0]
+  assert.ok(overlapTab, '存在异常时工具条按需出现「描述重合」状态筛选 Tab')
+  clickNode(overlapTab)
+  mounted.page.flush()
+  assert.equal(findNodesByClass(tree(), 'ss-skill').length, 2)
+  mounted.page.unmount()
+})
+
+test('M5-7 审计回归：截断胶囊同步筛选 truncated、focusGroupId 失效自动清理、overlapTruncated 0 组可达', async () => {
+  // P2-1: Hero 丢触发词胶囊展开 budget 子 Tab 的同时保留 truncated 快捷筛选
+  const mounted = mountPage({ mode: 'standalone', fetch: createFetchMock({ report: makeDiagReport() }), props: {} })
+  await settle(mounted.page)
+  const hero = findNodesByClass(mounted.page.tree, 'ss-hero')[0]
+  clickNode(findButton(hero, '丢失触发词'))
+  mounted.page.flush()
+  const truncatedTab = collectNodes(mounted.page.tree, (node) => node.type === 'button' && node.props.id === 'ss-tab-truncated')[0]
+  assert.equal(truncatedTab && truncatedTab.props['aria-selected'], 'true', '点击截断胶囊应同时选中 truncated 快捷筛选')
+  mounted.page.unmount()
+
+  // P2-2: 聚焦重合组在 report 更新后消失，再次恢复时绝不静默复活聚焦
+  let currentReport = makeDiagReport()
+  const fetchMock = async (url) => ({
+    ok: true,
+    status: 200,
+    headers: { get: () => 'application/json' },
+    text: async () => JSON.stringify(url.includes('report') ? currentReport : { ok: true, report: currentReport }),
+  })
+  const m2 = mountPage({ mode: 'standalone', fetch: fetchMock, props: {} })
+  await settle(m2.page)
+  clickNode(findButton(m2.page.tree, '展开深度诊断'))
+  m2.page.flush()
+  clickNode(findButton(m2.page.tree, '在下方只看本组技能'))
+  m2.page.flush()
+  assert.equal(findNodesByClass(m2.page.tree, 'ss-skill').length, 2)
+
+  currentReport = makeReport({ diagnostics: emptyDiagnostics() })
+  clickNode(findButton(m2.page.tree, '重新体检'))
+  await settle(m2.page)
+  assert.equal(textContent(m2.page.tree).includes('正在查看重合组'), false)
+
+  currentReport = makeDiagReport()
+  clickNode(findButton(m2.page.tree, '重新体检'))
+  await settle(m2.page)
+  assert.equal(textContent(m2.page.tree).includes('正在查看重合组'), false, '失效聚焦清理后组重现不得静默复活')
+  assert.equal(findNodesByClass(m2.page.tree, 'ss-skill').length, 4)
+  m2.page.unmount()
+
+  // P2-3: overlapTruncated=true 且 0 组时，诊断区仍渲染并展示截断说明
+  const truncatedOnly = emptyDiagnostics()
+  truncatedOnly.overlapTruncated = true
+  const m3 = mountPage({ mode: 'standalone', fetch: createFetchMock({ report: makeReport({ diagnostics: truncatedOnly }) }), props: {} })
+  await settle(m3.page)
+  assert.equal(findNodesByClass(m3.page.tree, 'ss-diag').length, 1)
+  clickNode(findButton(m3.page.tree, '展开深度诊断'))
+  m3.page.flush()
+  assert.ok(textContent(m3.page.tree).includes('已按常驻开销优先分析前 400 个'))
+  m3.page.unmount()
+})

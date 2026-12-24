@@ -25,12 +25,12 @@
 
 | 项 | 现状 |
 |---|---|
-| 单测门禁 | `npm run verify` exit 0：24 文件语法通过、禁用模式 0 命中、**113 项单测（111 通过 / 0 失败 / 2 因 Windows 符号链接权限跳过）**，含 `test/packaging.test.js` 发布卫生门禁、`test/client.test.js` 协议 v1.1 与 M4 方案 A 推荐卡 8 条回归用例 |
-| 真机冒烟 | 单仓 `scripts/smoke-dsh.mjs`（27/27）+ 双装 5 矩阵 `scripts/smoke-combo.mjs`（**5/5 矩阵、62/62 项全通过**，耗时 33s，已用 `0.5.0 + 0.1.0` 最新包体复验）均在隔离 `$DSH_HOME` 下实测 DSH `0.3.0-rc.4` 通过，且已在真实浏览器完成 760px 定高浅/深/宽/窄屏方案 A 推荐卡实渲染验收（0 控制台报错） |
-| 宿主契约 | 后端已完成 DSH `0.3.0-rc.4` 适配；前端已完成 M2（D1 暮山兰紫 × 叶与星芒、定高防坍缩、0.3 门禁错误码诚实分级）、M3-b 跨插件嵌入协议 v1.1 适配与 **M4 方案 A 轻量插件推荐卡**（去掉「姊妹版」占位 Tab、沿用旧键 `dsh-skill-slim:hide-sister-tab`、合体自动消失、DeepSeek 跨厂只读审计 P2-1/Nit-2 生命周期与焦点回退已收口） |
-| 打包清单 | `npm pack --dry-run` 精确 15 个文件（82.9 kB，`scripts/smoke-combo.mjs`、`docs/CHANGELOG.md`、`.npmrc` 与 `test/` 均不打入） |
+| 单测门禁 | `npm run verify` exit 0：28 文件语法通过、禁用模式 0 命中、**137 项单测（135 通过 / 0 失败 / 2 因 Windows 符号链接权限跳过）**，含 `test/overlap.test.js`、`test/diagnostics.test.js`、`test/packaging.test.js` 与 `test/client.test.js`（M3/M4/M5 回归全覆盖） |
+| 真机冒烟 | 单仓 `scripts/smoke-dsh.mjs`（27/27）+ 双装 5 矩阵 `scripts/smoke-combo.mjs`（**5/5 矩阵、62/62 项全通过**）均在隔离 `$DSH_HOME` 下实测 DSH `0.3.0-rc.4` 通过；真实浏览器 760px 定高浅宽/深窄/`clean` 零占位/`merged` 合体态 M5 深度体检实渲染验收通过（0 控制台报错） |
+| 宿主契约 | 后端已完成 DSH `0.3.0-rc.4` 适配与 **M5 深度体检引擎**（`lib/overlap.js` 三层重合检测 + `lib/diagnostics.js` 常驻大头/截断丢触发词/同名遮蔽链，`report.diagnostics` 完全向后兼容）；前端已完成 M2、M3-b 协议 v1.1、M4 方案 A 推荐卡与 **M5 按需折叠深度诊断面板**（通过双线跨厂只读审计并修完 4 项 P1 / 6 项 P2） |
+| 打包清单 | `npm pack --dry-run` 精确 17 个文件（`0.2.0`，新增 `lib/overlap.js` 与 `lib/diagnostics.js`；`scripts/`、`docs/`、`.npmrc` 与 `test/` 均不打入） |
 | Git 与远端 | 已推送 `origin/master`（`https://github.com/fanyingnie2163663/dsh-skill-slim`），历史任务单与回执均已归档至 `docs/archive/` |
-| 已实现核心 | 双通道扫描、八档来源优先级、同名遮蔽、只读标注、双体积账（常驻目录 vs 按需正文）、手术式改写 `disable-model-invocation`（保留 BOM/换行/权限 + 原子写 + 哈希乐观锁 + 快照撤销）、合体 + 独立双模式前端 |
+| 已实现核心 | 双通道扫描、八档来源优先级、同名遮蔽链（含 SHA-256 三态内容比对）、三层触发/描述重合检测、常驻大头与 500 字截断丢触发词体检、只读标注、双体积账（常驻目录 vs 按需正文）、手术式改写 `disable-model-invocation`（原子写 + 哈希乐观锁 + 快照撤销）、合体 + 独立双模式前端 |
 
 ---
 
@@ -76,10 +76,12 @@
      - `awesome-dsh-plugin`：✅ **已合并收录（2026-12-23）**，PR #25608（https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/pull/25608）→ `data/plugins/fanyingnie2163663__dsh-skill-slim.yml`；
      - dshopen（`polang233/dsh-plugin-index`）：⏳ 排队待审中，Issue #1247（https://github.com/polang233/dsh-plugin-index/issues/1247）。
 
-### 阶段 P1：顺着 `plugin-slim` 思路做深（体检与诊断）
-- **触发/描述重合检测**（对标 `plugin-slim` 的 `overlap.js`）：检测不同 Skill 的 `description` / `whenToUse` 高度相似、容易互相抢触发或重复占坑的情况；
-- **超长描述与常驻大头体检**：高亮超过 500 字符截断或占用常驻上下文比例最高的 Skill；
-- **同名遮蔽与跨作用域诊断**：更清晰地展示用户级 / 项目级 / 插件内置 / 运行时之间的覆盖关系。
+### 阶段 P1（M5）：顺着 `plugin-slim` 思路做深（✅ 已完成并发布 `v0.2.0`，2026-12-24）
+- **三层触发/描述重合检测**（`lib/overlap.js`）：触发短句碰撞 + 10 域双语指纹（含 CJK-ASCII 空格折叠与负向排除）+ 平滑 IDF 余弦相似度，保守去重可省 tokens，绝不自动勾选；
+- **超长描述丢触发词与常驻大头体检**（`lib/diagnostics.js`）：Top 5 常驻占比 + 500 字截断后半段丢失触发词高危提示 + 420–500 字近限温和提醒；
+- **同名遮蔽与跨作用域覆盖链**（`lib/diagnostics.js`）：按名称聚合 `winner` / `losers[]` 与基于 `fileSha256` 的三态内容比对；
+- **前端按需折叠诊断面板 + 抽屉联动**（`client.js`）：0 异常严格零占位，支持子 Tab 键盘切换、单组聚焦筛选与抽屉跨技能对比；过程规格与回执已归档至 `docs/archive/`。
+- **待用户后续统一目视验收**：真实 DSH Desktop Electron 客户端窗口内加载 `v0.2.0` 核验真实多技能重合与遮蔽链展示。
 
 ### 阶段 P2：吃灰闭环（视 DSH 0.3 会话/调用日志能力而定）
 - 若宿主提供可验证的技能触发记录，再引入 30 天触发频次统计（对标 `usage.js`）；取不到时严格标 `unknown`，绝不造假数据。
