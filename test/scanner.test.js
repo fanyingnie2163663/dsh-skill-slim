@@ -1,10 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, rm, symlink, utimes, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { buildCheckupReport } from '../lib/checkup.js'
-import { collectExtraFiles, registryRowToSkill, scanSkills } from '../lib/scanner.js'
+import { MAX_SKILL_PARSE_CACHE, collectExtraFiles, readSkillFile, registryRowToSkill, scanSkills } from '../lib/scanner.js'
 
 /** Write a directory-type skill with optional bundled files. */
 async function writeSkill(root, name, description, options = {}) {
@@ -546,4 +546,26 @@ test('registryRowToSkill classifies unknown asar rows as bundled and labels offi
     path: '/home/user/node_modules/superpowers-dsh/SKILL.md',
   })
   assert.equal(thirdParty.sourceLabel, '插件附带技能（superpowers-dsh）')
+})
+
+test('readSkillFile parse cache invalidates on size and mtime changes', async () => {
+  assert.equal(MAX_SKILL_PARSE_CACHE, 500)
+  const root = await mkdtemp(join(tmpdir(), 'skill-slim-cache-'))
+  try {
+    const dir = join(root, 'alpha')
+    await mkdir(dir, { recursive: true })
+    const file = join(dir, 'SKILL.md')
+    const input = { filePath: file, rootPath: root, source: 'custom', rank: 300, layout: 'directory', directory: dir }
+    await writeFile(file, '---\nname: alpha\ndescription: First description.\n---\nbody\n', 'utf8')
+    assert.equal((await readSkillFile(input, [])).description, 'First description.')
+    assert.equal((await readSkillFile(input, [])).description, 'First description.')
+    await writeFile(file, '---\nname: alpha\ndescription: Second description is longer.\n---\nbody\n', 'utf8')
+    assert.equal((await readSkillFile(input, [])).description, 'Second description is longer.')
+    await writeFile(file, '---\nname: alpha\ndescription: Thirdx description is longer.\n---\nbody\n', 'utf8')
+    const future = new Date(Date.now() + 5000)
+    await utimes(file, future, future)
+    assert.equal((await readSkillFile(input, [])).description, 'Thirdx description is longer.')
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
 })

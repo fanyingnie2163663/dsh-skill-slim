@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { analyzeSkillOverlaps } from '../lib/overlap.js'
+import { analyzeSkillOverlaps, semanticFeaturesOf } from '../lib/overlap.js'
 
 let seq = 0
 
@@ -180,8 +180,8 @@ test('Layer 2 domain roles, conservative savings and severities for mixed / peer
 
   // Pure readonly group -> info, potentialSavableTokens 0, all readonly-anchor.
   const readonly = analyzeSkillOverlaps([
-    makeRow({ ...FRONTEND_ANCHOR, id: 'plugin::frontend-a' }),
-    makeRow({ ...FRONTEND_ANCHOR, id: 'plugin::frontend-b' }),
+    makeRow({ ...FRONTEND_ANCHOR, id: 'plugin::frontend-a', catalogDescription: '前端界面设计规范与组件库页面布局指南，涵盖设计系统与视觉设计。' }),
+    makeRow({ ...FRONTEND_ANCHOR, id: 'plugin::frontend-b', catalogDescription: '视觉设计体系与交互设计参考，搭配响应式布局和配色方案实践。' }),
   ])
   const infoGroup = readonly.overlapGroups.find((group) => group.domainId === 'frontend-ui-design')
   assert.ok(infoGroup)
@@ -225,17 +225,15 @@ test('Layer 3 semantic cosine runs only on pairs not already co-grouped by Layer
 })
 
 test('global overlapSavableTokens dedups by skill.id and never exceeds writableResidentTokens', () => {
-  // ui-belongs-to-two-domain-groups hits both frontend-ui-design and presentation-diagram? Use a skill in two groups.
-  const sharedCatalog = '前端界面设计组件库与页面布局规范手册。用于网页视觉设计。'
+  // Domain peers without shared trigger-clause guides so L1 does not pre-cover all L2 pairs.
   const result = analyzeSkillOverlaps([
-    makeRow({ id: 'plugin::anchor', canToggle: false, residentTokens: 100, catalogDescription: sharedCatalog }),
-    makeRow({ id: 'user-dsh::multi', canToggle: true, residentTokens: 150, catalogDescription: sharedCatalog }),
-    makeRow({ id: 'user-dsh::extra', canToggle: true, residentTokens: 90, catalogDescription: sharedCatalog }),
+    makeRow({ id: 'plugin::anchor', canToggle: false, residentTokens: 100, catalogDescription: '前端界面设计组件库与页面布局规范手册，视觉设计参考。' }),
+    makeRow({ id: 'user-dsh::multi', canToggle: true, residentTokens: 150, catalogDescription: '前端界面布局组件库实践与视觉设计体系搭建手册。' }),
+    makeRow({ id: 'user-dsh::extra', canToggle: true, residentTokens: 90, catalogDescription: '组件库页面布局搭配视觉设计规范与交互设计参考。' }),
   ])
-  assert.ok(result.overlapGroups.length >= 2)
+  assert.ok(result.overlapGroups.length >= 1)
   const writableSum = 150 + 90
   assert.ok(result.overlapSavableTokens <= writableSum)
-  // In a single mixed group all local-candidates (150+90) are counted; the multi group skill appears in several groups but only counted once.
   assert.equal(result.overlapSavableTokens, 240)
 
   // Peer group excludes its single largest keeper from global savings.
@@ -348,4 +346,126 @@ test('audit regressions: small N=2/3 Layer 3, space-free CJK-ASCII terms, and >1
   for (const group of hugeResult.overlapGroups) {
     assert.ok(group.members.length <= 8)
   }
+})
+
+test('P1-h bare 当 words in catalog do not become L1 trigger clauses', () => {
+  const catalog = '当前版本应当适当配合担当角色处理事务，当然模块支持定时任务。'
+  const result = analyzeSkillOverlaps([
+    makeRow({ id: 'user-dsh::bare-dang-a', catalogDescription: catalog, whenToUse: '需要整理绿植浇水记录' }),
+    makeRow({ id: 'user-dsh::bare-dang-b', catalogDescription: catalog, whenToUse: '需要统计水族箱换水周期' }),
+  ])
+  assert.equal(result.overlapGroups.some((group) => group.kind === 'trigger-collision'), false)
+})
+
+test('P1-i Fix 1: sharing only one four-character Chinese word never triggers Layer 3', () => {
+  for (const word of ['项目管理', '数据安全', '性能优化', '跨境支付网关']) {
+    const result = analyzeSkillOverlaps([
+      makeRow({ id: `user-dsh::four-a-${word}`, catalogDescription: word }),
+      makeRow({ id: `user-dsh::four-b-${word}`, catalogDescription: word }),
+    ])
+    assert.deepEqual(
+      result.overlapGroups.filter((group) => group.kind === 'semantic-overlap'),
+      [],
+      `single four-char word ${word} must not form an L3 group`,
+    )
+  }
+
+  // Embedded single shared phrase inside a longer continuous CJK run, high cosine, one source run only.
+  const embedded = analyzeSkillOverlaps([
+    makeRow({ id: 'user-dsh::embed-a', catalogDescription: '跨境支付网关架构说明' }),
+    makeRow({ id: 'user-dsh::embed-b', catalogDescription: '跨境支付网关计费对接' }),
+  ])
+  assert.equal(embedded.overlapGroups.some((group) => group.kind === 'semantic-overlap'), false)
+
+  // Positive control: two independent shared Chinese segments still trigger Layer 3.
+  const multiSegment = analyzeSkillOverlaps([
+    makeRow({ id: 'user-dsh::multi-a', catalogDescription: '跨境支付网关对接。欧洲税务申报与退税表单整理' }),
+    makeRow({ id: 'user-dsh::multi-b', catalogDescription: '跨境支付网关配置。欧洲税务申报与退税表单填报' }),
+  ])
+  assert.ok(multiSegment.overlapGroups.some((group) => group.kind === 'semantic-overlap'))
+
+  // Stopword-joined independent terms ("性能优化与日志分析") and punctuation-free long CJK overlap both trigger L3.
+  const stopwordJoined = analyzeSkillOverlaps([
+    makeRow({ id: 'user-dsh::sw-a', catalogDescription: '性能优化与日志分析的实用手册' }),
+    makeRow({ id: 'user-dsh::sw-b', catalogDescription: '性能优化与日志分析的排查指引' }),
+  ])
+  assert.ok(stopwordJoined.overlapGroups.some((group) => group.kind === 'semantic-overlap'))
+
+  const longNoPunct = analyzeSkillOverlaps([
+    makeRow({ id: 'user-dsh::np-a', catalogDescription: '专门负责容器集群日志采集告警规则编排通知' }),
+    makeRow({ id: 'user-dsh::np-b', catalogDescription: '专门负责容器集群日志采集告警规则推送通知' }),
+  ])
+  assert.ok(longNoPunct.overlapGroups.some((group) => group.kind === 'semantic-overlap'))
+})
+
+test('P1-i Fix 2: semanticFeaturesOf keeps core Chinese features with >180 English words', () => {
+  const cjkCore = '水族箱硝化系统亚硝酸盐浓度滤材探针校准'
+  const englishWords = Array.from({ length: 195 }, (_, index) => `q${index}v`).join(' ')
+  const text = `${cjkCore} ${englishWords}`
+
+  const standalone = semanticFeaturesOf(text)
+  assert.equal(standalone.size, 180)
+  for (const bigram of ['水族', '硝化', '硝酸', '酸盐', '浓度', '滤材', '探针', '校准']) {
+    assert.ok(standalone.has(bigram), `expected Chinese bigram retained: ${bigram}`)
+  }
+
+  // Corpus IDF weighting: English filler words appear in nearly all docs (low IDF), CJK core is rare (high IDF).
+  const df = new Map()
+  for (const token of englishWords.split(' ')) df.set(token, 90)
+  for (const bigram of ['水族', '硝化', '硝酸', '酸盐', '浓度', '滤材', '探针', '校准']) df.set(bigram, 2)
+  const corpusRanked = semanticFeaturesOf(text, df, 100)
+  assert.equal(corpusRanked.size, 180)
+  for (const bigram of ['水族', '硝化', '硝酸', '酸盐', '浓度', '滤材', '探针', '校准']) {
+    assert.ok(corpusRanked.has(bigram), `expected high-IDF Chinese bigram retained: ${bigram}`)
+  }
+})
+
+test('P1-i Fix 3: Layer 2 caps at 8 members by score, tokens, name and ignores input order', () => {
+  const rows = [
+    makeRow({ id: 'top-a', name: 'top-a', residentTokens: 100, catalogDescription: '前端界面 组件库 视觉设计 落地页' }),
+    makeRow({ id: 'top-b', name: 'top-b', residentTokens: 200, catalogDescription: '前端界面 组件库 视觉设计 落地页' }),
+    makeRow({ id: 'tie-a', name: 'tie-a', residentTokens: 150, catalogDescription: '前端界面 组件库 视觉设计' }),
+    makeRow({ id: 'tie-b', name: 'tie-b', residentTokens: 150, catalogDescription: '前端界面 组件库 视觉设计' }),
+    makeRow({ id: 'five-hi', name: 'five-hi', residentTokens: 130, catalogDescription: '前端界面 组件库' }),
+    makeRow({ id: 'five-lo', name: 'five-lo', residentTokens: 120, catalogDescription: '前端界面 组件库' }),
+    makeRow({ id: 'low-500', name: 'low-500', residentTokens: 500, catalogDescription: '前端界面' }),
+    makeRow({ id: 'low-400', name: 'low-400', residentTokens: 400, catalogDescription: '前端界面' }),
+    makeRow({ id: 'low-300', name: 'low-300', residentTokens: 300, catalogDescription: '前端界面' }),
+    makeRow({ id: 'low-200', name: 'low-200', residentTokens: 200, catalogDescription: '前端界面' }),
+  ]
+  const expectedIds = ['top-b', 'top-a', 'tie-a', 'tie-b', 'five-hi', 'five-lo', 'low-500', 'low-400']
+  const first = analyzeSkillOverlaps(rows)
+  const group = first.overlapGroups.find((item) => item.domainId === 'frontend-ui-design')
+  assert.ok(group, 'expected frontend-ui-design domain group')
+  assert.equal(group.members.length, 8)
+  assert.deepEqual([...group.members.map((member) => member.id)].sort(), [...expectedIds].sort())
+
+  const reversed = analyzeSkillOverlaps([...rows].reverse())
+  const reversedGroup = reversed.overlapGroups.find((item) => item.domainId === 'frontend-ui-design')
+  assert.deepEqual(reversedGroup.members, group.members)
+})
+
+test('P1-i Fix 3: Layer 2 skips groups whose pairs are all covered by Layer 1 but keeps partial overlaps', () => {
+  const coveredRows = [
+    makeRow({ id: 'user-dsh::l1-a', catalogDescription: '前端界面设计组件库页面布局规范', whenToUse: '当用户需要设计前端页面时检查组件规范' }),
+    makeRow({ id: 'user-dsh::l1-b', catalogDescription: '前端界面设计组件库页面布局指南', whenToUse: '当用户需要设计前端页面时检查组件规范' }),
+    makeRow({ id: 'user-dsh::l1-c', catalogDescription: '前端界面视觉设计与组件库参考', whenToUse: '当用户需要设计前端页面时检查组件规范' }),
+  ]
+  const fullyCovered = analyzeSkillOverlaps(coveredRows)
+  assert.equal(fullyCovered.overlapGroups.filter((group) => group.kind === 'trigger-collision').length, 1)
+  assert.equal(fullyCovered.overlapGroups.filter((group) => group.domainId === 'frontend-ui-design').length, 0)
+
+  const partialRows = [
+    makeRow({ id: 'user-dsh::part-a', catalogDescription: '前端界面设计组件库页面布局规范', whenToUse: '当用户需要设计前端页面时检查组件规范' }),
+    makeRow({ id: 'user-dsh::part-b', catalogDescription: '前端界面设计组件库页面布局指南', whenToUse: '当用户需要设计前端页面时检查组件规范' }),
+    makeRow({ id: 'user-dsh::part-c', catalogDescription: '前端界面视觉设计与组件库参考', whenToUse: '当用户需要配色方案建议时给出视觉规范' }),
+  ]
+  const partial = analyzeSkillOverlaps(partialRows)
+  const partialGroup = partial.overlapGroups.find((group) => group.domainId === 'frontend-ui-design')
+  assert.ok(partialGroup, 'L2 group with only a subset of pairs covered must still be emitted')
+  assert.deepEqual(partialGroup.members.map((member) => member.id), [
+    'user-dsh::part-a',
+    'user-dsh::part-b',
+    'user-dsh::part-c',
+  ])
 })

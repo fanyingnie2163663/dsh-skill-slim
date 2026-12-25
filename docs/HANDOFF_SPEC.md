@@ -1,7 +1,7 @@
 # 轻装 · 技能 Skill Slim (`dsh-skill-slim`) 并行开发交接规范
 
 > **定位**：面向 DeepSeek Harness（DSH）用户的**技能双体积静态体检、用途特点解读与免重启常驻休眠**工具，与 `dsh-plugin-slim`（轻装 · 插件版）互为姊妹插件。  
-> **副标题**：一眼看清每个 Skill 的每轮常驻开销与按需正文体积、用途特点与来源，本地技能一键「常驻休眠（仍可 `/技能名` 手动唤起）」、免重启秒生效、随时撤销；**0 Agent 工具、不读会话正文、绝不联网**。  
+> **副标题**：一眼看清每个 Skill 的每轮常驻开销与按需正文体积、用途特点与来源，本地技能一键「常驻休眠（仍可 `/技能名` 手动唤起）」、免重启秒生效、随时撤销；**0 Agent 工具、按需结构化统计绝不检查/回传聊天正文、常规体检绝不联网**（v0.3.0 能力修订详见 §8）。
 > **协同模式**：本文档作为**唯一真相源（SSOT）**，将开发拆分为 **Track A：DeepSeek（`dsh headless` CLI — 系统工程、静态扫描、Frontmatter 安全写盘与全量单测）** 与 **Track B：Kimi（`kimi` CLI — 视觉交互、`client.js`、零外网离线预览台与新手向 `README.md`）** 两张可并行开工的任务单。双方严禁越界修改对方文件，交付后由指挥塔统一做代码、文件边界与安全终审。
 
 ---
@@ -12,7 +12,7 @@
 
 | 已有文件 | 约定与内容 | 状态 |
 |---|---|---|
-| `package.json` | `dsh-skill-slim@0.1.0`，纯 ESM（`"type": "module"`），依赖仅 `yaml: ^2.5.0`；`capabilities: ["fs:read", "fs:write", "network:ingress"]`（**严格不含 `sessions:read`**）；`dsh.bundle.patch: "./cordis.patch.yml"`、`dsh.client: { platform: "web", inject: [] }` | **锁定保留** |
+| `package.json` | `dsh-skill-slim`，纯 ESM（`"type": "module"`），依赖仅 `yaml: ^2.5.0`；`capabilities: ["fs:read", "fs:write", "network:ingress", "sessions:read"]`（v0.3.0 修订见 §8，白名单由 `scripts/verify.cjs` 强制锁定，绝不含 `network:egress` / `shell`）；`dsh.bundle.patch: "./cordis.patch.yml"`、`dsh.client: { platform: "web", inject: [] }` | **锁定保留** |
 | `pnpm-lock.yaml` & `node_modules/` | 已通过 pnpm 安装 `yaml` | **锁定保留** |
 | `cordis.patch.yml` | `- insert: [{ id: skill-slim, name: dsh-skill-slim }]` | **锁定保留** |
 | `icon.svg` / `LICENSE` / `.gitignore` / `AGENTS.md` / `jsconfig.json` | 轻装家族姊妹图标、MIT License、忽略规则、协作约束、JSDoc 类型检查配置 | **锁定保留** |
@@ -30,13 +30,13 @@
 
 ## 2. 不可妥协红线（双方必须共同遵守）
 
-1. **0 Agent 工具 & 0 会话正文读取**
+1. **0 Agent 工具 & 聊天正文零接触（v0.3.0 修订，详见 §8）**
    - 全仓**严禁**引入 `@deepseek-ai/dsh-tools`、`@deepseek-ai/schemastery`、`zod`、`typert`。
-   - `lib/index.js` **严禁**注册任何 Agent 工具，**严禁**读取 `sessionQuery` / 会话事件流 / 消息正文。
-   - **绝不伪造「Skill 吃灰用量统计」**：不抓 `read_file` 参数、不显示「0 次使用 / 吃灰建议休眠」，所有决策依据均为透明可核验的静态指标（双体积 + 用途特点 + 来源归属）。
-2. **绝不联网、绝不执行外部命令**
-   - 后端与前端代码不得发起外网请求（仅允许同源相对路径 `api/skill-slim/*`），不得 `child_process.exec/spawn` 调外部命令（`scripts/verify.cjs` / `test/*.test.js` 仅限开发验证脚本，不打进 npm 包）。
-   - 未安装姊妹插件 `dsh-plugin-slim` 时，仅提供**按当前 profile 自动拼接的安装命令一键复制** + 可选宿主原生 `ctx.pluginNavigation.openList()` 跳转，绝不代执行安装。
+   - `lib/index.js` **严禁**注册任何 Agent 工具；会话日志仅允许在用户主动触发按需端点 `GET /api/skill-slim/usage` 时，经 `lib/host.js` 唯一入口调用 `sessionQuery` 读取并**立即按结构化白名单裁剪**，不检查、不保留、不回传任何消息 `content` 正文、会话 ID 或自由参数。
+   - **绝不伪造「Skill 吃灰用量统计」**：读不到或覆盖不足时如实标注 `unknown` / `partial`，绝不把未知充 0 或自动勾选休眠。
+2. **常规体检绝不联网、绝不执行外部命令（v0.3.0 修订，详见 §8）**
+   - 后端与前端代码不得直接发起外网请求（仅允许同源相对路径 `api/skill-slim/*`），不得 `child_process.exec/spawn` 调外部命令（`scripts/verify.cjs` / `test/*.test.js` / 冒烟脚本仅限开发验证，不打进 npm 包）。
+   - 未安装姊妹插件 `dsh-plugin-slim` 时，仅允许在用户手动点击并完成**原位内联二次确认**后，调用宿主官方 `pluginManager.installBundle('dsh-plugin-slim')`（包名硬编码、忽略请求体、无新增 `network:egress`）；旧宿主不支持时自动回退为按当前 profile 拼接的安装命令一键复制。
 3. **宽版本兼容与零构建**
    - 兼容 DSH `0.1.5+` / `0.2.x` / `0.3.x`，Node `>= 20.0.0`。
    - 后端纯 ESM（`export const inject = []`，所有宿主服务防御式探测与降级，绝不抛错阻断 DSH 启动）。
@@ -357,7 +357,23 @@ DSH `web` profile 将 `@deepseek-ai/dsh-skill-filesystem` 挂在 Agent Preset �
 
 ## 7. 验收门禁（指挥塔终审标准）
 
-1. `npm run verify`：全仓 JS 语法检查 + `node --test test/*.test.js` 全量通过 + 禁用模式扫描 0 命中（无 `@deepseek-ai/dsh-tools`、`sessions:read`、`window.confirm`、`eval(`、`new Function`、`innerHTML`、外网 URL 请求）。
+1. `npm run verify`：全仓 JS 语法检查 + `node --test test/*.test.js` 全量通过 + `package.json` `dsh.capabilities` 白名单校验通过 + 禁用模式扫描 0 命中（无 `@deepseek-ai/dsh-tools`、`window.confirm`、`eval(`、`new Function`、`innerHTML`、外网 URL 请求）。
 2. `npm pack --dry-run`：仅包含 `package.json` `files` 白名单文件，体积精简干净。
 3. `scripts/dev.cjs` 本地冒烟：`/`、`./client.js`、`/api/skill-slim/report` 均返回 `200` 且 UI 正常交互。
-4. 独立文件边界检查：Track A 与 Track B 均零越界修改锁定骨架或对方文件，且未触碰 `~/.dsh`。
+4. 独立文件边界检查：各并行轨道均零越界修改锁定骨架或对方文件，且未触碰 `~/.dsh`。
+
+---
+
+## 8. v0.3.0 修订（2026-12-25 补记）
+
+> **修订背景**：本文档 §1、§2 初版写于 `v0.1.0`（基于 DSH `0.2.2-rc.5`），当时明确不含 `sessions:read` 且不提供一键安装姊妹插件。随着 `v0.3.0` 面向 DSH `0.3.0-rc.4` 落地「正交四事实触发画像」与「单装一键安装姊妹插件」，`package.json` 与后端实现已做出两项受控扩展，特此补记对齐唯一真相源（SSOT）。
+
+1. **按需引入 `sessions:read` capability（严格白名单裁剪）**
+   - **理由**：为支持用户按需点击「分析近 30 天触发」查看 `tool/call[name=skill]`、`tool/result` 结构化错误码（如 `SKILL_NOT_MODEL_INVOCABLE`）与 `user/message[source.kind=skill-invocation]` 元数据，避免盲目休眠高频技能，在 `package.json` 的 `dsh.capabilities` 中新增 `sessions:read`（完整白名单锁定为 `["fs:read", "fs:write", "network:ingress", "sessions:read"]`，并由 `scripts/verify.cjs` 与 `test/packaging.test.js` 强校验）。
+   - **隐私与边界约束**：调用宿主 `sessionQuery.readSession(id)` 加载会话事件日志后，在 `lib/host.js` 中**立即按结构化白名单裁剪**，不检查、不保留、不回传任何消息 `content` 正文、会话 ID、工作目录或工具自由参数（并由单测通过“访问 `content` getter 即抛错”持续验证）。
+2. **受控的一键安装姊妹插件（无新增 `network:egress` capability）**
+   - **理由**：单装模式下，为了让新手无需手敲命令行即可配齐 `dsh-plugin-slim` 实现自动合体，允许经 `POST /api/skill-slim/install-sister` 调用宿主官方 `pluginManager.installBundle('dsh-plugin-slim')`。
+   - **安全与边界约束**：
+     - 仅在用户主动点击并完成**原位内联二次确认**后触发；
+     - 后端**完全忽略请求体**，包名硬编码为 `'dsh-plugin-slim'`，不接受任意包名或参数，由宿主自身按其配置包源下载安装，本插件仍不直接发起外网请求、不引入 `network:egress`、不使用 `child_process`；
+     - 常规体检、深度诊断与规则扫描仍严格 100% 本地离线完成；旧宿主无 `pluginManager.installBundle` 时自动退回复制安装命令。

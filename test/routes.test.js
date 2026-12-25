@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { SkillWriteError } from '../lib/frontmatter.js'
 import { createProtectionStore, fingerprintPath } from '../lib/protection.js'
-import { apply } from '../lib/index.js'
+import { apply, createSkillService } from '../lib/index.js'
 import { ROUTE_PATHS, createRoutes } from '../lib/routes.js'
 
 function makeSkill(overrides = {}) {
@@ -427,7 +427,7 @@ function usagePayload(tag) {
   }
 }
 
-test('GET usage serves 60s cache hits, refresh=1 bypass, TTL expiry and never runs from report', async () => {
+test('GET usage serves 60s cache hits, refresh=1 cooldown, TTL expiry and never runs from report', async () => {
   let usageCalls = 0
   let reportCalls = 0
   let clock = Date.parse('2026-12-24T00:00:00.000Z')
@@ -460,6 +460,18 @@ test('GET usage serves 60s cache hits, refresh=1 bypass, TTL expiry and never ru
   assert.equal(hit.json.tag, 'scan-1')
   assert.equal(usageCalls, 1)
 
+  const cooledDown = await usage({ refresh: '1' })
+  assert.equal(cooledDown.status, 200)
+  assert.equal(cooledDown.json.cached, true)
+  assert.equal(cooledDown.json.tag, 'scan-1')
+  assert.equal(usageCalls, 1)
+
+  clock += 4999
+  const stillCooling = await usage({ refresh: '1' })
+  assert.equal(stillCooling.json.cached, true)
+  assert.equal(usageCalls, 1)
+
+  clock += 1
   const refreshed = await usage({ refresh: '1' })
   assert.equal(refreshed.status, 200)
   assert.equal(refreshed.json.cached, false)
@@ -485,7 +497,7 @@ test('GET usage serves 60s cache hits, refresh=1 bypass, TTL expiry and never ru
   assert.equal(usageCalls, 3, 'GET report must never trigger buildUsage')
 })
 
-test('GET usage shares concurrent non-refresh scans via single-flight while refresh=1 starts fresh', async () => {
+test('GET usage shares concurrent scans including refresh=1 via single-flight and honors cooldown', async () => {
   let usageCalls = 0
   const resolvers = []
   const routes = createRoutes({
@@ -507,7 +519,7 @@ test('GET usage shares concurrent non-refresh scans via single-flight while refr
   assert.equal(usageCalls, 1)
   const p3 = usage({ refresh: '1' })
   await new Promise((resolveNow) => setImmediate(resolveNow))
-  assert.equal(usageCalls, 2)
+  assert.equal(usageCalls, 1)
   for (const done of resolvers) done()
   const [r1, r2, r3] = await Promise.all([p1, p2, p3])
   assert.equal(r1.status, 200)
@@ -515,10 +527,15 @@ test('GET usage shares concurrent non-refresh scans via single-flight while refr
   assert.equal(r3.status, 200)
   assert.equal(r1.json.tag, 'scan-1')
   assert.equal(r2.json.tag, 'scan-1')
-  assert.equal(r3.json.tag, 'scan-2')
+  assert.equal(r3.json.tag, 'scan-1')
+  assert.equal(r3.json.cached, false)
   const after = await usage({})
   assert.equal(after.json.cached, true)
-  assert.equal(usageCalls, 2)
+  assert.equal(usageCalls, 1)
+  const afterRefresh = await usage({ refresh: '1' })
+  assert.equal(afterRefresh.json.cached, true)
+  assert.equal(afterRefresh.json.tag, 'scan-1')
+  assert.equal(usageCalls, 1)
 })
 
 test('GET usage degrades a throwing buildUsage to honest unknown coverage', async () => {
@@ -969,4 +986,273 @@ test('POST install-sister maps unsupported (501), already installed (409) and ex
   assert.equal(String(failed.json.detail ?? '').includes('C:\\'), false)
   assert.equal(String(failed.json.detail ?? '').includes('at install'), false)
   assert.ok(failed.json.installCommand.includes('dsh-plugin-slim'))
+})
+
+test('write routes share one FIFO queue; a failed write never stalls later writes', async () => {
+  const events = []
+  const skills = [
+    makeSkill({ id: 'user-dsh::a', name: 'a', path: '/skills/a/SKILL.md' }),
+    makeSkill({ id: 'user-dsh::b', name: 'b', path: '/skills/b/SKILL.md' }),
+  ]
+  const report = () => ({
+    generatedAt: '2026-12-08T15:00:00.000Z',
+    host: {},
+    summary: {},
+    roots: [{ source: 'user-dsh', path: '/skills', exists: true, writable: true, skillCount: 2 }],
+    skills,
+    latestSnapshot: null,
+    warnings: [],
+  })
+  const routes = createRoutes({
+    service: {
+      buildReport: async () => {
+        events.push('report')
+        return report()
+      },
+    },
+    store: {
+      applyBatch: async (mutations) => {
+        const id = mutations[0].id
+        events.push('write-start:' + id)
+        await new Promise((resolveNow) => setTimeout(resolveNow, 15))
+        events.push('write-end:' + id)
+        return { snapshotId: 'snap-' + id, changed: true, applied: mutations.map((m) => ({ ...m, changed: true })) }
+      },
+    },
+  })
+  const toggle = routeOf(routes, ROUTE_PATHS.toggle).handler
+  const first = toggle({ id: 'user-dsh::a', hibernated: true })
+  const second = toggle({ id: 'user-dsh::b', hibernated: true })
+  const [ra, rb] = await Promise.all([first, second])
+  assert.equal(ra.status, 200)
+  assert.equal(rb.status, 200)
+  const aEnd = events.indexOf('write-end:user-dsh::a')
+  const bStart = events.indexOf('write-start:user-dsh::b')
+  assert.ok(aEnd >= 0 && bStart > aEnd, 'second write must wait for first completion: ' + events.join(','))
+  assert.ok(events.lastIndexOf('report', bStart) > aEnd, 'post-write report stays inside the queued task')
+
+  const failingRoutes = createRoutes({
+    service: { buildReport: async () => report() },
+    store: {
+      applyBatch: async (mutations) => {
+        if (mutations[0].id === 'user-dsh::a') throw new Error('disk boom')
+        return { snapshotId: 'snap-ok', changed: true, applied: mutations.map((m) => ({ ...m, changed: true })) }
+      },
+    },
+  })
+  const toggleFail = routeOf(failingRoutes, ROUTE_PATHS.toggle).handler
+  const [failRes, okRes] = await Promise.all([
+    toggleFail({ id: 'user-dsh::a', hibernated: true }),
+    toggleFail({ id: 'user-dsh::b', hibernated: true }),
+  ])
+  assert.equal(failRes.status, 500)
+  assert.equal(okRes.status, 200)
+  assert.equal(okRes.json.snapshotId, 'snap-ok')
+})
+
+test('toggle protection re-check runs inside the write queue after a concurrent protect', async () => {
+  const skill = makeSkill({ id: 'user-dsh::alpha', path: '/skills/alpha/SKILL.md' })
+  const fp = await fingerprintPath(skill.path)
+  const protectedFps = new Set()
+  let storeCalls = 0
+  const protection = {
+    readStatus: async () => ({ available: true, corrupted: false, count: protectedFps.size, error: null }),
+    listStatus: async () => ({
+      ok: true,
+      status: { available: true, corrupted: false, count: protectedFps.size, error: null },
+      fingerprints: [...protectedFps],
+    }),
+    setProtected: async (operation) => {
+      await new Promise((resolveNow) => setTimeout(resolveNow, 20))
+      if (operation.protected === true) protectedFps.add(fp)
+      else protectedFps.delete(fp)
+      return { ok: true, status: { available: true, corrupted: false, count: protectedFps.size, error: null } }
+    },
+    resetCorrupted: async () => ({ ok: true }),
+  }
+  const service = {
+    buildReport: async () => ({
+      generatedAt: '2026-12-08T15:00:00.000Z',
+      host: {},
+      summary: {},
+      roots: [{ source: 'user-dsh', path: '/skills', exists: true, writable: true }],
+      skills: [{ ...skill, protected: protectedFps.has(fp) }],
+      latestSnapshot: null,
+      warnings: [],
+    }),
+  }
+  const store = {
+    applyBatch: async () => {
+      storeCalls += 1
+      return { snapshotId: 's', changed: true, applied: [] }
+    },
+  }
+  const routes = createRoutes({ service, store, protection })
+  const protect = routeOf(routes, ROUTE_PATHS.protect).handler
+  const toggle = routeOf(routes, ROUTE_PATHS.toggle).handler
+  const protectPromise = protect({ id: skill.id, protected: true })
+  const togglePromise = toggle({ id: skill.id, hibernated: true })
+  const [protectRes, toggleRes] = await Promise.all([protectPromise, togglePromise])
+  assert.equal(protectRes.status, 200)
+  assert.equal(toggleRes.status, 409)
+  assert.equal(toggleRes.json.code, 'PROTECTED_SKILL')
+  assert.equal(storeCalls, 0)
+})
+
+test('GET usage option usageMinRefreshMs overrides the 5s cooldown', async () => {
+  let usageCalls = 0
+  const routes = createRoutes({
+    service: {
+      buildReport: async () => ({ skills: [], roots: [] }),
+      buildUsage: async () => {
+        usageCalls += 1
+        return usagePayload('scan-' + usageCalls)
+      },
+    },
+    usageMinRefreshMs: 0,
+  })
+  const usage = routeOf(routes, ROUTE_PATHS.usage).handler
+  const first = await usage({})
+  const second = await usage({ refresh: '1' })
+  assert.equal(first.json.tag, 'scan-1')
+  assert.equal(second.json.tag, 'scan-2')
+  assert.equal(second.json.cached, false)
+  assert.equal(usageCalls, 2)
+})
+
+test('POST install-sister timeout returns 504 INSTALL_RESULT_UNKNOWN but keeps the lock until settle', async () => {
+  const resolvers = []
+  let calls = 0
+  const routes = createRoutes({
+    service: {
+      buildReport: async () => ({ skills: [], roots: [] }),
+      probeDirectSisterInstall: () => ({ supported: true, canDirectInstall: true, reason: 'ok' }),
+      installSister: () => {
+        calls += 1
+        return new Promise((resolveNow) => {
+          resolvers.push(resolveNow)
+        })
+      },
+    },
+    installSisterTimeoutMs: 10,
+  })
+  const install = routeOf(routes, ROUTE_PATHS.installSister).handler
+  const timedOut = await install({})
+  assert.equal(timedOut.status, 504)
+  assert.equal(timedOut.json.code, 'INSTALL_RESULT_UNKNOWN')
+  assert.equal(calls, 1)
+
+  const busy = await install({})
+  assert.equal(busy.status, 409)
+  assert.equal(busy.json.code, 'INSTALL_BUSY')
+  assert.equal(calls, 1)
+
+  resolvers[0]({ ok: true, packageName: 'dsh-plugin-slim', application: 'applied', sisterPlugin: { packageName: 'dsh-plugin-slim', installed: true } })
+  await new Promise((resolveNow) => setImmediate(resolveNow))
+  await new Promise((resolveNow) => setImmediate(resolveNow))
+  const after = install({})
+  await new Promise((resolveNow) => setImmediate(resolveNow))
+  assert.equal(calls, 2)
+  resolvers[1]({ ok: true, packageName: 'dsh-plugin-slim', application: 'applied', sisterPlugin: { packageName: 'dsh-plugin-slim', installed: true } })
+  const final = await after
+  assert.equal(final.status, 200)
+})
+
+test('createSkillService single-flights buildReport, invalidates fresh, and reuses known names in buildUsage', async (t) => {
+  const root = await mkdtemp(join(tmpdir(), 'slim-svc-'))
+  t.after(() => rm(root, { recursive: true, force: true }))
+  const dshHome = join(root, '.dsh')
+  await mkdir(dshHome, { recursive: true })
+  let registryCalls = 0
+  let releaseRegistry = null
+  let gate = false
+  const host = {
+    workspaceRoot: () => join(root, 'ws'),
+    projectRoot: () => join(root, 'ws'),
+    dshHome: () => dshHome,
+    agentsHome: () => join(root, '.agents'),
+    customSkillDirs: async () => [],
+    registrySkills: async () => {
+      registryCalls += 1
+      if (gate) await new Promise((resolveNow) => { releaseRegistry = resolveNow })
+      return {
+        available: true,
+        complete: true,
+        skills: [{ name: 'alpha', description: 'Alpha skill.', source: 'bundled' }],
+        warning: null,
+      }
+    },
+    warnings: [],
+    takeWarnings: () => [],
+    excludedSkills: async () => [],
+    skillUsageEvents: async () => ({
+      events: [
+        {
+          type: 'tool/call',
+          time: Date.now() - 1000,
+          sessionIndex: 0,
+          data: { name: 'skill', arguments: { name: 'alpha' }, callId: 'c1' },
+        },
+      ],
+      coverage: { status: 'complete', sessionsScanned: 1, eventsScanned: 1 },
+    }),
+    getHostInfo: async () => ({ profileName: null, dshHome, workspaceRoot: join(root, 'ws'), sisterPlugin: null }),
+  }
+  const store = { latestSnapshot: async () => null }
+  const service = createSkillService(host, store, { roots: [] })
+  gate = true
+  const p1 = service.buildReport()
+  const p2 = service.buildReport()
+  while (releaseRegistry === null) await new Promise((resolveNow) => setImmediate(resolveNow))
+  assert.equal(registryCalls, 1)
+  gate = false
+  releaseRegistry()
+  const [r1, r2] = await Promise.all([p1, p2])
+  assert.deepEqual(r1, r2)
+  assert.ok(r1.skills.some((entry) => entry.name === 'alpha'))
+
+  const usageResult = await service.buildUsage()
+  assert.equal(registryCalls, 1, 'buildUsage must reuse knownSkillNames cached by buildReport')
+  assert.equal(usageResult.bySkillName.alpha.modelAttempts, 1)
+
+  service.invalidateReport()
+  await service.buildReport()
+  assert.equal(registryCalls, 2, 'invalidateReport forces a fresh scan')
+
+  let coldCalls = 0
+  const coldHost = {
+    ...host,
+    registrySkills: async () => {
+      coldCalls += 1
+      return {
+        available: true,
+        complete: true,
+        skills: [{ name: 'alpha', description: 'Alpha skill.', source: 'bundled' }],
+        warning: null,
+      }
+    },
+  }
+  const coldService = createSkillService(coldHost, store, { roots: [] })
+  await coldService.buildUsage()
+  await coldService.buildUsage()
+  assert.equal(coldCalls, 1, 'only a cold buildUsage falls back to scanSkills once')
+})
+
+test('write routes request fresh reports inside the queue instead of reusing pre-lock single-flight', async () => {
+  const seenOptions = []
+  const baseService = makeService([makeSkill()])
+  const routes = createRoutes({
+    service: {
+      buildReport: async (opts) => {
+        seenOptions.push(opts)
+        return baseService.buildReport()
+      },
+    },
+    store: makeStore(),
+  })
+  await routes.find((r) => r.path === ROUTE_PATHS.report).handler()
+  await routes.find((r) => r.path === ROUTE_PATHS.toggle).handler({ id: 'user-dsh::alpha', hibernated: true })
+  assert.equal(seenOptions[0], undefined, 'GET /report uses default single-flight')
+  assert.deepEqual(seenOptions[1], { fresh: true }, 'write lock pre-check must force fresh report')
+  assert.deepEqual(seenOptions[2], { fresh: true }, 'post-write nextReport must force fresh report')
 })

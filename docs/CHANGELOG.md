@@ -3,6 +3,39 @@
 > 每次发版在顶部追加一段。
 > 放在 `docs/` 而不是仓库根目录，是为了不影响 npm 打包精确文件白名单门禁。
 
+## 0.3.1 — 2026-12-25
+
+全面收口 `v0.3.0` 审查清单（P0 + P1 + P2）与三厂交叉只读审计问题，聚焦写盘并发安全、Windows 瞬时锁重试、分析准确度防误报、前端搜索性能与文档/门禁口径统一。
+
+**P0 文档、隐私口径与门禁对齐**
+
+- 修订 `docs/HANDOFF_SPEC.md` §1、§2 并补记 §8（v0.3.0 能力修订），消除与 `package.json` 的口径冲突；统一 `README.md`、`package.json`、`lib/host.js`、`lib/index.js` 文案为「宿主日志加载后立即按白名单裁剪，不检查、不回传正文」，并在 `README.md` 诚实注明 `0.1.5 / 0.2.x` 未实机验证（保留宽版本声明）。
+- 在 `scripts/verify.cjs` 与 `test/packaging.test.js` 新增强制 `dsh.capabilities` 白名单校验，仅允许 `["fs:read", "fs:write", "network:ingress", "sessions:read"]`。
+- 在 `scripts/smoke-dsh.mjs` 新增与本机 `app.asar` 官方 `@deepseek-ai/dsh-tool-skill` 技能目录包装模板的有序锚点与体量比对。
+
+**P1 后端写盘、并发、缓存与用量加固**
+
+- **写路由串行化与锁内重检**：`toggle` / `batch-toggle` / `undo` / `protect` / `protect-reset` 共享进程内 FIFO Promise 写队列（单次报错不阻塞后续），锁内强制 `freshReport()`；`applyBatch` 与 `undo` 在 `rename` 覆盖前重检磁盘哈希，回滚/补偿前同样校验哈希绝不覆盖外部编辑；干净回滚后自动清理临时快照且不泄露已删 `snapshotId`，部分回滚失败绝不谎报 `SKILL_CONFLICT`/`UNDO_CONFLICT`，统一抛 `500 WRITE_FAILED` 并保留快照。
+- **Windows `rename` 瞬时锁退避重试**：`lib/host.js` 导出 `renameWithRetry`（仅针对 `EPERM`/`EBUSY`/`EACCES` 退避 4 次，定时器 `.unref()`），`lib/frontmatter.js` 与 `lib/protection.js` 统一复用；`writeJsonAtomic` 初始写失败一并清理临时文件。
+- **扫描缓存与单飞**：`buildReport` 增加 single-flight 与写后 `invalidateReport()`；`lib/scanner.js` 解析缓存纳入 `ino`/`ctimeMs`/15s TTL 并随写盘清空；`buildUsage` 优先复用 5 分钟 TTL 内的技能名单缓存（带 `reportEpoch` 防冷启动并发覆写）；`GET /api/skill-slim/usage?refresh=1` 复用在途扫描并加 5 秒冷却，仅缓存非 `unknown` 结果。
+- **安装锁与用量裁剪修复**：`POST /api/skill-slim/install-sister` 超时返回 `504 INSTALL_RESULT_UNKNOWN` 但锁严格绑定原 Promise 真正 settle 后释放；`sanitizeUsageEvent` 补回 `event.tool` 与合法 `data.skillName`，收紧 `source.name` 与元数据字符集/长度白名单；`readSkillUsageEvents` 按事件级 `cutoff` 提前过滤老事件。
+
+**P1 分析与重合检测准确度**
+
+- 收敛三处重复触发词正则至 `lib/analyzer.js` 共享常量 `TRIGGER_CLAUSE_PATTERN` / `TRIGGER_LOST_PATTERN`，彻底移除裸「当」及过宽句首分支（不再误伤「当前 / 应当 / 适当 / 当天 / 当月 / 当下 / 当务之急 / 当时」）。
+- `lib/overlap.js` 封堵单四字词伪满足 L3 门限，同时按停用字切分独立词段与长连续重合（支持「性能优化与日志分析」与无标点长纯中文高重合）；`semanticFeaturesOf` 改为语料 IDF + 词频 + 60 项中文保底配额；Layer 2 限制最多 8 成员并与 Layer 1 `coveredPairs` 去重。
+- `lib/diagnostics.js` 对齐 497 字真实截断位并保留换行作为句界回退；`lib/analyzer.js` 先按换行与英文句号拆句（不误拆 `v0.3.0` / `SKILL.md` / 有序列表序号）再折叠空白。
+
+**P2 工程卫生与前端性能**
+
+- 统一 `pathKey` 导出至 `lib/host.js`（零循环依赖，保留 macOS `isInsidePath` 大小写不敏感）；`sleep` 定时器加 `.unref()`；`lib/rules.js` 扫描结束清空 `textMetaCache`。
+- `client.js` 搜索改为受控即时回显 + `140ms` 防抖 + 清空首帧同步生效，`visible` `useMemo` 化，`SkillCard` 以 `React.memo` 包裹配合稳定回调引用；`window.__skillSlimTestExports` 改为 `window.__SKILL_SLIM_TESTING__ === true` 严格门控，正式宿主零暴露。
+
+**验证基线**
+
+- `npm run verify` 全绿：34 文件语法通过、15 发布文件禁用模式 0 命中、capability 白名单通过、**217 项单测（215 通过 / 0 失败 / 2 Windows 符号链接跳过）**；`git diff --check` 0 告警；`npm pack --dry-run` 精确 20 个文件。
+- 隔离 `$DSH_HOME` 下 DSH `0.3.0-rc.4` 单装冒烟 **28/28** + 双装 5 矩阵 **5/5（62/62）** 全通过；真实浏览器 760px 定高实渲染验收通过（0 控制台报错）。
+
 ## 0.3.0 — 2026-12-25
 
 P2 基础骨架一步到位升级（与姊妹插件 `dsh-plugin-slim@0.5.1` 合体切换器边缘流光升级协同发版）：正交四事实触发画像（独立按需 30 天可观测触发记录 + 官方规则静态引用 + 本地技能保护锁 + 宿主排除识别）、对称单装一键安装姊妹插件、存量漏洞补齐、全仓隐私/权限口径迁移与 6 张成品高清截图门面。

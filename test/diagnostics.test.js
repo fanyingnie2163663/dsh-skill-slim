@@ -58,8 +58,8 @@ test('buildBudgetDiagnostics computes resident totals and top 5 shares without w
   assert.equal(smallTotal.topResidentSharePercent, 100)
 })
 
-test('buildBudgetDiagnostics extracts lost trigger clauses after char 500 with caps and sorting', () => {
-  const prefix = '功能说明'.repeat(125) // 500 chars exactly
+test('buildBudgetDiagnostics extracts lost trigger clauses after char 497 with caps and sorting', () => {
+  const prefix = '功能说明'.repeat(125) // 500 chars exactly (last 3 replaced by '...')
   const lostWithTriggers = prefix + '。Use when creating a page。用于生成月度报表。当用户需要导出时。触发词第四条不应保留'
   const rows = [
     makeRow({ id: 'user-dsh::high-loss', name: 'high-loss', description: lostWithTriggers }),
@@ -81,7 +81,7 @@ test('buildBudgetDiagnostics extracts lost trigger clauses after char 500 with c
   assert.equal(top.triggerLost, true)
   assert.equal(top.severity, 'high')
   assert.equal(top.originalChars, lostWithTriggers.length)
-  assert.equal(top.lostChars, lostWithTriggers.length - 500)
+  assert.equal(top.lostChars, lostWithTriggers.length - 497)
   assert.equal(top.lostTriggerClauses.length, 3)
   for (const clause of top.lostTriggerClauses) assert.ok(clause.length <= 90)
   assert.ok(top.lostTriggerClauses.some((clause) => clause.includes('Use when creating a page')))
@@ -195,4 +195,93 @@ test('buildDiagnostics aggregates summary counts and empty inputs cleanly', () =
     diag.summary.totalDiagnosticCount,
     diag.summary.overlapGroupCount + diag.summary.truncationRiskCount + diag.summary.shadowChainCount,
   )
+})
+
+test('P1-j aligns cutPos=497 and rolls back to include a trigger sentence spanning chars 485-520', () => {
+  const prefix = '基础说明文本'.repeat(81).slice(0, 484) + '。' // 485 chars, sentence delimiter at index 484
+  const triggerSentence = '当用户需要导出季度财务报表时自动生成汇总附件并发送邮件通知'
+  const description = prefix + triggerSentence + '后续补充内容'
+  const row = makeRow({ id: 'user-dsh::cut-485', name: 'cut-485', description })
+
+  const budget = buildBudgetDiagnostics([row], {})
+  assert.equal(budget.truncationRisks.length, 1)
+  const risk = budget.truncationRisks[0]
+  assert.equal(risk.triggerLost, true)
+  assert.equal(risk.severity, 'high')
+  assert.equal(risk.lostChars, description.length - 497)
+  assert.ok(risk.lostTriggerClauses[0].startsWith('当用户需要导出季度财务报表时'))
+
+  // English trigger starting at char 488: old slice(500) would miss 'Use when', 497 rollback keeps it.
+  const enPrefix = 'background details without keywords '.repeat(14).slice(0, 487) + '。'
+  const enRow = makeRow({
+    id: 'user-dsh::cut-488-en',
+    name: 'cut-488-en',
+    description: enPrefix + 'Use when exporting quarterly finance statements to archive. More notes.',
+  })
+  const enRisk = buildBudgetDiagnostics([enRow], {}).truncationRisks[0]
+  assert.equal(enRisk.triggerLost, true)
+  assert.ok(enRisk.lostTriggerClauses[0].startsWith('Use when exporting'))
+})
+
+test('P1-j excludes trigger sentences fully retained before char 497 and honors delimiters and 60-char cap', () => {
+  // Complete trigger sentence before 497, non-trigger tail crossing 497.
+  const earlyTrigger = '前缀说明。用于生成月报。'
+  const tail = '普通补充背景说明文字继续记录日常事务信息。'.repeat(30)
+  const fullyRetained = makeRow({
+    id: 'user-dsh::fully-retained',
+    name: 'fully-retained',
+    description: earlyTrigger + tail,
+  })
+  const retainedRisk = buildBudgetDiagnostics([fullyRetained], {}).truncationRisks[0]
+  assert.equal(retainedRisk.triggerLost, false)
+  assert.deepEqual(retainedRisk.lostTriggerClauses, [])
+
+  // Trigger sentence content ends exactly at exclusive index 497 (only its '。' is replaced by '...') -> kept.
+  const endsAtCut = makeRow({
+    id: 'user-dsh::ends-at-cut',
+    name: 'ends-at-cut',
+    description: '说明。'.padEnd(493, '字') + '用于导出。' + '后续普通补充文字继续延伸内容',
+  })
+  assert.equal(endsAtCut.description.slice(0, 497).endsWith('用于导出'), true)
+  assert.equal(buildBudgetDiagnostics([endsAtCut], {}).truncationRisks[0].triggerLost, false)
+
+  // English period before whitespace is a rollback delimiter: earlier English trigger sentence is excluded.
+  const englishBoundary = makeRow({
+    id: 'user-dsh::en-boundary',
+    name: 'en-boundary',
+    description: 'plain notes '.repeat(38) + 'Use when testing. ' + 'extra filler words '.repeat(4),
+  })
+  const enRisk = buildBudgetDiagnostics([englishBoundary], {}).truncationRisks[0]
+  assert.equal(enRisk.triggerLost, false)
+  assert.deepEqual(enRisk.lostTriggerClauses, [])
+
+  // Same English boundary, but a later trigger sentence crosses 497 -> reported without the retained sentence.
+  const enCrossing = makeRow({
+    id: 'user-dsh::en-crossing',
+    name: 'en-crossing',
+    description: 'plain notes '.repeat(38) + 'Use when testing. ' + 'filler words. ' + 'Use when archiving invoices.',
+  })
+  const crossingRisk = buildBudgetDiagnostics([enCrossing], {}).truncationRisks[0]
+  assert.equal(crossingRisk.triggerLost, true)
+  assert.equal(crossingRisk.lostTriggerClauses.length, 1)
+  assert.ok(crossingRisk.lostTriggerClauses[0].startsWith('Use when archiving'))
+
+  // No delimiter within 60 chars: bounded rollback (<=60 chars) never scans the entire 497-char prefix.
+  const noDelimiter = makeRow({
+    id: 'user-dsh::no-delim',
+    name: 'no-delim',
+    description: '用于生成报表' + '长'.repeat(480) + '普通收尾说明文字继续向后延伸的内容',
+  })
+  const ndRisk = buildBudgetDiagnostics([noDelimiter], {}).truncationRisks[0]
+  assert.equal(ndRisk.triggerLost, false)
+
+  // Newline-delimited multi-line description: trigger sentence fully retained before 497 is NOT flagged.
+  const newlineRetained = makeRow({
+    id: 'user-dsh::nl-retained',
+    name: 'nl-retained',
+    description: '甲'.repeat(440) + '\n当用户需要排查错误时使用\n' + '乙'.repeat(120),
+  })
+  const nlRisk = buildBudgetDiagnostics([newlineRetained], {}).truncationRisks[0]
+  assert.equal(nlRisk.triggerLost, false)
+  assert.deepEqual(nlRisk.lostTriggerClauses, [])
 })

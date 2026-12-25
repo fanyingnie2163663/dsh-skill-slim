@@ -22,6 +22,8 @@ function loadClientSandbox(options) {
       },
     },
   }
+  /* 测试钩子门控：沙箱默认显式打开 __SKILL_SLIM_TESTING__；opts.testing === false 时保持关闭以验证零暴露。 */
+  if (opts.testing !== false) windowObj.__SKILL_SLIM_TESTING__ = true
   if (opts.window) Object.assign(windowObj, opts.window)
   const sandbox = {
     window: windowObj,
@@ -46,6 +48,7 @@ function loadClientSandbox(options) {
   return {
     exports: windowObj.__skillSlimTestExports,
     definition: loadedDefinition,
+    window: windowObj,
   }
 }
 
@@ -265,6 +268,21 @@ function createHookHarness() {
   let root = null
   let current = null
 
+  const memoCache = new Map()
+  let memoRenderCount = 0
+  let memoSkipCount = 0
+  function shallowEqualProps(prev, next) {
+    if (Object.is(prev, next)) return true
+    if (!prev || !next) return false
+    const prevKeys = Object.keys(prev)
+    const nextKeys = Object.keys(next)
+    if (prevKeys.length !== nextKeys.length) return false
+    for (const key of prevKeys) {
+      if (!Object.prototype.hasOwnProperty.call(next, key) || !Object.is(prev[key], next[key])) return false
+    }
+    return true
+  }
+
   function hook(kind) {
     if (!current) throw new Error('Hook ' + kind + ' called outside of component render')
     const index = current.hookIndex++
@@ -333,7 +351,11 @@ function createHookHarness() {
       }
       return entry.value
     },
+    memo(component) {
+      return { $$typeof: Symbol.for('react.memo'), type: component }
+    },
   }
+  const componentPropsLog = []
 
   function expandChildren(children, out) {
     for (const child of children) {
@@ -359,6 +381,28 @@ function createHookHarness() {
           child.props.ref.current = node
         }
         out.push(node)
+        continue
+      }
+      const isMemo = Boolean(child.type && typeof child.type === 'object' && typeof child.type.type === 'function')
+      const componentType = typeof child.type === 'function' ? child.type : isMemo ? child.type.type : null
+      if (componentType) {
+        const nextProps = child.props || {}
+        componentPropsLog.push({ name: componentType.name, memo: isMemo, props: nextProps })
+        if (isMemo && nextProps.key !== undefined) {
+          const memoKey = componentType.name + ':' + String(nextProps.key)
+          const cached = memoCache.get(memoKey)
+          if (cached && shallowEqualProps(cached.props, nextProps)) {
+            memoSkipCount += 1
+            expandChildren([cached.output], out)
+            continue
+          }
+          memoRenderCount += 1
+          const rendered = componentType(nextProps)
+          memoCache.set(memoKey, { props: nextProps, output: rendered })
+          expandChildren([rendered], out)
+          continue
+        }
+        expandChildren([componentType(nextProps)], out)
         continue
       }
       throw new Error('Hook harness cannot render element type: ' + String(child.type))
@@ -468,7 +512,7 @@ function createHookHarness() {
     }
   }
 
-  return { React: ReactImpl, mount }
+  return { React: ReactImpl, mount, componentPropsLog, getMemoStats: () => ({ renders: memoRenderCount, skips: memoSkipCount }) }
 }
 
 function walkTree(node, visit) {
@@ -2003,4 +2047,88 @@ test('T10-8 审查回归：样式拼接无非法逗号、sr-only 无障碍、fal
   const localNoStatusHibernated = exports.fallbackTriggerScenario({ name: 'local-x', source: 'user-dsh', modelInvocable: false, userInvocable: true })
   assert.match(localNoStatusHibernated, /已常驻休眠/)
   assert.doesNotMatch(localNoStatusHibernated, /常驻每轮目录/)
+})
+
+/* ------------------------------------------------------------------ *
+ * T11：v0.3.1 Track B —— 测试钩子门控 + 搜索防抖 / 卡片 memo 化
+ * ------------------------------------------------------------------ */
+
+test('T11-1 测试钩子门控：未置 __SKILL_SLIM_TESTING__ 时零全局暴露，置位后正常挂载并冻结', () => {
+  const off = loadClientSandbox({ testing: false })
+  assert.equal(off.exports, undefined)
+  assert.equal(off.window.__skillSlimTestExports, undefined)
+  assert.equal('__skillSlimTestExports' in off.window, false, '默认宿主绝不能挂出测试钩子键')
+  assert.ok(off.definition, '门控关闭时插件定义仍须正常注册')
+
+  const on = loadClientSandbox()
+  assert.equal(on.window.__SKILL_SLIM_TESTING__, true)
+  assert.ok(on.exports, '显式置位后必须挂载')
+  assert.ok(Object.isFrozen(on.exports))
+  assert.equal(typeof on.exports.filterSkills, 'function')
+  assert.equal(typeof on.exports.sortSkills, 'function')
+
+  const truthy = loadClientSandbox({ window: { __SKILL_SLIM_TESTING__: 'yes' } })
+  assert.equal(truthy.exports, undefined, '只有严格 === true 才允许挂载')
+})
+
+test('T11-2 搜索防抖：输入即时回显、筛选延迟生效、清空立即同步、卸载清理定时器', async () => {
+  const mounted = mountPage({ mode: 'standalone', fetch: createFetchMock({ report: makeReport() }), props: {} })
+  await settle(mounted.page)
+  const searchInput = () => collectNodes(mounted.page.tree, (node) => node.type === 'input' && node.props.type === 'search')[0]
+  const cards = () => findNodesByClass(mounted.page.tree, 'ss-skill')
+  assert.equal(cards().length, 2)
+
+  searchInput().props.onChange({ target: { value: 'beta' } })
+  mounted.page.flush()
+  assert.equal(searchInput().props.value, 'beta', '输入框必须受控即时回显，不丢字')
+  assert.equal(cards().length, 2, '防抖窗口内列表不重算')
+
+  await new Promise((resolve) => setTimeout(resolve, 220))
+  mounted.page.flush()
+  const filtered = cards()
+  assert.equal(filtered.length, 1, '停顿后按防抖值筛选')
+  assert.ok(textContent(filtered[0]).includes('beta-skill'))
+
+  searchInput().props.onChange({ target: { value: '' } })
+  mounted.page.flush()
+  assert.equal(cards().length, 2, '清空搜索框必须立即同步恢复，无延迟')
+
+  searchInput().props.onChange({ target: { value: 'alpha' } })
+  mounted.page.flush()
+  mounted.page.unmount()
+  await new Promise((resolve) => setTimeout(resolve, 220))
+})
+
+test('T11-3 卡片 memo 化：调用处走 h(MemoSkillCard) 且回调引用跨渲染稳定', async () => {
+  assert.equal(/return SkillCard\(/.test(CLIENT_SOURCE), false, '禁止直接调用 SkillCard(...) 导致 memo 失效')
+  assert.match(CLIENT_SOURCE, /React\.memo\(SkillCard\)/)
+  assert.match(CLIENT_SOURCE, /h\(MemoSkillCard, \{ key: skill\.id/)
+  assert.match(CLIENT_SOURCE, /var SEARCH_DEBOUNCE_MS = 1[2-5]\d/)
+
+  const mounted = mountPage({ mode: 'standalone', fetch: createFetchMock({ report: makeReport() }), props: {} })
+  await settle(mounted.page)
+  const cardLog = () => mounted.harness.componentPropsLog.filter((entry) => entry.name === 'SkillCard')
+  assert.ok(cardLog().length >= 2)
+  const before = cardLog()[0].props
+  assert.equal(before.key, 'skill-a')
+  assert.equal(cardLog()[0].memo, true, '宿主提供 React.memo 时必须真正包裹')
+
+  const searchInput = collectNodes(mounted.page.tree, (node) => node.type === 'input' && node.props.type === 'search')[0]
+  const rendersBeforeTyping = mounted.harness.getMemoStats().renders
+  const skipsBeforeTyping = mounted.harness.getMemoStats().skips
+  searchInput.props.onChange({ target: { value: 'beta' } })
+  mounted.page.flush()
+  const statsDuringDebounce = mounted.harness.getMemoStats()
+  assert.equal(statsDuringDebounce.renders, rendersBeforeTyping, '打字防抖窗口内未变卡片必须真正跳过 SkillCard 重渲染')
+  assert.ok(statsDuringDebounce.skips >= skipsBeforeTyping + 2, '两张未变卡片必须命中 React.memo 浅比较跳过')
+  await new Promise((resolve) => setTimeout(resolve, 220))
+  mounted.page.flush()
+
+  const after = cardLog()[cardLog().length - 1].props
+  assert.equal(after.onSelect, before.onSelect, 'onSelect 引用必须跨渲染稳定')
+  assert.equal(after.onToggle, before.onToggle, 'onToggle 引用必须跨渲染稳定')
+  assert.equal(after.onProtect, before.onProtect, 'onProtect 引用必须跨渲染稳定')
+  assert.equal(after.onManagePlugin, before.onManagePlugin, 'onManagePlugin 引用必须跨渲染稳定')
+  assert.equal(after.onOpenDetail, before.onOpenDetail, 'onOpenDetail 引用必须跨渲染稳定')
+  mounted.page.unmount()
 })

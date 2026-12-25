@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { mkdtemp, mkdir, writeFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { matchRuleReferences, scanRuleReferences } from '../lib/rules.js'
+import { matchRuleReferences, ruleTextMetaCacheSize, scanRuleReferences } from '../lib/rules.js'
 
 test('rules: matches path, slash and weak name references without returning rule text', () => {
   const skill = { id: 'user-dsh::my-skill', name: 'my-skill', path: 'C:/ws/.dsh/skills/my-skill/SKILL.md' }
@@ -80,4 +80,16 @@ test('rules: scans global and workspace chain, case/slash normalized, oversized 
   } finally {
     await rm(root, { recursive: true, force: true })
   }
+})
+
+test('rules: text metadata cache is cleared after each scanRuleReferences call', async () => {
+  matchRuleReferences({
+    text: 'unique cache text /my-skill',
+    skill: { id: 's1', name: 'my-skill', path: null },
+    scope: 'global',
+    displayPath: 'AGENTS.md',
+  })
+  assert.ok(ruleTextMetaCacheSize() >= 1)
+  await scanRuleReferences({ skills: [] })
+  assert.equal(ruleTextMetaCacheSize(), 0)
 })

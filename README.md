@@ -52,7 +52,7 @@
 面向 DeepSeek Harness（DSH）的技能双体积体检面板：看清每个 Skill 每轮常驻的目录开销、按需加载的正文与附带资源，并了解它的用途、来源、触发证据和结构。本地可写技能可一键「常驻休眠」，无需重启，仍可随时用 `/技能名` 手动唤起，也可随时恢复或撤销。
 
 - **0 Agent 工具**：绝不注册任何模型工具，不给模型每轮上下文增加任何工具定义。
-- **不读聊天正文**：只用结构化元数据做触发统计，绝不读取任何消息 `content`（单测可证）。
+- **不检查、不回传聊天正文**：仅在你按需点击分析时调用宿主会话日志接口，加载后立即按白名单裁剪出结构化触发元数据，不检查、不回传任何消息 `content` 正文（单测可证）。
 - **常规体检不联网**：只有你明确点击「一键安装轻装 · 插件」并二次确认后，才由 DSH 宿主官方接口安装唯一硬编码的姊妹插件。
 - **不做伪吃灰统计**：没有可靠使用数据时，如实显示「用量未知」，不编造「0 次使用」或「建议吃灰休眠」。
 
@@ -87,7 +87,7 @@ Skill 的上下文成本不是一个文件大小：每个可被模型调用的�
 
 `v0.3.0` 不再用「猜」来判断一个技能该不该留，而是把四个互相独立、互不污染的事实摆在同一张卡片上：
 
-1. **近 30 天可观测触发记录（按需）**：只有你点击 Hero 上的「分析近 30 天触发」才会调用独立端点 `GET /api/skill-slim/usage`（60s 短缓存 + 并发合并），与静态体检热路径彻底解耦。它只读取 `tool/call[name=skill]`、`tool/result` 结构化错误码（如 `SKILL_NOT_MODEL_INVOCABLE`）与 `user/message[source.kind=skill-invocation]` 元数据，**绝不读取任何消息 `content` 正文**，也不回传会话 ID、cwd 或规则文件原文。覆盖不足（会话数 / 事件数触顶）时如实标 `partial`，读不到就标 `unknown`，绝不充 0。
+1. **近 30 天可观测触发记录（按需）**：只有你点击 Hero 上的「分析近 30 天触发」才会调用独立端点 `GET /api/skill-slim/usage`（60s 短缓存 + 并发合并），与静态体检热路径彻底解耦。宿主日志加载后立即按白名单裁剪，仅保留 `tool/call[name=skill]`、`tool/result` 结构化错误码（如 `SKILL_NOT_MODEL_INVOCABLE`）与 `user/message[source.kind=skill-invocation]` 元数据，**不检查、不回传任何消息 `content` 正文**，也不回传会话 ID、cwd 或规则文件原文。覆盖不足（会话数 / 事件数触顶）时如实标 `partial`，读不到就标 `unknown`，绝不充 0。
 2. **官方规则静态引用（纯本地）**：按 DSH 官方发现路径扫描 `AGENTS.md` / `CLAUDE.md` / `AGENTS.local.md` / `CLAUDE.local.md`，识别技能被「路径直引 / `/技能名` 提醒 / 名称提及」三类引用。**绝不回传规则行原文**，只给脱敏 `displayPath:line` 与引用类型；`/技能名` 提醒意味着休眠后模型调用会失败，路径直引提醒计数可能偏低。
 3. **本机文件年龄防误判**：基于技能文件的创建 / 修改时间给出 `ageDays`，7 天内的新技能标注「新加入（N 天）」，避免刚装就被当成吃灰。
 4. **休眠后模型仍尝试调用的强提醒**：已休眠技能若出现 `SKILL_NOT_MODEL_INVOCABLE` 失败，卡片高亮显示「休眠后模型仍尝试 N 次」并直接给出「恢复常驻」快捷按钮。
@@ -222,11 +222,11 @@ disable-model-invocation: true
 
 - 绝不注册任何模型工具（不调用 `tools.register`，不依赖工具定义库），`inject: []`，不给模型每轮上下文增加任何开销。
 
-**不读聊天正文（测试可证）**
+**不检查、不回传聊天正文（测试可证）**
 
 - 只有当你明确点击「分析近 30 天触发」时，才会调用独立端点 `GET /api/skill-slim/usage`。
-- 它仅读取 `tool/call[name=skill]`、`tool/result` 的结构化错误码（如 `SKILL_NOT_MODEL_INVOCABLE`）与 `user/message[source.kind=skill-invocation]` 元数据。
-- **绝不读取任何消息 `content` 正文**——单测用「`content` getter 被访问即抛错」的样本实证这一点。
+- 宿主会话日志加载后立即按白名单裁剪，仅提取 `tool/call[name=skill]`、`tool/result` 的结构化错误码（如 `SKILL_NOT_MODEL_INVOCABLE`）与 `user/message[source.kind=skill-invocation]` 元数据。
+- **不检查、不回传任何消息 `content` 正文**——单测用「`content` getter 被访问即抛错」的样本实证裁剪过程绝不访问正文属性。
 - 不回传会话 ID、cwd 或规则文件原文；规则引用只给脱敏展示路径与行号。
 
 **常规体检不联网**
@@ -244,7 +244,7 @@ disable-model-invocation: true
 
 ## 安装
 
-先确认 DSH 版本为 `0.1.5+`、`0.2.x` 或 `0.3.x`，Node.js 为 20 或更高版本。
+先确认 Node.js 为 20 或更高版本。`package.json` 保留了宽版本范围（`0.1.5+`、`0.2.x`、`0.3.x`，防御式探测降级），其中 **DSH `0.3.0-rc.4` 已完成隔离真机实测，`0.1.5 / 0.2.x` 暂未实机验证**。
 
 将 `<你的profile名>` 换成当前 DSH profile：
 
@@ -317,34 +317,35 @@ node scripts/dev.cjs --port 4320
 
 已完成的验证（如实列出）：
 
-- **`npm run verify` 通过**：188 项单测 0 失败（其中 2 项因 Windows 符号链接权限跳过），含「`content` getter 抛错」防正文读取实证、保护锁损坏 fail-closed 与并发串行、规则引用无原文泄露、旧文案残留防回归。
-- **双 Pro 跨厂只读审计**：Kimi K3.1 Pro + MiniMax-M4 独立审计，P0 / P1 / P2 全部清零。
-- **隔离 `$DSH_HOME` 真机冒烟**：DSH `0.3.0-rc.4` 单装 `scripts/smoke-dsh.mjs` **27 / 27**、双装 5 矩阵 `scripts/smoke-combo.mjs` **5 / 5 矩阵、62 / 62** 全通过（`only-skill` / `only-plugin` / `plugin-then-skill` / `skill-then-plugin` / `unload-plugin`）。
-- **真实浏览器 760px 实渲染验收**：0 控制台报错。
+- **`npm run verify` 通过**：34 文件语法检查 + 15 发布文件禁用模式 0 命中 + `dsh.capabilities` 严格白名单校验 + **217 项单测（215 通过 / 0 失败 / 2 项因 Windows 符号链接权限跳过）**，含「`content` getter 抛错」防正文读取实证、写队列串行与回滚保护、Windows `rename` 退避重试、分析准确度反例矩阵、保护锁损坏 fail-closed 与前端 `React.memo` 跳过 / 零全局测试钩子暴露断言。
+- **三厂独立跨厂只读审计**：Kimi K3.1 Pro + MiniMax-M4 + Gemini 独立只读审计，实锤 P0 / P1 与高价值 P2 全部修清并回归。
+- **隔离 `$DSH_HOME` 真机冒烟**：DSH `0.3.0-rc.4` 单装 `scripts/smoke-dsh.mjs` **28 / 28**（含本机 `app.asar` 官方技能目录模板有序对齐比对）、双装 5 矩阵 `scripts/smoke-combo.mjs` **5 / 5 矩阵、62 / 62** 全通过（`only-skill` / `only-plugin` / `plugin-then-skill` / `skill-then-plugin` / `unload-plugin`）。
+- **真实浏览器 760px 实渲染验收**：标准/合体/单装多场景布局（精确 760px 单滚动区、顶栏单行对齐）、搜索 140ms 防抖与清空立即同步、推荐卡隐藏冷刷新持久化均通过，**0 控制台报错**。
 
 尚未完成的验证（同样如实）：
 
-- **尚未在真实 DSH Desktop Electron 桌面窗口内做最终目视验收**，旧版 `localStorage` 缓存升级也待一并核验。
+- **DSH `0.1.5 / 0.2.x` 仅按防御式降级兼容，未在低版本 DSH 真机实测**（已实测版本为 DSH `0.3.0-rc.4`）。
+- **尚未在真实 DSH Desktop Electron 桌面窗口内做 `v0.3.1` 最终目视验收**，旧版 `localStorage` 缓存升级也待一并核验。
 - 本 README 的 6 张截图全部来自**离线合成样本预览台**，**不含任何真实路径、技能正文或会话隐私**。
 
 ---
 
 ## 给你的 Agent 看：技术评估与安全契约
 
-> 本节面向帮用户做安装评估、安全审计或排错的 Agent / 开发者，所有约束与实测数据均与源码及单测对齐。你可以把仓库链接发给自己的 DSH Agent，说一句：「评估一下安不安全，没问题就帮我装上 `dsh-skill-slim@0.3.0`」。
+> 本节面向帮用户做安装评估、安全审计或排错的 Agent / 开发者，所有约束与实测数据均与源码及单测对齐。你可以把仓库链接发给自己的 DSH Agent，说一句：「评估一下安不安全，没问题就帮我装上 `dsh-skill-slim@0.3.1`」。
 
 | 维度 | 确定性承诺 |
 | :--- | :--- |
-| **包身份** | `dsh-skill-slim@0.3.0`（npm，MIT，`type: module`，`main: ./lib/index.js`）；运行时依赖**仅 `yaml` ^2.5.0**；零构建、零 postinstall 脚本。 |
+| **包身份** | `dsh-skill-slim@0.3.1`（npm，MIT，`type: module`，`main: ./lib/index.js`）；运行时依赖**仅 `yaml` ^2.5.0**；零构建、零 postinstall 脚本。 |
 | **权限声明** | `dsh.capabilities`: `fs:read` / `fs:write` / `network:ingress` / `sessions:read`；`dsh.bundle.patch: ./cordis.patch.yml`；`client.platform: web`、`client.inject: []`。 |
 | **零上下文副作用** | **0 Agent 工具**：绝不注册任何模型工具，不给模型每轮上下文增加任何开销。 |
 | **8 条同源路由** | `GET /api/skill-slim/report`、`GET /api/skill-slim/usage`（`hostIdentity: 'optional'`，纯静态 / 按需统计）；`POST /api/skill-slim/toggle`、`/batch-toggle`、`/undo`、`/protect`、`/protect-reset`、`/install-sister`（`hostIdentity: 'required'`，写路由先过宿主身份围栏，未确认身份一律拒绝写入）。客户端一律使用相对路径 `api/skill-slim/...`；写方法校验同源与 `application/json`，响应不设 CORS 通配头。 |
 | **读取清单** | 本机技能目录与 `SKILL.md`（只读扫描，有深度 / 文件数 / 单文件大小上限）、宿主技能注册表快照、官方 `AGENTS.md` / `CLAUDE.md` 规则文件（单文件上限 1 MiB，**绝不回传原文**）、本机 `<dataRoot>/protected.json` 与快照、按需触发统计的结构化事件元数据（`tool/call[name=skill]`、`tool/result` 错误码、`user/message[source.kind=skill-invocation]`）。 |
 | **写入清单** | 仅本地可写技能 `SKILL.md` 头部 `disable-model-invocation` 字段（同目录临时文件原子替换，保留 BOM / 换行 / 权限）、`<dataRoot>/protected.json`、`<dataRoot>` 下的撤销快照。 |
-| **不读取 / 不回传** | 任何消息 `content` 正文（单测抛错 getter 实证）、会话 ID、cwd、规则文件原文、工具调用参数原文；不上传配置、源码、技能正文或会话内容。 |
+| **不检查 / 不回传** | 宿主会话日志加载后立即按白名单裁剪，不检查、不回传任何消息 `content` 正文（单测抛错 getter 实证）、会话 ID、cwd、规则文件原文、工具调用参数原文；不上传配置、源码、技能正文或会话内容。 |
 | **联网边界** | 常规体检、规则扫描、深度诊断、触发统计全部本机完成；唯一会联网的动作是你明确点击「一键安装轻装 · 插件」并内联二次确认后，由宿主官方 `pluginManager.installBundle('dsh-plugin-slim')` 安装**唯一硬编码**包名——后端完全忽略请求体、不接受任意包名、无 `child_process`、不执行外部命令。 |
 | **写入安全** | 写前校验技能根目录、真实路径、符号链接与可选文件哈希；外部修改返回 `409 SKILL_CONFLICT`；批量休眠带精确 `expectedHashes` 乐观锁；保护锁由后端强制拦截（`409 PROTECTED_SKILL`），名单损坏 fail-closed（`503 PROTECTION_UNAVAILABLE`）并提供备份重置；撤销前比对哈希，外部改动返回 `409 UNDO_CONFLICT`，不强制回滚；快照最多保留 20 份。 |
-| **兼容性** | `engines.node >= 20.0.0`；`engines.dsh: ">=0.1.5-alpha.1 <0.2.0 \|\| >=0.2.0-0 <0.3.0 \|\| >=0.3.0-rc.1 <0.4.0"`（与 `peerDependencies["@deepseek-ai/dsh"]` 一致），已实测 `0.3.0-rc.4`。 |
+| **兼容性** | `engines.node >= 20.0.0`；`engines.dsh: ">=0.1.5-alpha.1 <0.2.0 \|\| >=0.2.0-0 <0.3.0 \|\| >=0.3.0-rc.1 <0.4.0"`（与 `peerDependencies["@deepseek-ai/dsh"]` 一致）；**已在 `0.3.0-rc.4` 真机实测，`0.1.5 / 0.2.x` 未实机测试**。 |
 | **验证命令** | `npm run verify`（语法检查 + 禁用模式扫描 + 全量单测，0 失败）。npm 包精确 20 个文件（`lib/`、`client.js`、`icon.svg`、`cordis.patch.yml`、`README.md`、`LICENSE`），不含 `scripts/`、`docs/`、`test/`、`assets/`。 |
 
 ---

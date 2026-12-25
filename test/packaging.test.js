@@ -21,7 +21,7 @@ function readLib(file) {
 test('package.json keeps the locked identity and package exports', () => {
   const pkg = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8'))
   assert.equal(pkg.name, 'dsh-skill-slim')
-  assert.equal(pkg.version, '0.3.0')
+  assert.equal(pkg.version, '0.3.1')
   assert.equal(pkg.type, 'module')
   assert.equal(pkg.main, './lib/index.js')
   assert.equal(pkg.exports['.'], './lib/index.js')
@@ -48,15 +48,17 @@ test('release hygiene: .npmrc and pnpm-lock.yaml keep the DSH peer tree out', ()
   assert.equal(lock.includes('@deepseek-ai'), false, 'pnpm-lock.yaml must not drag in @deepseek-ai peer packages')
 })
 
-test('manifest capabilities include sessions:read and no Agent tool SDK', () => {
+test('manifest capabilities match the strict allowlist and exclude Agent tool SDK', () => {
   const pkg = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8'))
-  assert.ok(pkg.dsh.capabilities.includes('fs:read'))
-  assert.ok(pkg.dsh.capabilities.includes('fs:write'))
-  assert.ok(pkg.dsh.capabilities.includes('network:ingress'))
-  assert.equal(pkg.dsh.capabilities.includes('sessions:read'), true)
+  const allowed = ['fs:read', 'fs:write', 'network:ingress', 'sessions:read']
+  assert.ok(Array.isArray(pkg.dsh.capabilities))
+  assert.deepEqual([...pkg.dsh.capabilities].sort(), [...allowed].sort())
+  assert.equal(new Set(pkg.dsh.capabilities).size, pkg.dsh.capabilities.length)
   assert.equal(JSON.stringify(pkg.description).includes('不读会话'), false)
+  assert.equal(JSON.stringify(pkg.description).includes('不读聊天正文'), false)
   assert.equal(JSON.stringify(pkg.description).includes('不读取会话事件流'), false)
   assert.equal(JSON.stringify(pkg.description).includes('不会替你执行安装'), false)
+  assert.equal(pkg.description.includes('白名单裁剪'), true)
   assert.equal(pkg.dependencies['@deepseek-ai/dsh-tools'], undefined)
   assert.equal(pkg.dependencies['@deepseek-ai/schemastery'], undefined)
   assert.equal(pkg.dependencies.zod, undefined)

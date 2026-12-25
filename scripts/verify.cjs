@@ -74,6 +74,9 @@ function checkSyntax(relativeFile) {
   }
 }
 
+/** Allowed manifest capabilities whitelist (enforced against package.json). */
+const ALLOWED_CAPABILITIES = new Set(['fs:read', 'fs:write', 'network:ingress', 'sessions:read'])
+
 /** Banned patterns. Each name is reported with file and line. */
 const BANNED_PATTERNS = [
   { name: '@deepseek-ai/dsh-tools', pattern: /@deepseek-ai\/dsh-tools/ },
@@ -113,6 +116,29 @@ function scanBanned(relativeFile) {
     }
   }
   return hits
+}
+
+/** Validate package.json dsh.capabilities against the strict allowlist. */
+function checkManifestCapabilities() {
+  let pkg
+  try {
+    pkg = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8'))
+  } catch (error) {
+    return ['读取 package.json 失败：' + String(error && error.message ? error.message : error)]
+  }
+  const caps = pkg && pkg.dsh && pkg.dsh.capabilities
+  if (!Array.isArray(caps)) return ['package.json 缺少 dsh.capabilities 数组']
+  const errors = []
+  const seen = new Set()
+  for (const cap of caps) {
+    if (typeof cap !== 'string' || !ALLOWED_CAPABILITIES.has(cap)) {
+      errors.push('未授权 capability：' + String(cap))
+      continue
+    }
+    if (seen.has(cap)) errors.push('重复 capability：' + cap)
+    seen.add(cap)
+  }
+  return errors
 }
 
 function main() {
@@ -162,6 +188,15 @@ function main() {
     process.exit(1)
   }
   console.log('[skill-slim] 禁用模式扫描通过：' + scanned.length + ' 个文件，0 命中。')
+
+  console.log('[skill-slim] manifest capability 白名单校验')
+  const capErrors = checkManifestCapabilities()
+  if (capErrors.length > 0) {
+    for (const msg of capErrors) console.error('  ✖ ' + msg)
+    console.error('[skill-slim] capability 白名单校验失败：' + capErrors.length + ' 项异常。')
+    process.exit(1)
+  }
+  console.log('[skill-slim] capability 白名单校验通过：仅含允许集合 [' + [...ALLOWED_CAPABILITIES].join(', ') + ']。')
 
   if (SYNTAX_ONLY) {
     console.log('[skill-slim] --syntax-only：跳过单元测试。')

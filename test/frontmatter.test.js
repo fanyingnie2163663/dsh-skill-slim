@@ -363,3 +363,250 @@ test('hashText is a stable 64-char SHA-256', () => {
   assert.equal(hashText('x'), hashText('x'))
   assert.notEqual(hashText('x'), hashText('y'))
 })
+
+test('applyBatch re-checks the on-disk hash before rename and cleans the snapshot on conflict', async () => {
+  const fixture = await makeFixture()
+  try {
+    const external = SAMPLE + '\nexternal edit\n'
+    const store = createSnapshotStore({
+      backupDir: fixture.backup,
+      allowedRoots: [fixture.skills],
+      now: makeClock(),
+      writeJsonAtomic: async (filePath, value) => {
+        await writeFile(filePath, JSON.stringify(value, null, 2) + '\n', 'utf8')
+        // Simulate an external editor replacing the file after validation.
+        await writeFile(fixture.file, external, 'utf8')
+      },
+    })
+    await assert.rejects(
+      () =>
+        store.applyBatch(
+          [{ id: 'user-dsh::demo-skill', name: 'demo-skill', path: fixture.file, hibernated: true }],
+          { allowedRoots: [fixture.skills] },
+        ),
+      (error) => {
+        assert.equal(error.code, 'SKILL_CONFLICT')
+        assert.equal(error.status, 409)
+        assert.equal(error.snapshotId ?? null, null, 'cleaned rollback snapshot id must not be leaked')
+        return true
+      },
+    )
+    assert.equal(await readFile(fixture.file, 'utf8'), external)
+    assert.deepEqual(await store.listSnapshots(), [])
+  } finally {
+    await rm(fixture.root, { recursive: true, force: true })
+  }
+})
+
+test('undo re-checks every hash before restore rename and rolls back on UNDO_CONFLICT', async () => {
+  const fixture = await makeFixture()
+  try {
+    const secondDir = join(fixture.skills, 'second-skill')
+    await mkdir(secondDir, { recursive: true })
+    const secondFile = join(secondDir, 'SKILL.md')
+    const secondSample = SAMPLE.replaceAll('demo-skill', 'second-skill')
+    await writeFile(secondFile, secondSample, 'utf8')
+    const loader = createSnapshotStore({ backupDir: fixture.backup, allowedRoots: [fixture.skills], now: makeClock() })
+    const applied = await loader.applyBatch(
+      [
+        { id: 'user-dsh::demo-skill', name: 'demo-skill', path: fixture.file, hibernated: true },
+        { id: 'user-dsh::second-skill', name: 'second-skill', path: secondFile, hibernated: true },
+      ],
+      { allowedRoots: [fixture.skills] },
+    )
+    const afterFirst = await readFile(fixture.file, 'utf8')
+    const externalSecond = (await readFile(secondFile, 'utf8')) + '\nexternal edit\n'
+    let edited = false
+    const undoStore = createSnapshotStore({
+      backupDir: fixture.backup,
+      allowedRoots: [fixture.skills],
+      now: makeClock(),
+      writeAtomic: async (filePath, content) => {
+        if (!edited && filePath === fixture.file) {
+          edited = true
+          await writeFile(secondFile, externalSecond, 'utf8')
+        }
+        await writeFile(filePath, content, 'utf8')
+      },
+    })
+    await assert.rejects(
+      () => undoStore.undo(applied.snapshotId, { allowedRoots: [fixture.skills] }),
+      (error) => {
+        assert.equal(error.code, 'UNDO_CONFLICT')
+        assert.equal(error.status, 409)
+        assert.ok(error.snapshotId)
+        return true
+      },
+    )
+    assert.equal(await readFile(fixture.file, 'utf8'), afterFirst, 'already-restored first file must be rolled back')
+    assert.equal(await readFile(secondFile, 'utf8'), externalSecond)
+  } finally {
+    await rm(fixture.root, { recursive: true, force: true })
+  }
+})
+
+test('applyBatch deletes the snapshot after a clean rollback (including first-file failure)', async () => {
+  const fixture = await makeFixture()
+  try {
+    const secondDir = join(fixture.skills, 'second-skill')
+    await mkdir(secondDir, { recursive: true })
+    const secondFile = join(secondDir, 'SKILL.md')
+    const secondSample = SAMPLE.replaceAll('demo-skill', 'second-skill')
+    await writeFile(secondFile, secondSample, 'utf8')
+    const store = createSnapshotStore({
+      backupDir: fixture.backup,
+      allowedRoots: [fixture.skills],
+      now: makeClock(),
+      writeAtomic: async (filePath, content) => {
+        if (filePath === secondFile && content.includes('disable-model-invocation')) throw new Error('disk full')
+        await writeFile(filePath, content, 'utf8')
+      },
+    })
+    await assert.rejects(
+      () =>
+        store.applyBatch(
+          [
+            { id: 'user-dsh::demo-skill', name: 'demo-skill', path: fixture.file, hibernated: true },
+            { id: 'user-dsh::second-skill', name: 'second-skill', path: secondFile, hibernated: true },
+          ],
+          { allowedRoots: [fixture.skills] },
+        ),
+      (error) => {
+        assert.equal(error.code, 'WRITE_FAILED')
+        assert.equal(error.snapshotId ?? null, null, 'clean rollback must not expose discarded snapshotId')
+        return true
+      },
+    )
+    assert.equal(await readFile(fixture.file, 'utf8'), SAMPLE)
+    assert.equal(await readFile(secondFile, 'utf8'), secondSample)
+    assert.deepEqual(await store.listSnapshots(), [])
+    assert.equal(await store.latestSnapshot(), null)
+
+    const firstFailStore = createSnapshotStore({
+      backupDir: fixture.backup,
+      allowedRoots: [fixture.skills],
+      now: makeClock(),
+      writeAtomic: async () => {
+        throw new Error('first write failed')
+      },
+    })
+    await assert.rejects(() =>
+      firstFailStore.applyBatch(
+        [{ id: 'user-dsh::demo-skill', name: 'demo-skill', path: fixture.file, hibernated: true }],
+        { allowedRoots: [fixture.skills] },
+      ),
+    )
+    assert.deepEqual(await firstFailStore.listSnapshots(), [])
+  } finally {
+    await rm(fixture.root, { recursive: true, force: true })
+  }
+})
+
+test('applyBatch never overwrites an external edit during rollback and surfaces WRITE_FAILED with snapshotId', async () => {
+  const fixture = await makeFixture()
+  try {
+    const secondDir = join(fixture.skills, 'second-skill')
+    await mkdir(secondDir, { recursive: true })
+    const secondFile = join(secondDir, 'SKILL.md')
+    const secondSample = SAMPLE.replaceAll('demo-skill', 'second-skill')
+    await writeFile(secondFile, secondSample, 'utf8')
+    const externalFirst = SAMPLE + '\nuser saved during batch\n'
+    const externalSecond = secondSample + '\nsecond changed externally\n'
+    const store = createSnapshotStore({
+      backupDir: fixture.backup,
+      allowedRoots: [fixture.skills],
+      now: makeClock(),
+      writeAtomic: async (filePath, content) => {
+        await writeFile(filePath, content, 'utf8')
+        if (filePath === fixture.file && content.includes('disable-model-invocation')) {
+          await writeFile(fixture.file, externalFirst, 'utf8')
+          await writeFile(secondFile, externalSecond, 'utf8')
+        }
+      },
+    })
+    await assert.rejects(
+      () =>
+        store.applyBatch(
+          [
+            { id: 'user-dsh::demo-skill', name: 'demo-skill', path: fixture.file, hibernated: true },
+            { id: 'user-dsh::second-skill', name: 'second-skill', path: secondFile, hibernated: true },
+          ],
+          { allowedRoots: [fixture.skills] },
+        ),
+      (error) => {
+        assert.equal(error.code, 'WRITE_FAILED', 'partial rollback failure must not masquerade as SKILL_CONFLICT')
+        assert.equal(error.status, 500)
+        assert.ok(error.snapshotId, 'retained snapshot id must be reported on partial rollback failure')
+        return true
+      },
+    )
+    assert.equal(await readFile(fixture.file, 'utf8'), externalFirst, 'external edit during rollback must be preserved')
+    assert.equal((await store.listSnapshots()).length, 1, 'snapshot must be retained when rollback could not restore cleanly')
+  } finally {
+    await rm(fixture.root, { recursive: true, force: true })
+  }
+})
+
+test('applyBatch keeps the snapshot when any rollback fails and marks it when delete fails', async () => {
+  const fixture = await makeFixture()
+  try {
+    const secondDir = join(fixture.skills, 'second-skill')
+    await mkdir(secondDir, { recursive: true })
+    const secondFile = join(secondDir, 'SKILL.md')
+    await writeFile(secondFile, SAMPLE.replaceAll('demo-skill', 'second-skill'), 'utf8')
+    const keepStore = createSnapshotStore({
+      backupDir: fixture.backup,
+      allowedRoots: [fixture.skills],
+      now: makeClock(),
+      writeAtomic: async (filePath, content) => {
+        if (filePath === secondFile && content.includes('disable-model-invocation')) throw new Error('second write failed')
+        if (filePath === fixture.file && !content.includes('disable-model-invocation')) throw new Error('rollback failed')
+        await writeFile(filePath, content, 'utf8')
+      },
+    })
+    await assert.rejects(
+      () =>
+        keepStore.applyBatch(
+          [
+            { id: 'user-dsh::demo-skill', name: 'demo-skill', path: fixture.file, hibernated: true },
+            { id: 'user-dsh::second-skill', name: 'second-skill', path: secondFile, hibernated: true },
+          ],
+          { allowedRoots: [fixture.skills] },
+        ),
+      (error) => {
+        assert.equal(error.code, 'WRITE_FAILED')
+        assert.ok(error.snapshotId, 'retained snapshot must keep snapshotId on partial rollback failure')
+        assert.ok(String(error.detail).includes('snapshotId'))
+        return true
+      },
+    )
+    const kept = await keepStore.listSnapshots()
+    assert.equal(kept.length, 1)
+    assert.equal(kept[0].restored, false)
+
+    const markStore = createSnapshotStore({
+      backupDir: join(fixture.root, 'data-mark'),
+      allowedRoots: [fixture.skills],
+      now: makeClock(),
+      removeFile: async () => {
+        throw new Error('delete denied')
+      },
+      writeAtomic: async () => {
+        throw new Error('first write failed')
+      },
+    })
+    await assert.rejects(() =>
+      markStore.applyBatch(
+        [{ id: 'user-dsh::demo-skill', name: 'demo-skill', path: fixture.file, hibernated: false }],
+        { allowedRoots: [fixture.skills] },
+      ),
+    )
+    const markedRecords = await markStore.listSnapshots()
+    assert.equal(markedRecords.length, 1)
+    assert.equal(markedRecords[0].restored, true)
+    assert.equal(markedRecords[0].rolledBack, true)
+    assert.equal(await markStore.latestSnapshot(), null)
+  } finally {
+    await rm(fixture.root, { recursive: true, force: true })
+  }
+})

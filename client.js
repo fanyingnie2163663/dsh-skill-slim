@@ -7,8 +7,12 @@
   var SLOT_PANEL_LIST = 'sidebar.panellist'
   var SLOT_MAIN = 'main'
   var SLOT_SLIM_TABS = 'plugin-slim.tabs'
+  /* localStorage 键版本约定：存量键名一律保持原样（老用户偏好无缝兼容，严禁重命名或追加后缀）；
+     以后新增的 localStorage 键统一使用 `:v1` 后缀（例如 'dsh-skill-slim:some-pref:v1'），便于将来整体迁移。 */
   var HIDE_SISTER_KEY = 'dsh-skill-slim:hide-sister-tab'
   var REGISTRY_RETRY_MS = 2200
+  /* 搜索防抖窗口（120–150ms）：输入框保持受控即时回显，只有筛选/排序派生计算走防抖后的值。 */
+  var SEARCH_DEBOUNCE_MS = 140
 
   var FILTERS = [
     { id: 'all', label: '全部' },
@@ -1091,6 +1095,10 @@
             h('button', { type: 'button', className: 'ss-btn ss-btn-quiet ss-btn-small', onClick: function () { props.onOpenDetail(skill.id) } }, '详情'))))
     }
 
+    /* 防御式 memo：宿主 React 提供 memo 时包裹，否则原样使用函数组件。
+       调用处必须走 h(MemoSkillCard, { key: skill.id, ... })，绝不能直接 SkillCard(...) 调用，否则 memo 完全失效。 */
+    var MemoSkillCard = typeof React.memo === 'function' ? React.memo(SkillCard) : SkillCard
+
     function severityLabel(severity) {
       if (severity === 'high') return '高风险'
       if (severity === 'info') return '仅供参考'
@@ -1426,6 +1434,7 @@
       var sourceState = useState('all'), source = sourceState[0], setSource = sourceState[1]
       var sortState = useState('resident'), sortKey = sortState[0], setSortKey = sortState[1]
       var queryState = useState(''), query = queryState[0], setQuery = queryState[1]
+      var debouncedQueryState = useState(''), debouncedQuery = debouncedQueryState[0], setDebouncedQuery = debouncedQueryState[1]
       var selectedState = useState({}), selected = selectedState[0], setSelected = selectedState[1]
       var confirmState = useState(''), batchConfirm = confirmState[0], setBatchConfirm = confirmState[1]
       var promoVisibleState = useState(function () {
@@ -1445,6 +1454,7 @@
       var alive = useRef(true), requestSerial = useRef(0), feedbackRef = useRef(null), errorRef = useRef(null)
       var retryTimer = useRef(null), registryRetried = useRef(false), drawerCloseRef = useRef(null), drawerRef = useRef(null), drawerTriggerRef = useRef(null)
       var reportRef = useRef(null), busyRef = useRef(''), promoRef = useRef(null), promoTimerRef = useRef(null)
+      var queryTimerRef = useRef(null), cardHandlersRef = useRef(null), stableCardHandlersRef = useRef(null)
       var lastHostRevisionRef = useRef(hostRevision), lastSyncScanTokenRef = useRef(syncScanToken)
       var sameTurnScanSourceRef = useRef(''), sameTurnScanTimerRef = useRef(null)
       var setTopActionsRef = useRef(null), topActionsSetterRef = useRef(null), topActionsSignatureRef = useRef('')
@@ -1453,6 +1463,17 @@
       if (!stableHostRefreshRef.current) stableHostRefreshRef.current = function () { if (typeof hostRefreshRef.current === 'function') hostRefreshRef.current() }
       if (!stableUndoRef.current) stableUndoRef.current = function () { if (typeof undoRef.current === 'function') undoRef.current() }
       reportRef.current = report
+      /* 传给 SkillCard 的回调统一走稳定引用（内部转发到最新闭包），打字或无关状态更新时卡片 props 不变，memo 才真正生效。 */
+      if (!stableCardHandlersRef.current) {
+        stableCardHandlersRef.current = {
+          onSelect: function (id) { if (typeof cardHandlersRef.current.onSelect === 'function') cardHandlersRef.current.onSelect(id) },
+          onToggle: function (skill) { if (typeof cardHandlersRef.current.onToggle === 'function') cardHandlersRef.current.onToggle(skill) },
+          onProtect: function (skill) { if (typeof cardHandlersRef.current.onProtect === 'function') cardHandlersRef.current.onProtect(skill) },
+          onManagePlugin: function (skill) { if (typeof cardHandlersRef.current.onManagePlugin === 'function') cardHandlersRef.current.onManagePlugin(skill) },
+          onOpenDetail: function (id) { if (typeof cardHandlersRef.current.onOpenDetail === 'function') cardHandlersRef.current.onOpenDetail(id) },
+        }
+      }
+      cardHandlersRef.current = { onSelect: selectSkill, onToggle: toggleSkill, onProtect: toggleProtect, onManagePlugin: managePlugin, onOpenDetail: openDetail }
       /* busyRef 是同步互斥锁：渲染期绝不用 busy 状态覆盖它，否则同帧双击会重入写操作。 */
 
       function clearRetry() {
@@ -1875,6 +1896,29 @@
       useEffect(function () {
         if (focusGroupId && !focusGroup) setFocusGroupId('')
       }, [focusGroupId, focusGroup])
+      /* 搜索防抖：query 始终受控即时回显（不丢字、不打断中文输入法），筛选/排序只用 debouncedQuery。
+         清空搜索框立即同步清空（无延迟）；依赖变化与组件卸载时都必须 clearTimeout，绝不留悬挂定时器。 */
+      useEffect(function () {
+        if (queryTimerRef.current !== null) {
+          clearTimeout(queryTimerRef.current)
+          queryTimerRef.current = null
+        }
+        if (query === '') {
+          setDebouncedQuery('')
+          return
+        }
+        queryTimerRef.current = setTimeout(function () {
+          queryTimerRef.current = null
+          if (!alive.current) return
+          setDebouncedQuery(query)
+        }, SEARCH_DEBOUNCE_MS)
+        return function () {
+          if (queryTimerRef.current !== null) {
+            clearTimeout(queryTimerRef.current)
+            queryTimerRef.current = null
+          }
+        }
+      }, [query])
       var counts = useMemo(function () {
         return {
           all: skills.length,
@@ -1890,9 +1934,10 @@
         }
       }, [skills, usage])
       var filters = useMemo(function () { return visibleFiltersForCounts(counts, filter) }, [counts, filter])
+      var effectiveQuery = query === '' ? '' : debouncedQuery
       var visible = useMemo(function () {
-        return sortSkills(filterSkills(skills, { filter: filter, source: source, query: query, focusIds: focusIds, usage: usage }), sortKey, usage)
-      }, [skills, filter, source, query, sortKey, focusIds, usage])
+        return sortSkills(filterSkills(skills, { filter: filter, source: source, query: effectiveQuery, focusIds: focusIds, usage: usage }), sortKey, usage)
+      }, [skills, filter, source, effectiveQuery, sortKey, focusIds, usage])
       var chosen = useMemo(function () {
         return skills.filter(function (skill) { return selected[skill.id] === true && isProtectable(skill) && skill.protected !== true })
       }, [skills, selected])
@@ -2052,8 +2097,8 @@
                     h('button', { type: 'button', className: 'ss-btn ss-btn-primary ss-btn-small', onClick: runBatch, disabled: Boolean(busy) || confirmTargets.length === 0 }, busy === 'batch' ? '写入中…' : '确认执行'),
                     h('button', { type: 'button', className: 'ss-btn ss-btn-small', onClick: function () { setBatchConfirm('') }, disabled: Boolean(busy) }, '取消'))) : null) : null,
               h('div', { className: 'ss-skills' + (revealing ? ' ss-reveal-enter' : ''), style: revealing ? { '--ss-reveal-delay': '130ms' } : null, id: 'ss-tabpanel', role: 'tabpanel', 'aria-labelledby': 'ss-tab-' + filter }, visible.length ? visible.map(function (skill) {
-                return SkillCard({ skill: skill, selected: selected[skill.id] === true, busy: busy, usage: usage, canManagePlugin: canManagePlugin, onSelect: selectSkill, onToggle: toggleSkill, onProtect: toggleProtect, onManagePlugin: managePlugin, onOpenDetail: openDetail })
-              }) : h('div', { className: 'ss-empty' }, h('strong', null, query.trim() ? '没有找到匹配的技能' : '「' + activeFilter.label + '」分类现在是空的'), query.trim() ? '可清空搜索或切换来源、状态筛选。' : '切到「全部」查看其他技能。')),
+                return h(MemoSkillCard, { key: skill.id, skill: skill, selected: selected[skill.id] === true, busy: busy, usage: usage, canManagePlugin: canManagePlugin, onSelect: stableCardHandlersRef.current.onSelect, onToggle: stableCardHandlersRef.current.onToggle, onProtect: stableCardHandlersRef.current.onProtect, onManagePlugin: stableCardHandlersRef.current.onManagePlugin, onOpenDetail: stableCardHandlersRef.current.onOpenDetail })
+              }) : h('div', { className: 'ss-empty' }, h('strong', null, effectiveQuery.trim() ? '没有找到匹配的技能' : '「' + activeFilter.label + '」分类现在是空的'), effectiveQuery.trim() ? '可清空搜索或切换来源、状态筛选。' : '切到「全部」查看其他技能。')),
               Footer({ promoVisible: promoVisible, embedded: embedded, reveal: revealing, onShowPromo: showPromo })) : null)))
 
       /* 协议 v1.1：把最新闭包转发给稳定函数，避免宿主顶栏按钮拿到过期闭包。 */
@@ -2248,8 +2293,9 @@
     }
   }
 
-  if (typeof window !== 'undefined') {
-    /* 只读纯函数测试钩子：不暴露任何写盘或改宿主状态的能力。 */
+  /* 只读纯函数测试钩子：仅当测试沙箱显式置 window.__SKILL_SLIM_TESTING__ === true 时才挂载；
+     默认真实浏览器与 DSH 宿主中 window.__skillSlimTestExports 恒为 undefined（零全局污染）。 */
+  if (typeof window !== 'undefined' && window.__SKILL_SLIM_TESTING__ === true) {
     try {
       var frozenTheme = Object.freeze({ light: Object.freeze(Object.assign({}, THEME_VARS.light)), dark: Object.freeze(Object.assign({}, THEME_VARS.dark)) })
       var frozenSorts = Object.freeze(SORT_OPTIONS.map(function (item) { return Object.freeze(Object.assign({}, item)) }))

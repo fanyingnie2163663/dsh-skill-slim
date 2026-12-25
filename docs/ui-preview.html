@@ -831,7 +831,7 @@
     }
     function augment(report) {
       if (!report || typeof report !== 'object') return report
-      report.version = '0.3.0'
+      report.version = '0.3.1'
       var skills = (report.skills || []).map(patch)
       if (scenario !== 'clean') skills = skills.concat(extraSkills().map(patch))
       report.skills = skills

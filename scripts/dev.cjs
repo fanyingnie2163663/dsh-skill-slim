@@ -631,7 +631,7 @@ function buildReport() {
   const totalResidentTokens = resident.reduce((sum, skill) => sum + skill.footprint.residentTokens, 0)
   const diagnostics = attachDiagnostics(shown)
   return {
-    version: '0.3.0',
+    version: '0.3.1',
     generatedAt: new Date().toISOString(),
     diagnostics,
     host: {

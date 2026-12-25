@@ -505,9 +505,101 @@ async function runSmoke() {
   )
   record('等待 3s 宿主文件监听后复核：smoke-alpha 保持 resident / modelInvocable=true 且无幽灵行', true, '复核耗时约 ' + (Date.now() - wakeStart) + 'ms')
 
+  await verifyOfficialCatalogTemplate(descriptor)
+
+  const passed = state.results.filter((row) => row.ok === true && row.skipped !== true).length
+  const skipped = state.results.filter((row) => row.skipped === true).length
   log('')
-  log('[smoke] PASS: 隔离 DSH_HOME 端到端链路全部通过（' + state.results.filter((row) => row.ok).length + ' checks）')
+  log(
+    '[smoke] PASS: 隔离 DSH_HOME 端到端链路全部通过（' +
+      passed +
+      ' passed' +
+      (skipped > 0 ? ', ' + skipped + ' skipped' : '') +
+      '）',
+  )
   return 0
+}
+
+/**
+ * Compare lib/footprint.js CATALOG_WRAPPER_TEMPLATE anchor lines (strict order
+ * and overhead char count) against the installed DSH app.asar
+ * `@deepseek-ai/dsh-tool-skill/lib/index.js`.
+ */
+async function verifyOfficialCatalogTemplate(descriptor) {
+  const entryArg = Array.isArray(descriptor.args) ? descriptor.args.find((arg) => typeof arg === 'string' && arg.includes('app.asar')) : ''
+  if (!entryArg) {
+    recordSkip('官方 CATALOG_WRAPPER_TEMPLATE 比对（非 app.asar 形态）')
+    return
+  }
+  const asarIndex = entryArg.toLowerCase().indexOf('app.asar')
+  const asarRoot = entryArg.slice(0, asarIndex + 'app.asar'.length)
+  const toolSkillPath = join(asarRoot, 'dsh', 'node_modules', '@deepseek-ai', 'dsh-tool-skill', 'lib', 'index.js')
+  const footprintSrc = readFileSync(join(REPO_ROOT, 'lib', 'footprint.js'), 'utf8')
+  const blockMatch = /const\s+CATALOG_WRAPPER_TEMPLATE\s*=\s*\[([\s\S]*?)\]\.join\('\\n'\)/.exec(footprintSrc)
+  if (!blockMatch) {
+    record('解析 lib/footprint.js CATALOG_WRAPPER_TEMPLATE', false)
+    throw new SmokeFailure('无法从 lib/footprint.js 提取 CATALOG_WRAPPER_TEMPLATE')
+  }
+  const allLines = []
+  const anchorLines = []
+  for (const rawLine of blockMatch[1].split(/\r?\n/)) {
+    const m = /^\s*(['"])(.*)\1\s*,?\s*$/.exec(rawLine)
+    if (!m) continue
+    allLines.push(m[2])
+    if (m[2] !== '') anchorLines.push(m[2])
+  }
+  const expectedOverheadChars = allLines.join('\n').length
+  const probeCode = [
+    'const fs = require("node:fs");',
+    'const p = process.env.SKILL_SLIM_TOOL_SKILL_PATH;',
+    'if (!fs.existsSync(p)) { process.stdout.write(JSON.stringify({ found: false })); process.exit(0); }',
+    'const txt = fs.readFileSync(p, "utf8");',
+    'const lines = JSON.parse(process.env.SKILL_SLIM_ANCHOR_LINES);',
+    'let cursor = 0; const missing = []; const positions = [];',
+    'for (const line of lines) {',
+    '  const at = txt.indexOf(line, cursor);',
+    '  if (at === -1) { missing.push(line); } else { positions.push(at); cursor = at + line.length; }',
+    '}',
+    'const spanChars = positions.length >= 2 ? (positions[positions.length - 1] + lines[lines.length - 1].length - positions[0]) : 0;',
+    'process.stdout.write(JSON.stringify({ found: true, missing, ordered: missing.length === 0, spanChars }));',
+  ].join(' ')
+  const probe = await runCommand(
+    { label: 'electron-asar-probe', command: descriptor.command, args: ['-e', probeCode], env: descriptor.env },
+    [],
+    {
+      env: { SKILL_SLIM_TOOL_SKILL_PATH: toolSkillPath, SKILL_SLIM_ANCHOR_LINES: JSON.stringify(anchorLines) },
+      cwd: REPO_ROOT,
+      timeoutMs: 30000,
+    },
+  )
+  if (probe.code !== 0) {
+    record('读取 app.asar 官方技能目录模板', false, tail(probe.stderr || probe.stdout, 200))
+    throw new SmokeFailure('读取 app.asar 官方 dsh-tool-skill 失败')
+  }
+  let parsed
+  try {
+    parsed = JSON.parse(probe.stdout.trim())
+  } catch {
+    throw new SmokeFailure('解析 app.asar 模板比对结果失败：' + short(probe.stdout, 200))
+  }
+  if (!parsed || parsed.found !== true) {
+    recordSkip('官方 CATALOG_WRAPPER_TEMPLATE 比对（未找到 dsh-tool-skill/lib/index.js）')
+    return
+  }
+  // Sanity-check that the official template block in index.js didn't grow
+  // massively with new prompt paragraphs between <system-reminder> and </system-reminder>.
+  const spanReasonable = parsed.spanChars >= expectedOverheadChars && parsed.spanChars <= expectedOverheadChars + 600
+  const matched = parsed.ordered === true && Array.isArray(parsed.missing) && parsed.missing.length === 0 && spanReasonable
+  record(
+    'CATALOG_WRAPPER_TEMPLATE 与本机 app.asar 官方模板有序对齐（锚点顺序 + 块体量）',
+    matched,
+    matched
+      ? anchorLines.length + ' 锚点严格有序匹配, overhead=' + expectedOverheadChars + ' chars, sourceSpan=' + parsed.spanChars
+      : 'missing=' + JSON.stringify(parsed.missing) + ' spanChars=' + parsed.spanChars + ' expected~' + expectedOverheadChars,
+  )
+  if (!matched) {
+    throw new SmokeFailure('lib/footprint.js 的 CATALOG_WRAPPER_TEMPLATE 与本机 DSH app.asar 存在漂移')
+  }
 }
 
 function parseArgs(argv) {
@@ -556,9 +648,14 @@ function step(title) {
 }
 
 function record(name, ok, detail) {
-  state.results.push({ name, ok })
+  state.results.push({ name, ok, skipped: false })
   log('  ' + (ok ? 'PASS' : 'FAIL') + ' ' + name + (typeof detail === 'string' && detail !== '' ? ' [' + detail + ']' : ''))
   return ok
+}
+
+function recordSkip(name, detail) {
+  state.results.push({ name, ok: true, skipped: true })
+  log('  SKIP ' + name + (typeof detail === 'string' && detail !== '' ? ' [' + detail + ']' : ''))
 }
 
 function isObject(value) {

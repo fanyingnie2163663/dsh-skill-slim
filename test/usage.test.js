@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { sanitizeUsageEvent } from '../lib/host.js'
 import { summarizeSkillUsage } from '../lib/usage.js'
 
 const NOW = '2026-12-24T12:00:00.000Z'
@@ -94,4 +95,15 @@ test('usage: oversized or non-kebab arguments are skipped', () => {
   ]
   const out = summarizeSkillUsage({ events, knownSkillNames: known, now: NOW, coverage: baseCoverage })
   assert.equal(Object.keys(out.bySkillName).length, 0)
+})
+
+test('usage: sanitized event.tool + data.skillName calls are counted without leaking junk', () => {
+  const nowMs = Date.parse(NOW)
+  const events = [
+    sanitizeUsageEvent({ type: 'tool/call', tool: 'skill', time: nowMs - 1000, data: { skillName: 'my-skill', callId: 'sc1' } }),
+    sanitizeUsageEvent({ type: 'tool/call', tool: 'skill', time: nowMs - 2000, data: { skillName: '../not-a-skill', callId: 'sc2' } }),
+  ].filter((event) => event !== null)
+  const out = summarizeSkillUsage({ events, knownSkillNames: known, now: NOW, coverage: baseCoverage })
+  assert.equal(out.bySkillName['my-skill'].modelAttempts, 1)
+  assert.equal(out.unknownNameCalls.length, 0)
 })

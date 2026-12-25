@@ -21,16 +21,16 @@
 
 ---
 
-## 2. 本仓现状（2026-12-20 只读核查基线）
+## 2. 本仓现状（2026-12-25 v0.3.1 发布基线）
 
 | 项 | 现状 |
 |---|---|
-| 单测门禁 | `npm run verify` exit 0：34 文件语法通过、15 发布文件禁用模式 0 命中、**185 项单测（183 通过 / 0 失败 / 2 因 Windows 符号链接权限跳过）**，新增 `test/usage.test.js`（含抛错 `content` getter 防正文读取实证）、`test/rules.test.js`、`test/protection.test.js`，全覆盖 8 条路由、翻牌加载、版本号、官方识别与触发情景 |
-| 真机冒烟 | 单仓 `scripts/smoke-dsh.mjs`（27/27）+ 双装 5 矩阵 `scripts/smoke-combo.mjs`（**5/5 矩阵、62/62 项全通过**）均在隔离 `$DSH_HOME` 下实测 DSH `0.3.0-rc.4` 通过；真实浏览器 760px 定高全场景（含 `loading` 翻牌加载板、`replay=1` 落位静止、`standard` / `merged` / `uninstalled` / `protection-corrupt` / `usage-unknown` / `clean`）实渲染验收通过（0 控制台报错） |
-| 宿主契约 | 后端已完成 DSH `0.3.0-rc.4` 适配、M5 深度体检引擎与 **v0.3.0 正交四事实基础骨架**（独立按需 `GET /api/skill-slim/usage`、`lib/rules.js` 官方规则静态引用、`lib/protection.js` fail-closed 保护锁、`excludedSkills` 排除归零、对称单包 `install-sister`、`batch-toggle` 精确 `expectedHashes` 乐观锁、`report.version` 实时版本号、`isOfficial`/`officialKind` 官方技能识别、`buildTriggerScenario` 结构化触发情景）；前端已完成 760px 克制工作台、Split-Flap 翻牌加载板与 KPI 落位翻牌 + 柔入场、独立/合体版本号、官方徽章与触发情景展示、按需用量条、保护锁、损坏自救、一键安装内联确认；全部多轮跨厂只读审计 P0/P1/P2 已清零 |
-| 打包清单 | `npm pack --dry-run` 精确 20 个文件（`0.3.0`，较 `0.2.0` 新增 `lib/usage.js`、`lib/rules.js`、`lib/protection.js`；`assets/`、`scripts/`、`docs/`、`.npmrc` 与 `test/` 均不打入，README 截图通过 GitHub raw 链接引用） |
-| Git 与远端 | 已协同发布 `dsh-skill-slim@0.3.0`（`origin/master` + tag `v0.3.0` + npm + GitHub Release）与姊妹插件 `dsh-plugin-slim@0.5.1`（合体双行顶栏 + 方案 1 常驻慢速双色边缘流光切换器，625/625 单测全绿）；根目录临时包 `dsh-skill-slim-0.3.0.tgz` 已清理 |
-| 已实现核心 | 双通道扫描、八档来源优先级、宿主 `excludedSkills` 排除归零、同名遮蔽链、三层重合检测、常驻大头与 500 字截断丢触发词、独立按需 30 天结构化触发统计（不读正文，含 `SKILL_NOT_MODEL_INVOCABLE` 休眠后尝试提醒）、官方规则静态引用（不回传原文）、真实路径指纹保护锁（fail-closed）、手术式可逆休眠与快照撤销、合体协议 v1.1 + 对称单装一键安装 |
+| 单测门禁 | `npm run verify` exit 0：34 文件语法通过、15 发布文件禁用模式 0 命中、`dsh.capabilities` 严格白名单校验通过、**217 项单测（215 通过 / 0 失败 / 2 因 Windows 符号链接权限跳过）**；`git diff --check` exit 0 |
+| 真机冒烟 | 单仓 `scripts/smoke-dsh.mjs`（**28/28**，含本机 `app.asar` 官方 `CATALOG_WRAPPER_TEMPLATE` 有序对齐比对）+ 双装 5 矩阵 `scripts/smoke-combo.mjs`（**5/5 矩阵、62/62 项全通过**）均在隔离 `$DSH_HOME` 下实测 DSH `0.3.0-rc.4` 通过；真实浏览器 760px 定高（`standard` 17 张 `MemoSkillCard` 单滚动区、搜索 140ms 防抖与清空立即同步、`merged` 顶栏单行对齐、`uninstalled` 推荐卡隐藏冷刷新持久化）实渲染验收通过（0 控制台报错） |
+| 本轮加固（`v0.3.1` 已发布） | 已完成 P0 + P1 + P2 全面审查修复与三厂交叉只读审计（Kimi K3.1 Pro + MiniMax-M4 + Gemini）清零：P0 规格书 §1/§2/§8 与 README/`package.json` 文案/capability 白名单门禁统一对齐；P1 5 条写路由进程内 FIFO 串行队列 + 锁内强制重扫 + 回滚前外部编辑哈希保护与部分回滚失败不谎报冲突 + Windows `renameWithRetry` 4 次退避重试 + `usage?refresh=1` 并发复用与 5s 冷却 + `buildReport` single-flight 与解析缓存（`ino/ctimeMs`/15s TTL/写后清空）+ `buildUsage` 复用名单（5min TTL + epoch 防竞态）+ `install-sister` 锁等原 Promise 真正 settle + `copyCall` 保留 `event.tool`/`data.skillName` 与事件 `cutoff` 过滤 + 共享触发词正则收紧裸「当」+ 重合检测单四字词封堵/中文保底配额/L2 上限去重 + 497 字截断与换行句界保留 + 先拆句再折叠空白；P2 `pathKey` 统一（无循环依赖）、`sleep.unref`、`textMetaCache` 扫描后清理、冒烟比对 `app.asar` 官方模板、前端 140ms 搜索防抖 + 首帧同步清空 + `React.memo(SkillCard)` + `window.__skillSlimTestExports` 严格测试门控 |
+| 打包清单 | `npm pack --dry-run` 精确 20 个文件（`0.3.1`，`assets/`、`scripts/`、`docs/`、`.npmrc` 与 `test/` 均不打入，README 截图通过 GitHub raw 链接引用） |
+| Git 与远端 | 已发布 `dsh-skill-slim@0.3.1`（`origin/master` + tag `v0.3.1` + npm + GitHub Release），过程文档已归档至 `docs/archive/` |
+| 已实现核心 | 双通道扫描、八档来源优先级、宿主 `excludedSkills` 排除归零、同名遮蔽链、三层重合检测、常驻大头与 497 字截断丢触发词、独立按需 30 天结构化触发统计（宿主日志加载后立即按白名单裁剪，不检查、不回传正文，含 `SKILL_NOT_MODEL_INVOCABLE` 休眠后尝试提醒）、官方规则静态引用（不回传原文）、真实路径指纹保护锁（fail-closed）、进程内串行写队列 + 手术式可逆休眠与快照撤销、合体协议 v1.1 + 对称单装一键安装 |
 
 ---
 

@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
+  TRIGGER_CLAUSE_PATTERN,
   analyzeSkill,
   buildStructure,
   buildTriggerScenario,
@@ -222,4 +223,108 @@ test('badges are capped at four and put read-only facts first', () => {
   })
   assert.ok(analyzed.badges.length <= 4)
   assert.deepEqual(analyzed.badges.slice(0, 3), ['插件附带', '简介超 500 字会被截断', '正文偏大 (>4k tokens)'])
+})
+
+test('TRIGGER_CLAUSE_PATTERN matches genuine conditional clauses and English guides', () => {
+  const positives = [
+    '当用户需要排查错误时',
+    '当需要生成报告时',
+    '当你打开项目',
+    '当你打开项目，立即同步配置',
+    '；当你需要合并表格',
+    '，当用户提交表单时执行校验',
+    '在编辑页面，当用户点击保存时写入文件',
+    'Use when generating a report',
+    'TRIGGER WHEN tests fail',
+    '用于生成周报',
+    '适用于批量导出场景',
+    '适合初学者使用',
+  ]
+  for (const text of positives) {
+    assert.equal(TRIGGER_CLAUSE_PATTERN.test(text), true, `expected match: ${text}`)
+    assert.equal(TRIGGER_CLAUSE_PATTERN.test(text), true, `repeat .test() must stay true: ${text}`)
+  }
+})
+
+test('TRIGGER_CLAUSE_PATTERN never matches 当前/应当/适当/当然/担当/充当 or bare 当 compounds', () => {
+  const negatives = [
+    '当前版本功能稳定',
+    '当前版本支持定时任务',
+    '当前用户应当何时提交报告',
+    '应当如何处理这个问题',
+    '用户应当何时提交报告',
+    '适当的时候再做',
+    '请适当安排定时任务',
+    '当然可以这样处理',
+    '担当起项目负责人的职责',
+    '充当临时协调人角色',
+    '代码审查，应当遵循规范',
+    '格式校验，适当调整参数即可',
+    '当天报表汇总',
+    '当月账单导出',
+    '当地天气查询',
+    '当下状态检查',
+    '当代前端架构',
+    '当务之急是清理缓存',
+    '当时记录的配置快照',
+    '每当时钟校准后记录日志',
+    '独当一面',
+    '当前角色应当适当分工，担当者充当协调人，当然没问题',
+  ]
+  for (const text of negatives) {
+    assert.equal(TRIGGER_CLAUSE_PATTERN.test(text), false, `unexpected match: ${text}`)
+  }
+  const analyzed = analyzeSkill({
+    name: 'plain-duty',
+    description: '当前版本应当适当调整配置。当然担当责任很重要。',
+    userInvocable: false,
+  })
+  assert.deepEqual(analyzed.triggerHints, [])
+  const pureNegative = extractTriggerHints({
+    name: 'pure-negative',
+    description: '当前模块应当适当配置参数，担当者充当协调人，当然可行。',
+    userInvocable: false,
+  })
+  assert.deepEqual(pureNegative, [])
+})
+
+test('P1-k analyzeSkill splits multi-line lists before folding whitespace and keeps whenToUse normalized', () => {
+  const description = [
+    '多行触发示例：',
+    '当用户需要导出 PDF 时调用',
+    '当你需要合并表格时调用',
+    '当需要清理缓存时调用',
+  ].join('\n')
+  const analyzed = analyzeSkill({
+    name: 'multiline-demo',
+    description,
+    userInvocable: false,
+  })
+  assert.deepEqual(analyzed.triggerHints, [
+    '当用户需要导出 PDF 时调用',
+    '当你需要合并表格时调用',
+    '当需要清理缓存时调用',
+  ])
+  for (const hint of analyzed.triggerHints) assert.ok(!hint.includes('\n'))
+
+  const withWhen = analyzeSkill({
+    name: 'when-list',
+    description: '普通功能说明',
+    whenToUse: '当需要整理邮件时\n当需要归档文件时',
+    userInvocable: false,
+  })
+  assert.equal(withWhen.whenToUse, '当需要整理邮件时 当需要归档文件时')
+  assert.deepEqual(withWhen.triggerHints, ['当需要整理邮件时', '当需要归档文件时'])
+})
+
+test('P1-k clausesOf splits English sentence periods without breaking v0.3.0 / SKILL.md / foo.bar', () => {
+  const hints = extractTriggerHints({
+    name: 'versioned-skill',
+    description: 'Use when checking SKILL.md in v0.3.0. Use when reading foo.bar config. Plain trailing note.',
+    userInvocable: false,
+  })
+  assert.deepEqual(hints, [
+    'Use when checking SKILL.md in v0.3.0',
+    'Use when reading foo.bar config',
+  ])
 })

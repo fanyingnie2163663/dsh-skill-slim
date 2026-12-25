@@ -6,10 +6,13 @@ import { join, resolve } from 'node:path'
 import {
   createHostAdapter,
   isOfficialPackageName,
+  pathKey,
   readExcludedSkills,
   readRegistrySkills,
   readSkillUsageEvents,
+  renameWithRetry,
   sanitizeInstallReason,
+  sanitizeUsageEvent,
 } from '../lib/host.js'
 
 test('readRegistrySkills keeps the original host source for disk dedupe', async () => {
@@ -727,6 +730,138 @@ test('isOfficialPackageName recognizes the @deepseek-ai scope only', () => {
   assert.equal(isOfficialPackageName(null), false)
   assert.equal(isOfficialPackageName(undefined), false)
   assert.equal(isOfficialPackageName(42), false)
+})
+
+test('pathKey normalizes Windows paths to lowercase and keeps other platforms verbatim', () => {
+  const sample = 'C:\\Work\\Skill\\SKILL.md'
+  assert.equal(pathKey(sample), process.platform === 'win32' ? sample.toLowerCase() : sample)
+  assert.equal(pathKey(''), '')
+  assert.equal(pathKey(null), '')
+  assert.equal(pathKey(123), '')
+})
+
+test('renameWithRetry retries only transient lock errors and cleans temp after exhaustion', async () => {
+  let attempts = 0
+  await renameWithRetry('src-temp', 'dest', {
+    renameFn: async () => {
+      attempts += 1
+      if (attempts <= 2) {
+        const error = new Error('locked')
+        error.code = 'EPERM'
+        throw error
+      }
+    },
+    delays: [0, 0, 0, 0],
+    sleepFn: async () => {},
+  })
+  assert.equal(attempts, 3)
+
+  let nonTransientAttempts = 0
+  await assert.rejects(
+    () =>
+      renameWithRetry('src-temp', 'dest', {
+        renameFn: async () => {
+          nonTransientAttempts += 1
+          const error = new Error('missing')
+          error.code = 'ENOENT'
+          throw error
+        },
+        delays: [0, 0, 0, 0],
+        sleepFn: async () => {},
+        removeFn: async () => {},
+      }),
+    (error) => error.code === 'ENOENT',
+  )
+  assert.equal(nonTransientAttempts, 1)
+
+  let exhaustedAttempts = 0
+  let removed = 0
+  const sleepDelays = []
+  await assert.rejects(
+    () =>
+      renameWithRetry('temp-src', 'dest', {
+        renameFn: async () => {
+          exhaustedAttempts += 1
+          const error = new Error('busy')
+          error.code = 'EBUSY'
+          throw error
+        },
+        sleepFn: async (ms) => {
+          sleepDelays.push(ms)
+        },
+        removeFn: async (src, options) => {
+          removed += 1
+          assert.equal(src, 'temp-src')
+          assert.equal(options.force, true)
+        },
+      }),
+    (error) => error.code === 'EBUSY',
+  )
+  assert.equal(exhaustedAttempts, 5)
+  assert.deepEqual(sleepDelays, [25, 50, 100, 200])
+  assert.equal(removed, 1)
+})
+
+test('sanitizeUsageEvent keeps event.tool fallback and whitelisted data.skillName only', () => {
+  const valid = sanitizeUsageEvent({
+    type: 'tool/call',
+    time: 1000,
+    tool: 'skill',
+    data: { skillName: 'alpha-skill', callId: 'c1', content: 'SECRET' },
+  })
+  assert.equal(valid.data.name, 'skill')
+  assert.deepEqual(valid.data.arguments, { name: 'alpha-skill' })
+  assert.equal(valid.data.skillName, 'alpha-skill')
+  assert.equal(valid.data.callId, 'c1')
+  assert.equal(JSON.stringify(valid).includes('SECRET'), false)
+
+  const invalid = sanitizeUsageEvent({
+    type: 'tool/call',
+    tool: 'skill',
+    data: { skillName: '../SECRET body text', arguments: { name: 'Not Kebab' }, callId: 'c2' },
+  })
+  assert.equal(invalid.data.name, 'skill')
+  assert.equal(invalid.data.arguments, undefined)
+  assert.equal(invalid.data.skillName, undefined)
+  assert.equal(JSON.stringify(invalid).includes('SECRET'), false)
+
+  const ptc = sanitizeUsageEvent({
+    type: 'tool/ptc-dispatch',
+    tool: 'skill',
+    data: { skillName: 'beta-skill', subCallId: 's1' },
+  })
+  assert.equal(ptc.data.name, 'skill')
+  assert.deepEqual(ptc.data.arguments, { name: 'beta-skill' })
+  assert.equal(ptc.data.subCallId, 's1')
+})
+
+test('readSkillUsageEvents skips events older than cutoff without counting them', async () => {
+  const nowMs = Date.parse('2026-12-24T00:00:00.000Z')
+  const oldEvent = {
+    type: 'tool/call',
+    time: nowMs - 40 * 86400000,
+    data: { name: 'skill', arguments: { name: 'alpha' }, callId: 'old' },
+  }
+  const recentEvent = {
+    type: 'tool/call',
+    time: nowMs - 1000,
+    data: { name: 'skill', arguments: { name: 'alpha' }, callId: 'new' },
+  }
+  const result = await readSkillUsageEvents(
+    {
+      listSessions: async () => [{ id: 's1', header: { updatedAt: nowMs - 500 } }],
+      readSession: async () => [oldEvent, recentEvent],
+    },
+    { now: nowMs, windowDays: 30, maxTotalEvents: 1 },
+  )
+  assert.equal(result.available, true)
+  assert.equal(result.events.length, 1)
+  assert.equal(result.events[0].data.callId, 'new')
+  assert.equal(result.events[0].time, nowMs - 1000)
+  assert.equal(result.coverage.eventsScanned, 1)
+  assert.equal(result.coverage.truncated, false)
+  assert.equal(result.coverage.oldestSessionAt, new Date(nowMs - 40 * 86400000).toISOString())
+  assert.equal(result.coverage.windowCoveredDays, 30)
 })
 
 test('readRegistrySkills classifies unknown sources with an asar path as bundled', async () => {
