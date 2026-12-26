@@ -3,6 +3,15 @@
 > 每次发版在顶部追加一段。
 > 放在 `docs/` 而不是仓库根目录，是为了不影响 npm 打包精确文件白名单门禁。
 
+## 0.3.2 — 2026-12-26
+
+与姊妹插件 `dsh-plugin-slim@0.5.2` 协同发版：为独立态顶栏新增暮山兰紫 × 暖金「求个 Star」胶囊与实时 GitHub Star 数徽章，并保持严格单仓外链白名单门禁。
+
+- **只读第 9 条路由（`GET /api/skill-slim/github-stars`）**：硬编码单仓 `fanyingnie2163663/dsh-skill-slim`、`redirect: 'error'`、流式 `response.body.getReader()` 256 KB 边读边截断、6 小时原子磁盘缓存（`<dataRoot>/github-stars-cache.json`）、10 分钟时钟回拨安全失败负缓存冷却、并发 single-flight，离线或限流优雅回退旧缓存或 HTTP 200 `stars: null`；5 条写路由 `auth: 'required'` 与 0 Agent 工具保持不变。
+- **整行锚定外链白名单门禁**：`scripts/verify.cjs` 与 `test/packaging.test.js` 仅精确放行 `lib/routes.js` 单仓 API 常量声明与 `client.js` 仓库主页链接声明（每文件至多 1 行、钉死 `GITHUB_REPO_SLUG`、禁止拆分外链拼接与外部 `fetch()`）。
+- **独立态顶栏暮山兰紫 × 暖金 Star 胶囊**：`client.js` 独立态顶栏新增 `.ss-starbtn` / `.ss-starbtn-count`（`32px / 22px` 同心嵌套、hover 宽度 0px 漂移、四类深色主题内高光柔化、`@container (max-width:650px)` 紧凑适配、`prefers-reduced-motion` 完整降级、`localStorage` 6h 缓存保真 `stale`/`fetchedAt`）；合体态（`relayTopActions === true`）自动跳过 `github-stars` 请求，零冗余请求。
+- **验证基线**：`npm run verify` **237 项单测（235 通过 / 0 失败 / 2 Windows 符号链接跳过）**、34 文件语法通过、15 发布文件禁用模式 0 命中、`npm pack --dry-run` 精确 **20 文件**；隔离 `$DSH_HOME` DSH `0.3.0-rc.5` 单仓 **28/28** + 双装 5 矩阵 **5/5（62/62）** 全通过；真实浏览器 760px 定高浅/深/窄屏 0 报错。
+
 ## 0.3.1 — 2026-12-25
 
 全面收口 `v0.3.0` 审查清单（P0 + P1 + P2）与三厂交叉只读审计问题，聚焦写盘并发安全、Windows 瞬时锁重试、分析准确度防误报、前端搜索性能与文档/门禁口径统一。
