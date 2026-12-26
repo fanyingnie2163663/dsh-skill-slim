@@ -980,6 +980,30 @@ const server = http.createServer(async (request, response) => {
       if (!prepare && scenario === 'incomplete' && registryComplete === false) registryComplete = true
       return
     }
+    if (pathname === '/api/skill-slim/github-stars') {
+      if (request.method !== 'GET') {
+        sendError(response, 405, 'METHOD_NOT_ALLOWED', '这个接口只接受 GET。')
+        return
+      }
+      const starsParam = url.searchParams.get('stars')
+      let stars
+      if (starsParam === null) {
+        stars = scenario === 'incomplete' ? null : 86
+      } else if (starsParam === 'null') {
+        stars = null
+      } else if (/^\d+$/.test(starsParam) && Number.isSafeInteger(Number(starsParam))) {
+        stars = Number(starsParam)
+      } else {
+        sendError(response, 400, 'INVALID_INPUT', 'stars 必须是非负安全整数或 null。')
+        return
+      }
+      const stale = stars !== null && url.searchParams.get('stale') === '1'
+      const cached = stars !== null && (stale || url.searchParams.get('cached') === '1')
+      const ageMs = stale ? 12 * 60 * 60 * 1000 : cached ? 60 * 60 * 1000 : 0
+      const fetchedAt = stars === null ? null : new Date(Date.now() - ageMs).toISOString()
+      sendJson(response, 200, { ok: true, repo: 'fanyingnie2163663/dsh-skill-slim', stars, cached, stale, fetchedAt })
+      return
+    }
     if (pathname.startsWith('/api/skill-slim/')) {
       if (request.method !== 'POST') {
         sendError(response, 405, 'METHOD_NOT_ALLOWED', '这个接口只接受 POST。')

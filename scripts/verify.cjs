@@ -14,8 +14,11 @@
  *    test/*.test.js, client.js once Track B has delivered it);
  * 2. banned-pattern scan over the shipped backend and client sources: no Agent
  *    tool SDK, no window.confirm / eval / new Function /
- *    innerHTML, no child_process, no external URL request. scripts/verify.cjs
- *    itself is skipped because it necessarily contains those needle strings;
+ *    innerHTML, no child_process, no external URL request. Only the hard-coded
+ *    single-repo GitHub API constant line in lib/routes.js and the repository
+ *    homepage link literal in client.js are whitelisted; external fetch() calls
+ *    are never whitelisted. scripts/verify.cjs itself is skipped because it
+ *    necessarily contains those needle strings;
  * 3. `node --test test/*.test.js`.
  *
  * No dependency is installed and no network request is made.
@@ -77,6 +80,28 @@ function checkSyntax(relativeFile) {
 /** Allowed manifest capabilities whitelist (enforced against package.json). */
 const ALLOWED_CAPABILITIES = new Set(['fs:read', 'fs:write', 'network:ingress', 'sessions:read'])
 
+/**
+ * Precise anchored external-URL whitelist for the read-only GitHub star counter:
+ * - lib/routes.js: only the exact single-repo GitHub API constant declaration line;
+ * - client.js: only the exact repository homepage link constant declaration line.
+ * Each file may match at most once, and external fetch('http...') / split-URL
+ * concatenation are never whitelisted.
+ */
+const WHITELISTED_ROUTES_API_LINE = "const GITHUB_STARS_API_URL = 'https://api.github.com/repos/' + GITHUB_REPO_SLUG"
+const WHITELISTED_ROUTES_SLUG_LINE = "export const GITHUB_REPO_SLUG = 'fanyingnie2163663/dsh-skill-slim'"
+const WHITELISTED_CLIENT_REPO_LINES = new Set([
+  "var REPO_URL = 'https://github.com/fanyingnie2163663/dsh-skill-slim'",
+  'var REPO_URL = "https://github.com/fanyingnie2163663/dsh-skill-slim"',
+])
+
+function isWhitelistedExternalUrlLine(relativeFile, line) {
+  const trimmed = typeof line === 'string' ? line.trim() : ''
+  const file = String(relativeFile || '').replaceAll(String.fromCharCode(92), '/')
+  if (file === 'lib/routes.js') return trimmed === WHITELISTED_ROUTES_API_LINE
+  if (file === 'client.js') return WHITELISTED_CLIENT_REPO_LINES.has(trimmed)
+  return false
+}
+
 /** Banned patterns. Each name is reported with file and line. */
 const BANNED_PATTERNS = [
   { name: '@deepseek-ai/dsh-tools', pattern: /@deepseek-ai\/dsh-tools/ },
@@ -95,6 +120,7 @@ const BANNED_PATTERNS = [
     name: 'external URL',
     pattern: /https:\/\/|http:\/\/(?!localhost(?=[:\/'"`\s]|$)|127\.0\.0\.1(?=[:\/'"`\s]|$)|\[::1\](?=[:\/'"`\s]|$))/,
   },
+  { name: 'split external URL', pattern: /['"]https?:['"]\s*\+/ },
   { name: 'external fetch', pattern: /fetch\s*\(\s*['"`]https?:/ },
 ]
 
@@ -108,11 +134,22 @@ function scanBanned(relativeFile) {
   }
   const hits = []
   const lines = content.split(/\r?\n/)
+  const fileNorm = String(relativeFile || '').replaceAll(String.fromCharCode(92), '/')
+  let whitelistedExternalCount = 0
   for (const banned of BANNED_PATTERNS) {
     for (let index = 0; index < lines.length; index += 1) {
-      if (banned.pattern.test(lines[index])) {
-        hits.push({ name: banned.name, line: index + 1, text: lines[index].trim().slice(0, 160) })
+      if (!banned.pattern.test(lines[index])) continue
+      if (banned.name === 'external URL' && isWhitelistedExternalUrlLine(relativeFile, lines[index])) {
+        whitelistedExternalCount += 1
+        if (whitelistedExternalCount <= 1) continue
       }
+      hits.push({ name: banned.name, line: index + 1, text: lines[index].trim().slice(0, 160) })
+    }
+  }
+  if (fileNorm === 'lib/routes.js' && whitelistedExternalCount > 0) {
+    const hasExactSlug = lines.some((line) => line.trim() === WHITELISTED_ROUTES_SLUG_LINE)
+    if (!hasExactSlug) {
+      hits.push({ name: 'GITHUB_REPO_SLUG pin', line: 0, text: 'missing exact GITHUB_REPO_SLUG single-repo pin' })
     }
   }
   return hits

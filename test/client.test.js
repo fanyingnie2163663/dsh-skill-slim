@@ -1343,10 +1343,14 @@ function makePluginSkill(overrides) {
   }, overrides || {}))
 }
 
-test('M4-1 单装顶栏清爽化：无 .ss-sistertabs、无「姊妹版」文案，client.js 无 https:// 外链且旧键名不变', async () => {
+test('M4-1 单装顶栏清爽化：无 .ss-sistertabs、无「姊妹版」文案，client.js 仅含本仓白名单 https:// 外链且旧键名不变', async () => {
   assert.equal(CLIENT_SOURCE.includes('姊妹版'), false)
   assert.equal(CLIENT_SOURCE.includes('姊妹标签'), false)
-  assert.equal(CLIENT_SOURCE.includes('https://'), false)
+  assert.equal(
+    CLIENT_SOURCE.split("'https://github.com/fanyingnie2163663/dsh-skill-slim'").join('').includes('https://'),
+    false,
+    'client.js 除本仓主页白名单链接外不得包含任何 https:// 外链',
+  )
   assert.ok(CLIENT_SOURCE.includes(HIDE_SISTER_KEY))
 
   const mounted = mountPage({ mode: 'standalone', fetch: createFetchMock(), props: {} })
@@ -2132,3 +2136,231 @@ test('T11-3 卡片 memo 化：调用处走 h(MemoSkillCard) 且回调引用跨�
   assert.equal(after.onOpenDetail, before.onOpenDetail, 'onOpenDetail 引用必须跨渲染稳定')
   mounted.page.unmount()
 })
+
+/* ------------------------------------------------------------------ *
+ * T12：Track B —— 顶栏「求个 Star」胶囊（暮山兰紫 × 暖金）与内置实时 Star 数
+ * ------------------------------------------------------------------ */
+
+const REPO_HREF = 'https://github.com/fanyingnie2163663/dsh-skill-slim'
+const STARS_KEY = 'dsh-skill-slim:gh-stars:v1'
+
+function createStarsStorage(seed) {
+  const map = new Map(seed ? Object.entries(seed) : [])
+  return {
+    map,
+    getItem(key) { return map.has(key) ? map.get(key) : null },
+    setItem(key, value) { map.set(key, String(value)) },
+    removeItem(key) { map.delete(key) },
+  }
+}
+
+function starsCalls(fetchMock) {
+  return fetchMock.calls.filter((call) => call.url === 'api/skill-slim/github-stars')
+}
+
+function createStarsFetchMock(payload, options) {
+  const opts = options || {}
+  return createFetchMock({
+    report: makeReport(),
+    responder(call) {
+      if (call.method !== 'GET' || call.url !== 'api/skill-slim/github-stars') return undefined
+      return opts.status ? jsonResponse(payload, opts.status) : jsonResponse(payload)
+    },
+  })
+}
+
+function starButton(tree) {
+  return findNodesByClass(tree, 'ss-starbtn')[0]
+}
+
+async function waitForStarsDelay(page) {
+  await new Promise((resolve) => setTimeout(resolve, 1750))
+  await settle(page)
+}
+
+test('T12-1 Star 数纯函数边界：isValidStarCount / formatStarCount / formatExactStarCount 与常量口径', () => {
+  const { exports } = loadClientSandbox()
+  assert.equal(exports.GITHUB_STARS_STORAGE_KEY, STARS_KEY)
+  assert.equal(exports.GITHUB_STARS_TTL_MS, 6 * 60 * 60 * 1000)
+  assert.equal(exports.GITHUB_STARS_DELAY_MS, 1600)
+  assert.ok(CLIENT_SOURCE.includes("fetch(API_BASE + 'github-stars'"), '必须走文档相对路径')
+
+  for (const good of [0, -0, 86, 999, 1000, 999949, 999950, 1500000]) {
+    assert.equal(exports.isValidStarCount(good), true, 'valid: ' + String(good))
+  }
+  for (const bad of [null, undefined, -1, 1.5, NaN, 1e27, '86', {}, []]) {
+    assert.equal(exports.isValidStarCount(bad), false, 'invalid: ' + String(bad))
+    assert.equal(exports.formatStarCount(bad), '')
+    assert.equal(exports.formatExactStarCount(bad), '')
+  }
+
+  assert.equal(exports.formatStarCount(0), '0')
+  assert.equal(exports.formatStarCount(-0), '0')
+  assert.equal(Object.is(exports.formatStarCount(-0), '0'), true, '-0 必须归一化为 0')
+  assert.equal(exports.formatStarCount(86), '86')
+  assert.equal(exports.formatStarCount(999), '999')
+  assert.equal(exports.formatStarCount(1000), '1k')
+  assert.equal(exports.formatStarCount(1234), '1.2k')
+  assert.equal(exports.formatStarCount(999949), '999.9k')
+  assert.equal(exports.formatStarCount(999950), '1M')
+  assert.equal(exports.formatStarCount(1500000), '1.5M')
+
+  assert.equal(exports.formatExactStarCount(0), '0')
+  assert.equal(exports.formatExactStarCount(-0), '0')
+  assert.equal(exports.formatExactStarCount(86), '86')
+  assert.equal(exports.formatExactStarCount(1234), '1,234')
+  assert.equal(exports.formatExactStarCount(1500000), '1,500,000')
+})
+
+test('T12-2 Star 缓存：fresh 命中、过期、时钟回拨、损坏 JSON 与 QuotaExceededError 静默容错', () => {
+  const now = Date.now()
+  const storage = createStarsStorage()
+  const { exports } = loadClientSandbox({ window: { localStorage: storage } })
+  assert.equal(exports.readGithubStarsCache(now), null, '无缓存返回 null')
+  assert.equal(exports.writeGithubStarsCache(86, now - 1000), true)
+
+  const fresh = exports.readGithubStarsCache(now)
+  assert.equal(fresh.stars, 86)
+  assert.equal(fresh.fresh, true)
+  const expired = exports.readGithubStarsCache(now + exports.GITHUB_STARS_TTL_MS)
+  assert.equal(expired.stars, 86, '过期缓存仍可读出用于首帧显示')
+  assert.equal(expired.fresh, false, 'age >= TTL 必须判过期')
+  const rollback = exports.readGithubStarsCache(now - 5000)
+  assert.equal(rollback.stars, 86)
+  assert.equal(rollback.fresh, false, '时钟回拨 age < 0 不得算 fresh')
+
+  assert.equal(exports.writeGithubStarsCache(null, now), false)
+  assert.equal(exports.writeGithubStarsCache(-1, now), false)
+  assert.equal(exports.writeGithubStarsCache('86', now), false)
+
+  storage.setItem(STARS_KEY, '{oops')
+  assert.equal(exports.readGithubStarsCache(now), null, '损坏 JSON 静默忽略')
+  storage.setItem(STARS_KEY, JSON.stringify({ stars: '86', fetchedAt: now }))
+  assert.equal(exports.readGithubStarsCache(now), null, '非法 stars 静默忽略')
+
+  const quota = createStarsStorage()
+  quota.setItem = () => { const error = new Error('quota'); error.name = 'QuotaExceededError'; throw error }
+  assert.equal(loadClientSandbox({ window: { localStorage: quota } }).exports.writeGithubStarsCache(86, now), false, '写盘失败必须静默忽略')
+
+  const throwing = createStarsStorage()
+  throwing.getItem = () => { throw new Error('SecurityError') }
+  assert.equal(loadClientSandbox({ window: { localStorage: throwing } }).exports.readGithubStarsCache(now), null, '读取抛错必须静默忽略')
+
+  const none = loadClientSandbox()
+  assert.equal(none.exports.readGithubStarsCache(now), null)
+  assert.equal(none.exports.writeGithubStarsCache(86, now), false)
+})
+
+test('T12-3 独立态渲染：fresh 缓存首帧直出计数胶囊，href / rel / title / aria 正确且零请求', async () => {
+  const now = Date.now()
+  const storage = createStarsStorage({ [STARS_KEY]: JSON.stringify({ stars: 86, fetchedAt: now }) })
+  const fetchMock = createStarsFetchMock({ ok: true, repo: 'fanyingnie2163663/dsh-skill-slim', stars: 1234, cached: false, stale: false, fetchedAt: new Date(now).toISOString() })
+  const mounted = mountPage({ mode: 'standalone', fetch: fetchMock, props: {}, localStorage: storage })
+  await settle(mounted.page)
+  const tree = mounted.page.tree
+  const btn = starButton(tree)
+  assert.ok(btn, '必须渲染 .ss-starbtn')
+  assert.equal(btn.type, 'a')
+  assert.equal(nodeClasses(btn).includes('has-count'), true)
+  assert.equal(btn.props.href, REPO_HREF)
+  assert.equal(btn.props.target, '_blank')
+  assert.equal(btn.props.rel, 'noopener noreferrer')
+  assert.equal(btn.props.title, '当前 86 Stars · 点击前往 GitHub 点亮')
+  assert.equal(btn.props['aria-label'], '在 GitHub 给 dsh-skill-slim 点个 Star（当前 86 Stars，在新标签页打开）')
+  const count = findNodesByClass(tree, 'ss-starbtn-count')
+  assert.equal(count.length, 1)
+  assert.equal(textContent(count[0]), '86')
+  assert.equal(findNodesByClass(tree, 'ss-ghdivider').length, 1)
+  assert.equal(textContent(btn).includes('求个 Star'), true)
+  await waitForStarsDelay(mounted.page)
+  assert.equal(starsCalls(fetchMock).length, 0, 'fresh 缓存必须零请求')
+  mounted.page.unmount()
+})
+
+test('T12-4 无 Star 数回退：干净胶囊、无计数徽章、无 title，延迟窗口内不请求', async () => {
+  const storage = createStarsStorage()
+  const fetchMock = createStarsFetchMock({ ok: true, stars: 0, stale: false, fetchedAt: new Date().toISOString() })
+  const mounted = mountPage({ mode: 'standalone', fetch: fetchMock, props: {}, localStorage: storage })
+  await settle(mounted.page)
+  const btn = starButton(mounted.page.tree)
+  assert.ok(btn)
+  assert.equal(nodeClasses(btn).includes('has-count'), false)
+  assert.equal(findNodesByClass(mounted.page.tree, 'ss-starbtn-count').length, 0)
+  assert.equal(btn.props.title, undefined)
+  assert.equal(btn.props.href, REPO_HREF)
+  assert.equal(btn.props['aria-label'], '在 GitHub 给 dsh-skill-slim 点个 Star（在新标签页打开）')
+  assert.equal(starsCalls(fetchMock).length, 0, '延迟窗口内不得请求')
+  mounted.page.unmount()
+})
+
+test('T12-5 延迟静默拉取：stale 后端 fetchedAt 原样落缓存，stars:null 与非 2xx 一律静默忽略', async () => {
+  const serverIso = '2026-12-26T12:00:00.000Z'
+  const storage = createStarsStorage()
+  const fetchMock = createStarsFetchMock({ ok: true, repo: 'fanyingnie2163663/dsh-skill-slim', stars: 86, cached: false, stale: true, fetchedAt: serverIso })
+  const mounted = mountPage({ mode: 'standalone', fetch: fetchMock, props: {}, localStorage: storage })
+  await settle(mounted.page)
+  assert.equal(starButton(mounted.page.tree).props.title, undefined)
+  await waitForStarsDelay(mounted.page)
+  const calls = starsCalls(fetchMock)
+  assert.equal(calls.length, 1)
+  assert.equal(calls[0].method, 'GET')
+  assert.equal(calls[0].init.credentials, 'same-origin')
+  assert.equal(calls[0].init.headers.accept, 'application/json')
+  const cached = JSON.parse(storage.getItem(STARS_KEY))
+  assert.equal(cached.stars, 86)
+  assert.equal(cached.fetchedAt, Date.parse(serverIso), 'stale:true 必须保留后端 fetchedAt，不得刷成 Date.now()')
+  assert.equal(textContent(findNodesByClass(mounted.page.tree, 'ss-starbtn-count')[0]), '86')
+  assert.equal(starButton(mounted.page.tree).props.title, '当前 86 Stars · 点击前往 GitHub 点亮')
+  mounted.page.unmount()
+
+  const nullStorage = createStarsStorage()
+  const nullMock = createStarsFetchMock({ ok: true, stars: null, stale: false, fetchedAt: serverIso })
+  const nullMounted = mountPage({ mode: 'standalone', fetch: nullMock, props: {}, localStorage: nullStorage })
+  await settle(nullMounted.page)
+  await waitForStarsDelay(nullMounted.page)
+  assert.equal(starsCalls(nullMock).length, 1)
+  assert.equal(nullStorage.getItem(STARS_KEY), null, 'stars 为 null 必须静默忽略，绝不写缓存')
+  assert.equal(findNodesByClass(nullMounted.page.tree, 'ss-starbtn-count').length, 0)
+  nullMounted.page.unmount()
+
+  const failStorage = createStarsStorage()
+  const failMock = createStarsFetchMock({ ok: false, stars: 86 }, { status: 500 })
+  const failMounted = mountPage({ mode: 'standalone', fetch: failMock, props: {}, localStorage: failStorage })
+  await settle(failMounted.page)
+  await waitForStarsDelay(failMounted.page)
+  assert.equal(starsCalls(failMock).length, 1)
+  assert.equal(failStorage.getItem(STARS_KEY), null, '非 2xx 必须静默忽略')
+  assert.equal(findNodesByClass(failMounted.page.tree, 'ss-starbtn-count').length, 0)
+  failMounted.page.unmount()
+})
+
+test('T12-6 合体态零请求：slimEmbedded + slimSetTopActions 不渲染 .ss-shell-top 且不发 github-stars', async () => {
+  const storage = createStarsStorage()
+  const fetchMock = createStarsFetchMock({ ok: true, stars: 86, stale: false, fetchedAt: new Date().toISOString() })
+  const setters = []
+  const mounted = mountPage({
+    mode: 'embedded',
+    fetch: fetchMock,
+    props: { slimSetTopActions: (descriptor) => { setters.push(descriptor) } },
+    localStorage: storage,
+  })
+  await settle(mounted.page)
+  assert.equal(findNodesByClass(mounted.page.tree, 'ss-shell-top').length, 0)
+  assert.equal(findNodesByClass(mounted.page.tree, 'ss-starbtn').length, 0)
+  await waitForStarsDelay(mounted.page)
+  assert.equal(starsCalls(fetchMock).length, 0, '合体态必须零 github-stars 请求')
+  assert.equal(storage.getItem(STARS_KEY), null)
+  mounted.page.unmount()
+})
+
+test('T12-7 卸载清理：延迟到期前 unmount 绝不发出 github-stars 请求', async () => {
+  const storage = createStarsStorage()
+  const fetchMock = createStarsFetchMock({ ok: true, stars: 86, stale: false, fetchedAt: new Date().toISOString() })
+  const mounted = mountPage({ mode: 'standalone', fetch: fetchMock, props: {}, localStorage: storage })
+  await settle(mounted.page)
+  assert.equal(starButton(mounted.page.tree).props.href, REPO_HREF)
+  mounted.page.unmount()
+  await new Promise((resolve) => setTimeout(resolve, 1750))
+  assert.equal(starsCalls(fetchMock).length, 0, '卸载后必须 clearTimeout，绝不发出请求')
+})
+

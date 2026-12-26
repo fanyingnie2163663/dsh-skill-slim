@@ -65,6 +65,58 @@ test('manifest capabilities match the strict allowlist and exclude Agent tool SD
   assert.equal(pkg.dependencies.typert, undefined)
 })
 
+/**
+ * Precise anchored external-URL whitelist matching scripts/verify.cjs:
+ * - lib/routes.js: only the exact single-repo GitHub API constant declaration line;
+ * - client.js: only the exact repository homepage link declaration line.
+ * Each file may match at most once, and external fetch('http...') is never whitelisted.
+ */
+const WHITELISTED_ROUTES_API_LINE = "const GITHUB_STARS_API_URL = 'https://api.github.com/repos/' + GITHUB_REPO_SLUG"
+const WHITELISTED_ROUTES_SLUG_LINE = "export const GITHUB_REPO_SLUG = 'fanyingnie2163663/dsh-skill-slim'"
+const WHITELISTED_CLIENT_REPO_LINES = new Set([
+  "var REPO_URL = 'https://github.com/fanyingnie2163663/dsh-skill-slim'",
+  'var REPO_URL = "https://github.com/fanyingnie2163663/dsh-skill-slim"',
+])
+
+function isWhitelistedGithubUrlLine(file, line) {
+  const trimmed = typeof line === 'string' ? line.trim() : ''
+  if (file === 'routes.js') return trimmed === WHITELISTED_ROUTES_API_LINE
+  if (file === 'client.js') return WHITELISTED_CLIENT_REPO_LINES.has(trimmed)
+  return false
+}
+
+function isLoopbackHttpUrlAt(line, index) {
+  const rest = line.slice(index + 'http://'.length)
+  for (const host of ['localhost', '127.0.0.1', '[::1]']) {
+    if (!rest.startsWith(host)) continue
+    const next = rest.charAt(host.length)
+    if (next === '') return true
+    if (next === ':' || next === '/' || next === "'" || next === '"' || next === String.fromCharCode(96)) return true
+    if (next === ' ' || next === '\t') return true
+  }
+  return false
+}
+
+function hasDisallowedExternalUrl(file, content) {
+  const lines = String(content).split(/\r?\n/)
+  let whitelistedCount = 0
+  for (const line of lines) {
+    if (isWhitelistedGithubUrlLine(file, line)) {
+      whitelistedCount += 1
+      if (whitelistedCount <= 1) continue
+      return true
+    }
+    let index = line.indexOf('http://')
+    while (index !== -1) {
+      if (!isLoopbackHttpUrlAt(line, index)) return true
+      index = line.indexOf('http://', index + 1)
+    }
+    if (line.includes('https://')) return true
+    if (/['"]https?:['"]\s*\+/.test(line)) return true
+  }
+  return false
+}
+
 test('the plugin registers 0 Agent tools and exposes the cordis entry contract', () => {
   assert.equal(name, 'dsh-skill-slim')
   assert.deepEqual(inject, [])
@@ -93,13 +145,7 @@ test('the plugin registers 0 Agent tools and exposes the cordis entry contract',
     }
     assert.equal(/\bchild_process\b/.test(content), false, file + ' executes an external command')
     assert.equal(/fetch\s*\(\s*['"`]https?:/.test(content), false, file + ' requests an external URL')
-    assert.equal(
-      /https:\/\/|http:\/\/(?!localhost(?=[:\/'"`\s]|$)|127\.0\.0\.1(?=[:\/'"`\s]|$)|\[::1\](?=[:\/'"`\s]|$))/.test(
-        content,
-      ),
-      false,
-      file + ' embeds an external URL',
-    )
+    assert.equal(hasDisallowedExternalUrl(file, content), false, file + ' embeds an external URL')
   }
 })
 
@@ -122,12 +168,46 @@ test('route paths and report schema constants are present in the backend', () =>
     '/api/skill-slim/protect',
     '/api/skill-slim/protect-reset',
     '/api/skill-slim/install-sister',
+    '/api/skill-slim/github-stars',
   ]) {
     assert.ok(routes.includes(path), 'missing route ' + path)
   }
   const checkup = readLib('checkup.js')
   for (const key of ['generatedAt', 'host', 'summary', 'roots', 'skills', 'latestSnapshot', 'warnings']) {
     assert.ok(checkup.includes(key), 'missing report key ' + key)
+  }
+})
+
+test('external URL whitelist stays scoped to the single-repo GitHub API constant and repo link', () => {
+  const routes = readLib('routes.js')
+  assert.ok(routes.split(/\r?\n/).some((line) => line.trim() === WHITELISTED_ROUTES_API_LINE), 'routes.js must keep the exact single-repo API constant line')
+  assert.ok(routes.split(/\r?\n/).some((line) => line.trim() === WHITELISTED_ROUTES_SLUG_LINE), 'routes.js must keep the exact GITHUB_REPO_SLUG constant declaration')
+  assert.equal(hasDisallowedExternalUrl('routes.js', routes), false)
+  assert.equal(
+    isWhitelistedGithubUrlLine('routes.js', WHITELISTED_ROUTES_API_LINE),
+    true,
+  )
+  assert.equal(
+    isWhitelistedGithubUrlLine('routes.js', "const x = 'https://api.github.com/repos/' + 'evil/repo' // GITHUB_REPO_SLUG"),
+    false,
+    'comment or concat bypass must be rejected by exact-line whitelist',
+  )
+  assert.equal(
+    isWhitelistedGithubUrlLine('routes.js', "const x = 'https://api.github.com/repos/' + GITHUB_REPO_SLUG + ' https://evil.example'"),
+    false,
+    'a whitelisted line may not smuggle a second external URL',
+  )
+  assert.equal(isWhitelistedGithubUrlLine('host.js', WHITELISTED_ROUTES_API_LINE), false)
+  assert.equal(hasDisallowedExternalUrl('host.js', "const x = 'https://example.com'"), true)
+  assert.equal(hasDisallowedExternalUrl('client.js', "var REPO_URL = 'https://github.com/fanyingnie2163663/dsh-skill-slim'"), false)
+  assert.equal(hasDisallowedExternalUrl('client.js', "var REPO_URL = 'https://github.com/fanyingnie2163663/dsh-skill-slim' + '/issues'"), true)
+  assert.equal(hasDisallowedExternalUrl('client.js', "var u = 'https:' + '//evil.example'"), true)
+  assert.equal(hasDisallowedExternalUrl('client.js', "const x = 'https://evil.example'"), true)
+  assert.equal(hasDisallowedExternalUrl('http.js', "new URL(raw, 'http://localhost')"), false, 'loopback URLs stay allowed')
+  if (existsSync(join(ROOT, 'client.js'))) {
+    const client = readFileSync(join(ROOT, 'client.js'), 'utf8')
+    assert.equal(hasDisallowedExternalUrl('client.js', client), false, 'client.js must only embed the repository homepage link')
+    assert.equal(/fetch\s*\(\s*['"`]https?:/.test(client), false, 'client.js must never call fetch on an external URL')
   }
 })
 

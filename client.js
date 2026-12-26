@@ -13,6 +13,11 @@
   var REGISTRY_RETRY_MS = 2200
   /* 搜索防抖窗口（120–150ms）：输入框保持受控即时回显，只有筛选/排序派生计算走防抖后的值。 */
   var SEARCH_DEBOUNCE_MS = 140
+  /* 「求个 Star」胶囊（暮山兰紫 × 暖金）：仓库地址只用于 <a href>，绝不用于任何请求。 */
+  var REPO_URL = 'https://github.com/fanyingnie2163663/dsh-skill-slim'
+  var GITHUB_STARS_STORAGE_KEY = 'dsh-skill-slim:gh-stars:v1'
+  var GITHUB_STARS_TTL_MS = 6 * 60 * 60 * 1000
+  var GITHUB_STARS_DELAY_MS = 1600
 
   var FILTERS = [
     { id: 'all', label: '全部' },
@@ -181,6 +186,38 @@
     '',
   ].join('\n')
 
+  function starDarkStyle(body) {
+    return [':root[data-theme="dark"] .ss-root ', ':root.dark .ss-root ', '.ss-root[data-theme="dark"] '].map(function (scope) { return body.replace(/&/g, scope) }).join('')
+  }
+
+  function starDarkMediaStyle(body) {
+    return '@media(prefers-color-scheme:dark){' + body.replace(/&/g, ':root:not([data-theme="light"]):not(.light) .ss-root ') + '}'
+  }
+
+  var STAR_STYLE = [
+    '.ss-ghdivider{width:1px;height:20px;flex:0 0 1px;background:var(--ss-border);opacity:.7}',
+    '.ss-starbtn{position:relative;display:inline-flex;align-items:center;gap:6px;min-height:32px;padding:5px 13px 5px 9px;border:1px solid var(--ss-f-brandline);border-radius:999px;color:var(--ss-accent);background:linear-gradient(135deg,var(--ss-f-brandtint),rgba(242,196,124,.12));font-size:12px;font-weight:650;line-height:1.35;text-decoration:none;white-space:nowrap;overflow:hidden;isolation:isolate;transition:transform .18s ease,border-color .18s ease,box-shadow .18s ease,color .18s ease}',
+    '.ss-starbtn.has-count{padding:4px 6px 4px 9px}',
+    '.ss-starbtn-ring{position:absolute;inset:0;border-radius:inherit;padding:1px;background:conic-gradient(from 0deg,rgba(147,64,173,0),rgba(147,64,173,.55),rgba(242,196,124,.75),rgba(147,64,173,0));-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);mask-composite:exclude;opacity:.55;animation:ss-ghspin 6s linear infinite;pointer-events:none;z-index:1}',
+    '.ss-starbtn-core{position:absolute;inset:1px;border-radius:inherit;background:linear-gradient(135deg,var(--ss-card),var(--ss-f-brandtint));z-index:0;pointer-events:none}',
+    '.ss-starbtn-sheen{position:absolute;inset:0;border-radius:inherit;background:linear-gradient(105deg,transparent 35%,rgba(255,255,255,.5) 50%,transparent 65%);transform:translateX(-120%);transition:transform .6s ease;pointer-events:none}',
+    '.ss-starbtn:hover .ss-starbtn-sheen{transform:translateX(120%)}',
+    '.ss-starbtn-star{position:relative;z-index:3;display:inline-flex;align-items:center;justify-content:center;color:var(--ss-f-warn);transition:transform .28s ease,color .18s ease}',
+    '.ss-starbtn-label{position:relative;z-index:3}',
+    '.ss-starbtn-count{position:relative;z-index:3;display:inline-flex;align-items:center;justify-content:center;min-height:22px;padding:0 7px;margin-left:-2px;border:1px solid rgba(242,196,124,.38);border-radius:999px;color:var(--ss-f-warn);background:linear-gradient(180deg,rgba(242,196,124,.2),rgba(242,196,124,.08));box-shadow:inset 0 1px 0 rgba(255,255,255,.55);font-size:11px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap;transition:color .18s ease,border-color .18s ease,background .18s ease}',
+    '.ss-starbtn:hover{transform:translateY(-1.5px) scale(1.02);border-color:rgba(242,196,124,.55);box-shadow:0 6px 16px -8px rgba(147,64,173,.45)}',
+    '.ss-starbtn:hover .ss-starbtn-ring{animation-duration:2.2s;opacity:.9}',
+    '.ss-starbtn:hover .ss-starbtn-star{transform:rotate(72deg) scale(1.12);color:#c98a1e}',
+    '.ss-starbtn:hover .ss-starbtn-count{color:#8a4f06;border-color:rgba(242,196,124,.62);background:linear-gradient(180deg,rgba(242,196,124,.3),rgba(242,196,124,.12))}',
+    '.ss-starbtn:active{transform:translateY(0) scale(.99)}',
+    '.ss-starbtn:focus-visible{outline:2px solid var(--ss-focus);outline-offset:2px}',
+    '@keyframes ss-ghspin{to{transform:rotate(360deg)}}',
+    starDarkStyle('& .ss-starbtn{color:var(--ss-accent);border-color:rgba(223,166,255,.34);background:linear-gradient(135deg,rgba(223,166,255,.15),rgba(242,196,124,.1))}& .ss-starbtn-core{background:linear-gradient(135deg,rgba(23,19,30,.92),rgba(223,166,255,.13))}& .ss-starbtn-sheen{background:linear-gradient(105deg,transparent 35%,rgba(255,236,200,.22) 50%,transparent 65%)}& .ss-starbtn-count{color:#f2cf94;border-color:rgba(242,196,124,.34);background:linear-gradient(180deg,rgba(242,196,124,.16),rgba(242,196,124,.06));box-shadow:inset 0 1px 0 rgba(255,224,160,.14)}& .ss-starbtn:hover .ss-starbtn-count{color:#f6d59e;border-color:rgba(242,196,124,.52);background:linear-gradient(180deg,rgba(242,196,124,.24),rgba(242,196,124,.1))}'),
+    starDarkMediaStyle('& .ss-starbtn{color:var(--ss-accent);border-color:rgba(223,166,255,.34);background:linear-gradient(135deg,rgba(223,166,255,.15),rgba(242,196,124,.1))}& .ss-starbtn-core{background:linear-gradient(135deg,rgba(23,19,30,.92),rgba(223,166,255,.13))}& .ss-starbtn-sheen{background:linear-gradient(105deg,transparent 35%,rgba(255,236,200,.22) 50%,transparent 65%)}& .ss-starbtn-count{color:#f2cf94;border-color:rgba(242,196,124,.34);background:linear-gradient(180deg,rgba(242,196,124,.16),rgba(242,196,124,.06));box-shadow:inset 0 1px 0 rgba(255,224,160,.14)}& .ss-starbtn:hover .ss-starbtn-count{color:#f6d59e;border-color:rgba(242,196,124,.52);background:linear-gradient(180deg,rgba(242,196,124,.24),rgba(242,196,124,.1))}'),
+    '@container skill-slim (max-width:650px){.ss-starbtn{padding:4px 10px 4px 8px}.ss-starbtn.has-count{padding:4px 5px 4px 8px}.ss-starbtn-count{padding:0 6px}}',
+    '@media(prefers-reduced-motion:reduce){.ss-starbtn,.ss-starbtn-ring,.ss-starbtn-sheen,.ss-starbtn-star,.ss-starbtn-count{animation:none!important;transition:none!important}.ss-starbtn:hover,.ss-starbtn:active,.ss-starbtn:hover .ss-starbtn-star,.ss-starbtn:hover .ss-starbtn-sheen{transform:none!important}}',
+  ]
+
   var EXTRA_STYLE = [
     '.ss-usagebar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:9px 14px;border-top:1px solid var(--ss-hair);background:var(--ss-soft);color:var(--ss-text2);font-size:12px}.ss-usagebar span{flex:1;min-width:200px}.ss-usageerror{color:var(--ss-f-danger)}',
     '.ss-evidence{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:2px 0}.ss-evidence-item{display:inline-flex;align-items:center;padding:1px 7px;border:1px solid var(--ss-hair);border-radius:999px;background:var(--ss-soft);color:var(--ss-text2);font-size:11px}.ss-evidence-warn{border-color:var(--ss-f-danger);background:var(--ss-f-dangerbg);color:var(--ss-f-danger);font-weight:650}',
@@ -194,7 +231,7 @@
     if (document.querySelector('style[' + STYLE_MARKER + ']') !== null) return
     var style = document.createElement('style')
     style.setAttribute(STYLE_MARKER, '')
-    style.textContent = STYLE_TEXT + '\n' + EXTRA_STYLE.join('\n')
+    style.textContent = STYLE_TEXT + '\n' + EXTRA_STYLE.join('\n') + '\n' + STAR_STYLE.join('\n')
     document.head.appendChild(style)
   }
 
@@ -745,6 +782,59 @@
     return own || fallbackTriggerScenario(row)
   }
 
+  function isValidStarCount(count) {
+    return typeof count === 'number' && Number.isSafeInteger(count) && count >= 0
+  }
+
+  function formatStarCount(count) {
+    if (!isValidStarCount(count)) return ''
+    var n = count === 0 ? 0 : count
+    if (n < 1000) return String(n)
+    if (n >= 999950) return (n / 1000000).toFixed(1).replace(/\.0$/, '') + 'M'
+    return (n / 1000).toFixed(1).replace(/\.0$/, '') + 'k'
+  }
+
+  function formatExactStarCount(count) {
+    if (!isValidStarCount(count)) return ''
+    var n = count === 0 ? 0 : count
+    try { return n.toLocaleString('en-US') } catch (_) { return String(n) }
+  }
+
+  function githubStarsStorage() {
+    try {
+      if (typeof window !== 'undefined' && window && window.localStorage) return window.localStorage
+      if (typeof localStorage !== 'undefined' && localStorage) return localStorage
+    } catch (_) {}
+    return null
+  }
+
+  function readGithubStarsCache(nowMs) {
+    var storage = githubStarsStorage()
+    if (!storage) return null
+    var raw = null
+    try { raw = storage.getItem(GITHUB_STARS_STORAGE_KEY) } catch (_) { return null }
+    if (!raw) return null
+    var parsed = null
+    try { parsed = JSON.parse(raw) } catch (_) { return null }
+    if (!parsed || !isValidStarCount(parsed.stars)) return null
+    var fetchedAt = typeof parsed.fetchedAt === 'number' && isFinite(parsed.fetchedAt) ? parsed.fetchedAt : NaN
+    if (!isFinite(fetchedAt)) return null
+    var now = typeof nowMs === 'number' && isFinite(nowMs) ? nowMs : Date.now()
+    var age = now - fetchedAt
+    return { stars: parsed.stars, fetchedAt: fetchedAt, fresh: age >= 0 && age < GITHUB_STARS_TTL_MS }
+  }
+
+  function writeGithubStarsCache(stars, fetchedAtMs) {
+    if (!isValidStarCount(stars)) return false
+    var storage = githubStarsStorage()
+    if (!storage) return false
+    var ts = typeof fetchedAtMs === 'number' && isFinite(fetchedAtMs) ? fetchedAtMs : Date.now()
+    try {
+      storage.setItem(GITHUB_STARS_STORAGE_KEY, JSON.stringify({ stars: stars, fetchedAt: ts }))
+      return true
+    } catch (_) { return false }
+  }
+
   function request(path, options) {
     var init = options || {}
     var headers = { Accept: 'application/json' }
@@ -819,6 +909,11 @@
     var useMemo = React.useMemo
     var useRef = React.useRef
 
+    function starBadgeSvg() {
+      return h('svg', { className: 'ss-starbtn-svg', viewBox: '0 0 24 24', width: 13, height: 13, focusable: 'false', 'aria-hidden': 'true' },
+        h('path', { d: 'M12 2.6l2.9 5.9 6.5.9-4.7 4.6 1.1 6.5L12 17.4 6.2 20.5l1.1-6.5L2.6 9.4l6.5-.9z', fill: 'currentColor' }))
+    }
+
     function glyph(name, size) {
       var paths = []
       if (name === 'refresh') paths = [h('path', { key: 'a', d: 'M19 12a7 7 0 1 1-2.05-4.95' }), h('path', { key: 'b', d: 'M19 4v5h-5' })]
@@ -871,9 +966,28 @@
       var selfVersion = reportVersionText(report)
       var snapshot = report && report.latestSnapshot
       var summary = (report && report.summary) || {}
+      var starCountText = formatStarCount(props.starCount)
+      var starExactText = formatExactStarCount(props.starCount)
       var actions = h('div', { className: 'ss-headactions' },
         h('button', { type: 'button', className: 'ss-btn ss-btn-small', onClick: props.onUndo, disabled: props.loading || Boolean(props.busy) || !snapshot, title: snapshot ? '撤销：' + (snapshot.summary || '最近一次修改') : '当前没有可撤销的快照' }, glyph('undo', 14), props.busy === 'undo' ? '撤销中…' : '撤销'),
-        h('button', { type: 'button', className: 'ss-btn ss-btn-small', onClick: props.onRefresh, disabled: props.loading || Boolean(props.busy) }, glyph('refresh', 14), props.loading ? '体检中…' : '重新体检'))
+        h('button', { type: 'button', className: 'ss-btn ss-btn-small', onClick: props.onRefresh, disabled: props.loading || Boolean(props.busy) }, glyph('refresh', 14), props.loading ? '体检中…' : '重新体检'),
+        h('span', { className: 'ss-ghdivider', 'aria-hidden': 'true' }),
+        h('a', {
+          className: 'ss-starbtn' + (starCountText ? ' has-count' : ''),
+          href: REPO_URL,
+          target: '_blank',
+          rel: 'noopener noreferrer',
+          title: starExactText ? '当前 ' + starExactText + ' Stars · 点击前往 GitHub 点亮' : undefined,
+          'aria-label': starExactText
+            ? '在 GitHub 给 dsh-skill-slim 点个 Star（当前 ' + starExactText + ' Stars，在新标签页打开）'
+            : '在 GitHub 给 dsh-skill-slim 点个 Star（在新标签页打开）',
+        },
+          h('span', { className: 'ss-starbtn-ring', 'aria-hidden': 'true' }),
+          h('span', { className: 'ss-starbtn-core', 'aria-hidden': 'true' },
+            h('span', { className: 'ss-starbtn-sheen', 'aria-hidden': 'true' })),
+          h('span', { className: 'ss-starbtn-star', 'aria-hidden': 'true' }, starBadgeSvg()),
+          h('span', { className: 'ss-starbtn-label' }, '求个 Star'),
+          starCountText ? h('span', { className: 'ss-starbtn-count' }, starCountText) : null))
       if (props.embedded) {
         return h('div', { className: 'ss-shell-topinner' },
           h('div', { className: 'ss-titleline' },
@@ -1451,6 +1565,11 @@
       var diagOpenState = useState(false), diagOpen = diagOpenState[0], setDiagOpen = diagOpenState[1]
       var diagTabState = useState('overlap'), diagTab = diagTabState[0], setDiagTab = diagTabState[1]
       var focusGroupState = useState(''), focusGroupId = focusGroupState[0], setFocusGroupId = focusGroupState[1]
+      /* Star 数首帧同步读缓存（无论 fresh 还是 stale 都先显示，0 闪烁）；拉取一律走 Page 顶层 Hook。 */
+      var starCountState = useState(function () {
+        var cached = readGithubStarsCache(Date.now())
+        return cached ? cached.stars : null
+      }), starCount = starCountState[0], setStarCount = starCountState[1]
       var alive = useRef(true), requestSerial = useRef(0), feedbackRef = useRef(null), errorRef = useRef(null)
       var retryTimer = useRef(null), registryRetried = useRef(false), drawerCloseRef = useRef(null), drawerRef = useRef(null), drawerTriggerRef = useRef(null)
       var reportRef = useRef(null), busyRef = useRef(''), promoRef = useRef(null), promoTimerRef = useRef(null)
@@ -2107,6 +2226,37 @@
       requestHostRefreshRef.current = requestHostRefresh
       setTopActionsRef.current = setTopActions
       var relayTopActions = Boolean(setTopActions)
+
+      /* 静默拉取 Star 数：合体态与 fresh 缓存零请求；失败 / 非 2xx / stars 为 null 一律静默忽略，绝不清旧缓存。 */
+      useEffect(function () {
+        if (relayTopActions === true) return undefined
+        var cached = readGithubStarsCache(Date.now())
+        if (cached && cached.fresh === true) return undefined
+        var cancelled = false
+        var timer = setTimeout(function () {
+          if (cancelled) return
+          var pending
+          try {
+            pending = fetch(API_BASE + 'github-stars', { method: 'GET', credentials: 'same-origin', headers: { accept: 'application/json' } })
+          } catch (_) { return }
+          Promise.resolve(pending).then(function (response) {
+            if (cancelled || !response || response.ok !== true) return null
+            if (typeof response.json === 'function') return response.json()
+            if (typeof response.text === 'function') return response.text().then(function (text) { return JSON.parse(text) })
+            return null
+          }).then(function (payload) {
+            if (cancelled || !payload || payload.ok !== true || !isValidStarCount(payload.stars)) return
+            var nowTs = Date.now()
+            var serverTs = typeof payload.fetchedAt === 'string' ? Date.parse(payload.fetchedAt) : NaN
+            var cacheTs = payload.stale === true
+              ? (Number.isFinite(serverTs) ? serverTs : 0)
+              : (Number.isFinite(serverTs) ? Math.min(serverTs, nowTs) : nowTs)
+            setStarCount(payload.stars)
+            writeGithubStarsCache(payload.stars, cacheTs)
+          }).catch(function () {})
+        }, GITHUB_STARS_DELAY_MS)
+        return function () { cancelled = true; clearTimeout(timer) }
+      }, [relayTopActions])
       var topActionsDescriptor = useMemo(function () {
         if (!relayTopActions) return null
         return buildEmbeddedTopActionsDescriptor({
@@ -2172,6 +2322,7 @@
           relayTopActions ? null : h('div', { className: 'ss-shell-top' }, ShellTop({
             report: report, loading: loading, busy: busy, embedded: embedded,
             registryPending: registryPending, onRefresh: refresh, onUndo: function () { undo(null) },
+            starCount: starCount,
           })),
           body),
         drawerSkill ? SkillDetailDrawer({
@@ -2338,6 +2489,14 @@
         buildFlapCells: buildFlapCells,
         officialBadgeLabel: officialBadgeLabel,
         fallbackTriggerScenario: fallbackTriggerScenario,
+        GITHUB_STARS_STORAGE_KEY: GITHUB_STARS_STORAGE_KEY,
+        GITHUB_STARS_TTL_MS: GITHUB_STARS_TTL_MS,
+        GITHUB_STARS_DELAY_MS: GITHUB_STARS_DELAY_MS,
+        isValidStarCount: isValidStarCount,
+        formatStarCount: formatStarCount,
+        formatExactStarCount: formatExactStarCount,
+        readGithubStarsCache: readGithubStarsCache,
+        writeGithubStarsCache: writeGithubStarsCache,
       })
     } catch (_) {}
   }
