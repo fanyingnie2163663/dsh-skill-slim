@@ -3,6 +3,14 @@
 > 每次发版在顶部追加一段。
 > 放在 `docs/` 而不是仓库根目录，是为了不影响 npm 打包精确文件白名单门禁。
 
+## 0.3.3 — 2026-12-27
+
+面向 DSH `0.4.x` 提前放开版本兼容声明，避免 DSH `0.4.0` 正式版触发 `incompatible-version` 安装/加载拦截（本版不涉及业务逻辑变更）。
+
+- **兼容声明扩展**：`package.json` 的 `engines.dsh` 与 `peerDependencies["@deepseek-ai/dsh"]` 同步扩展为 `>=0.1.5-alpha.1 <0.2.0 || >=0.2.0-0 <0.3.0 || >=0.3.0-rc.1 <0.4.0 || >=0.4.0-rc.1 <0.5.0`（`0.4.0-rc.1` 之前的 `0.4.0-alpha.*` 预发布与 `0.5.0+` 不在支持范围）；同步更新 `test/packaging.test.js` 断言、离线预览台样本版本号、`cordis.patch.yml` / `lib/index.js` / `lib/host.js` 头部注释与 `README.md` 兼容口径。
+- **DSH `0.4.0-rc.1` 源码与兼容实证**：基于本机 `app.asar` 实测 `@deepseek-ai/dsh-app-boot` 的 `evaluatePluginCompatibility()` 对 `0.4.0-rc.1` 与 `0.4.0` 正式版均返回兼容；核验 `dsh-skill` / `dsh-skill-filesystem` 优先级与 frontmatter、`dsh-tool-skill` 500 字截断与目录包装模板、`dsh-agent-instructions`、`dsh-session-query` 与 session format v4、`dsh-client-ui-slots` / `layout` 与 `dsh-package-manifest` 均无破坏性变更。
+- **验证基线**：`npm run verify` **237 项单测（235 通过 / 0 失败 / 2 Windows 符号链接跳过）**、34 文件语法通过、15 发布文件禁用模式 0 命中、`npm pack --dry-run` 精确 **20 文件**；双路跨厂独立只读审计（`MiniMax-M4 --read-only` + `research`）0 项 P0、0 项代码风险；隔离 `$DSH_HOME` DSH `0.4.0-rc.1` 单仓 `scripts/smoke-dsh.mjs` **28/28** + 双装 5 矩阵 `scripts/smoke-combo.mjs` **5/5（62/62）** 全通过。
+
 ## 0.3.2 — 2026-12-26
 
 与姊妹插件 `dsh-plugin-slim@0.5.2` 协同发版：为独立态顶栏新增暮山兰紫 × 暖金「求个 Star」胶囊与实时 GitHub Star 数徽章，并保持严格单仓外链白名单门禁。

@@ -12,7 +12,7 @@
   <a href="https://www.npmjs.com/package/dsh-skill-slim"><img src="https://img.shields.io/npm/v/dsh-skill-slim?color=9340ad&label=npm" alt="npm version"></a>
   <a href="./LICENSE"><img src="https://img.shields.io/badge/license-MIT-9340ad" alt="MIT License"></a>
   <img src="https://img.shields.io/badge/node-%3E%3D20-9340ad" alt="Node >= 20">
-  <img src="https://img.shields.io/badge/DSH-0.1.5%2B%20~%200.3.x-9340ad" alt="DSH 0.1.5+ ~ 0.3.x">
+  <img src="https://img.shields.io/badge/DSH-0.1.5%2B%20~%200.4.x-9340ad" alt="DSH 0.1.5+ ~ 0.4.x">
   <img src="https://img.shields.io/badge/Agent%20tools-0-9340ad" alt="0 Agent tools">
   <a href="https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/blob/main/data/plugins/fanyingnie2163663__dsh-skill-slim.yml"><img src="https://img.shields.io/badge/awesome--dsh--plugin-listed-9340ad" alt="awesome-dsh-plugin · 已收录"></a>
   <a href="https://dshopen.org/zh/plugins/dsh-skill-slim/"><img src="https://img.shields.io/endpoint?url=https%3A%2F%2Fdshopen.polang.workers.dev%2Fbadge%2Fdsh-skill-slim.json" alt="dshopen 开放插件市场 · 已收录"></a>
@@ -244,7 +244,7 @@ disable-model-invocation: true
 
 ## 安装
 
-先确认 Node.js 为 20 或更高版本。`package.json` 保留了宽版本范围（`0.1.5+`、`0.2.x`、`0.3.x`，防御式探测降级），其中 **DSH `0.3.0-rc.4` 已完成隔离真机实测，`0.1.5 / 0.2.x` 暂未实机验证**。
+先确认 Node.js 为 20 或更高版本。`package.json` 保留了宽版本范围（`0.1.5+`、`0.2.x`、`0.3.x`、`0.4.x`，防御式探测降级），其中 **DSH `0.3.0-rc.4` / `0.3.0-rc.5` / `0.4.0-rc.1` 已完成隔离真机实测，`0.1.5 / 0.2.x` 暂未实机验证**。
 
 将 `<你的profile名>` 换成当前 DSH profile：
 
@@ -274,12 +274,12 @@ dsh plugin --profile desktop add dsh-skill-slim
 
 ---
 
-## 界面与 DSH 0.3 适配
+## 界面与 DSH 0.3 / 0.4 适配
 
 - **需求驱动的单工作区**：顶部固定工具条（撤销 / 重新体检），下方唯一滚动视口依次是「双体积账本卡」、统一工具条（搜索 / 状态筛选 / 来源筛选 / 排序）、勾选即浮现的批量减负栏与技能卡片；异常按需浮现，没有就不占空位。
 - **760px 定高克制**：首屏只放 3 张双体积数字卡与一条状态条，不堆控件；更多筛选仅在数量 > 0 时出现。
 - **D1 暮山兰紫主题**：主色浅 `#9340ad` / 深 `#dfa6ff`，`--ss-accent` 绝不继承宿主主色，与「轻装 · 插件」的翠绿清晰区分。
-- **DSH `0.3.x` 适配**：适配 `host.registryComplete === false`（最多一次自动短退避重拉）与宿主身份门禁 `HOST_IDENTITY_UNVERIFIED` / `UNAUTHORIZED` / `FORBIDDEN` / `HOST_AUTH_UNAVAILABLE`；非 JSON 的 `401` / `403` / `503` 准入层响应按状态码映射为结构化错误，并明确区分「确定未改动任何技能文件」与「结果待确认」。
+- **DSH `0.3.x / 0.4.x` 适配**：适配 `host.registryComplete === false`（最多一次自动短退避重拉）与宿主身份门禁 `HOST_IDENTITY_UNVERIFIED` / `UNAUTHORIZED` / `FORBIDDEN` / `HOST_AUTH_UNAVAILABLE`；非 JSON 的 `401` / `403` / `503` 准入层响应按状态码映射为结构化错误，并明确区分「确定未改动任何技能文件」与「结果待确认」。
 - **零构建红线**：`client.js` 为纯 ES2020 `React.createElement` IIFE，不使用 `innerHTML` / `eval` / `window.confirm`，无外链字体与 CDN。
 
 ---
@@ -319,24 +319,24 @@ node scripts/dev.cjs --port 4320
 
 - **`npm run verify` 通过**：34 文件语法检查 + 15 发布文件禁用模式 0 命中（含整行锚定单仓外链白名单与拆分外链拦截）+ `dsh.capabilities` 严格白名单校验 + **237 项单测（235 通过 / 0 失败 / 2 项因 Windows 符号链接权限跳过）**，含「`content` getter 抛错」防正文读取实证、写队列串行与回滚保护、Windows `rename` 退避重试、分析准确度反例矩阵、保护锁损坏 fail-closed、流式 256KB 截断与失败冷却、以及前端 `React.memo` 跳过 / 零全局测试钩子暴露断言。
 - **双路独立跨厂只读审计**：跨厂独立只读审计检出项（P0/P1 与高价值 P2）全部修清并回归。
-- **隔离 `$DSH_HOME` 真机冒烟**：DSH `0.3.0-rc.5` 单装 `scripts/smoke-dsh.mjs` **28 / 28**（含本机 `app.asar` 官方技能目录模板有序对齐比对）、双装 5 矩阵 `scripts/smoke-combo.mjs` **5 / 5 矩阵、62 / 62** 全通过（`only-skill` / `only-plugin` / `plugin-then-skill` / `skill-then-plugin` / `unload-plugin`）。
+- **隔离 `$DSH_HOME` 真机冒烟**：DSH `0.3.0-rc.5` 与 DSH `0.4.0-rc.1` 均通过——单装 `scripts/smoke-dsh.mjs` **28 / 28**（含本机 `app.asar` 官方技能目录模板有序对齐比对）、双装 5 矩阵 `scripts/smoke-combo.mjs` **5 / 5 矩阵、62 / 62** 全通过（`only-skill` / `only-plugin` / `plugin-then-skill` / `skill-then-plugin` / `unload-plugin`）；DSH `0.4.0-rc.1` 下 `ctx.skills`、`dsh-skill-filesystem` 优先级与 frontmatter、`dsh-tool-skill` 500 字截断与模板、`dsh-agent-instructions`、`dsh-session-query` 与 session format v4、`SlotRegistry` 与 `AppFrame` 布局均无破坏性变更。
 - **真实浏览器 760px 实渲染验收**：标准/合体/单装多场景布局（精确 760px 单滚动区、顶栏单行对齐、`32px/22px` Star 胶囊 0px 漂移）、浅/深/窄屏 620px、搜索 140ms 防抖与清空立即同步、推荐卡隐藏冷刷新持久化均通过，**0 控制台报错**。
 
 尚未完成的验证（同样如实）：
 
-- **DSH `0.1.5 / 0.2.x` 仅按防御式降级兼容，未在低版本 DSH 真机实测**（已实测版本为 DSH `0.3.0-rc.5` / `0.3.0-rc.4`）。
-- **尚未在真实 DSH Desktop Electron 桌面窗口内做 `v0.3.2` 最终目视验收与实网回源 `api.github.com` 实测**，旧版 `localStorage` 缓存升级也待一并核验。
+- **DSH `0.1.5 / 0.2.x` 仅按防御式降级兼容，未在低版本 DSH 真机实测**（已实测版本为 DSH `0.4.0-rc.1` / `0.3.0-rc.5` / `0.3.0-rc.4`）。
+- **尚未在真实 DSH Desktop Electron 桌面窗口内做 `v0.3.3` 最终目视验收与实网回源 `api.github.com` 实测**，旧版 `localStorage` 缓存升级也待一并核验。
 - 本 README 的 6 张截图全部来自**离线合成样本预览台**，**不含任何真实路径、技能正文或会话隐私**。
 
 ---
 
 ## 给你的 Agent 看：技术评估与安全契约
 
-> 本节面向帮用户做安装评估、安全审计或排错的 Agent / 开发者，所有约束与实测数据均与源码及单测对齐。你可以把仓库链接发给自己的 DSH Agent，说一句：「评估一下安不安全，没问题就帮我装上 `dsh-skill-slim@0.3.2`」。
+> 本节面向帮用户做安装评估、安全审计或排错的 Agent / 开发者，所有约束与实测数据均与源码及单测对齐。你可以把仓库链接发给自己的 DSH Agent，说一句：「评估一下安不安全，没问题就帮我装上 `dsh-skill-slim@0.3.3`」。
 
 | 维度 | 确定性承诺 |
 | :--- | :--- |
-| **包身份** | `dsh-skill-slim@0.3.2`（npm，MIT，`type: module`，`main: ./lib/index.js`）；运行时依赖**仅 `yaml` ^2.5.0**；零构建、零 postinstall 脚本。 |
+| **包身份** | `dsh-skill-slim@0.3.3`（npm，MIT，`type: module`，`main: ./lib/index.js`）；运行时依赖**仅 `yaml` ^2.5.0**；零构建、零 postinstall 脚本。 |
 | **权限声明** | `dsh.capabilities`: `fs:read` / `fs:write` / `network:ingress` / `sessions:read`；`dsh.bundle.patch: ./cordis.patch.yml`；`client.platform: web`、`client.inject: []`。 |
 | **零上下文副作用** | **0 Agent 工具**：绝不注册任何模型工具，不给模型每轮上下文增加任何开销。 |
 | **9 条同源路由** | `GET /api/skill-slim/report`、`GET /api/skill-slim/usage`、`GET /api/skill-slim/github-stars`（`hostIdentity: 'optional'`，纯静态 / 按需统计 / 单仓只读 Star 缓存）；`POST /api/skill-slim/toggle`、`/batch-toggle`、`/undo`、`/protect`、`/protect-reset`、`/install-sister`（`hostIdentity: 'required'`，写路由先过宿主身份围栏，未确认身份一律拒绝写入）。客户端一律使用相对路径 `api/skill-slim/...`；写方法校验同源与 `application/json`，响应不设 CORS 通配头。 |
@@ -345,7 +345,7 @@ node scripts/dev.cjs --port 4320
 | **不检查 / 不回传** | 宿主会话日志加载后立即按白名单裁剪，不检查、不回传任何消息 `content` 正文（单测抛错 getter 实证）、会话 ID、cwd、规则文件原文、工具调用参数原文；不上传配置、源码、技能正文或会话内容。 |
 | **联网边界** | 常规体检、规则扫描、深度诊断、触发统计全部本机完成；联网动作严格收敛为两处白名单：① 独立态顶栏「求个 Star」徽章经只读 `GET /api/skill-slim/github-stars` 查询唯一硬编码单仓公开 GitHub Star 数（`redirect: 'error'`、流式 256 KB 上限、6h 磁盘与浏览器缓存、10min 失败冷却，合体态零请求、离线静默回退）；② 你明确点击「一键安装轻装 · 插件」并内联二次确认后，由宿主官方 `pluginManager.installBundle('dsh-plugin-slim')` 安装**唯一硬编码**包名——后端完全忽略请求体、不接受任意包名、无 `child_process`、不执行外部命令。 |
 | **写入安全** | 写前校验技能根目录、真实路径、符号链接与可选文件哈希；外部修改返回 `409 SKILL_CONFLICT`；批量休眠带精确 `expectedHashes` 乐观锁；保护锁由后端强制拦截（`409 PROTECTED_SKILL`），名单损坏 fail-closed（`503 PROTECTION_UNAVAILABLE`）并提供备份重置；撤销前比对哈希，外部改动返回 `409 UNDO_CONFLICT`，不强制回滚；快照最多保留 20 份。 |
-| **兼容性** | `engines.node >= 20.0.0`；`engines.dsh: ">=0.1.5-alpha.1 <0.2.0 \|\| >=0.2.0-0 <0.3.0 \|\| >=0.3.0-rc.1 <0.4.0"`（与 `peerDependencies["@deepseek-ai/dsh"]` 一致）；**已在 `0.3.0-rc.5` / `0.3.0-rc.4` 真机实测，`0.1.5 / 0.2.x` 未实机测试**。 |
+| **兼容性** | `engines.node >= 20.0.0`；`engines.dsh: ">=0.1.5-alpha.1 <0.2.0 \|\| >=0.2.0-0 <0.3.0 \|\| >=0.3.0-rc.1 <0.4.0 \|\| >=0.4.0-rc.1 <0.5.0"`（与 `peerDependencies["@deepseek-ai/dsh"]` 一致）；**已在 `0.4.0-rc.1` / `0.3.0-rc.5` / `0.3.0-rc.4` 真机实测，`0.1.5 / 0.2.x` 未实机测试**。 |
 | **验证命令** | `npm run verify`（语法检查 + 禁用模式扫描 + 全量单测，0 失败）。npm 包精确 20 个文件（`lib/`、`client.js`、`icon.svg`、`cordis.patch.yml`、`README.md`、`LICENSE`），不含 `scripts/`、`docs/`、`test/`、`assets/`。 |
 
 ---

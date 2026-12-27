@@ -21,7 +21,7 @@ function readLib(file) {
 test('package.json keeps the locked identity and package exports', () => {
   const pkg = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8'))
   assert.equal(pkg.name, 'dsh-skill-slim')
-  assert.equal(pkg.version, '0.3.2')
+  assert.equal(pkg.version, '0.3.3')
   assert.equal(pkg.type, 'module')
   assert.equal(pkg.main, './lib/index.js')
   assert.equal(pkg.exports['.'], './lib/index.js')
@@ -34,9 +34,11 @@ test('package.json keeps the locked identity and package exports', () => {
   assert.equal(pkg.dsh.client.platform, 'web')
   assert.ok(Array.isArray(pkg.dsh.client.inject))
   assert.equal(pkg.packageManager, 'pnpm@9.15.9')
-  const expectedDshRange = '>=0.1.5-alpha.1 <0.2.0 || >=0.2.0-0 <0.3.0 || >=0.3.0-rc.1 <0.4.0'
+  const expectedDshRange = '>=0.1.5-alpha.1 <0.2.0 || >=0.2.0-0 <0.3.0 || >=0.3.0-rc.1 <0.4.0 || >=0.4.0-rc.1 <0.5.0'
   assert.equal(pkg.peerDependencies['@deepseek-ai/dsh'], expectedDshRange)
   assert.equal(pkg.engines.dsh, expectedDshRange)
+  assert.ok(pkg.engines.dsh.includes('>=0.4.0-rc.1 <0.5.0'), 'engines.dsh must include the DSH 0.4.x range branch')
+  assert.equal(pkg.engines.dsh, pkg.peerDependencies['@deepseek-ai/dsh'], 'engines.dsh must equal peerDependencies @deepseek-ai/dsh')
   assert.match(String(pkg.engines.node), />=\s*20\.0\.0/)
 })
 
