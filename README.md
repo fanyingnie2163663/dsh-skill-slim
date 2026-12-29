@@ -350,6 +350,16 @@ node scripts/dev.cjs --port 4320
 
 ---
 
+## 轻装系列（独立安装，按需搭配）
+
+| 插件 | 负责的事 | 关系说明 |
+| :--- | :--- | :--- |
+| **轻装 · 插件（[`dsh-plugin-slim`](https://github.com/fanyingnie2163663/dsh-plugin-slim)）** | 盘点插件与 Agent 工具常驻开销、一键可逆休眠、查重与 DSH 版本兼容排查 | 翠绿叶；与本插件同装自动合体进同一个「轻装」顶栏 |
+| **轻装 · 技能（`dsh-skill-slim`，本插件）** | 算清 Skill 每轮常驻目录与按需正文双体积、触发分析与常驻休眠 | 暮山兰紫 |
+| **轻装 · 安检（[`dsh-safe-check`](https://github.com/fanyingnie2163663/dsh-safe-check)）** | 100% 纯只读零写盘不联网体检：查裸奔本地接口、明文凭据、能力不符、Skill 提示词注入与暗藏广告，以及发版前隐私自检 | 深海警盾蓝；独立侧栏运行，互不捆绑 |
+
+---
+
 ## 问题反馈 & License
 
 遇到问题、有改进想法，或发现某个技能的盘点结果与预期不符，欢迎到 [GitHub Issues](https://github.com/fanyingnie2163663/dsh-skill-slim/issues) 提一条：
