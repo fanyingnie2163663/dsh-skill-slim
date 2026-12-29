@@ -3,6 +3,15 @@
 > 每次发版在顶部追加一段。
 > 放在 `docs/` 而不是仓库根目录，是为了不影响 npm 打包精确文件白名单门禁。
 
+## 0.3.4 — 2026-12-30
+
+独立态顶栏升级对齐轻装系列旗舰标配（暮山兰紫 × 暖金配色），补齐 5 层协调流光「求个 Star」胶囊、配对「反馈 · 提个 Issue」按钮组与 DSH 0.4 深浅色全覆盖，并收紧合体态旧宿主回退零渲染零请求边界。
+
+- **5 层协调流光「求个 Star」胶囊（暮山兰紫 × 暖金）**：`client.js` 升级为 `@property --ss-beam` 驱动的单层绕沿流光外环（彻底移除旧版旋转矩形与双边重影）+ 流动渐变内芯 + 周期/悬停玻璃扫光 + 20×20 双层描边（`1.05`）与呼吸内芯星标（清透暖金渐进光晕无硬边溢边）+ 3 枚错相闪烁且悬停向外绽放的 4 角星芒；保留既有实时 Star 数同心嵌套小胶囊与离线/限流静默降级，有计数时收起悬停文案保持宽度 0px 漂移，无计数时悬停/聚焦丝滑展开 `· 喜欢轻装技能？欢迎点亮`。
+- **配对「反馈 · 提个 Issue」按钮组与防跳行布局**：顶栏右侧组成 `.ss-ghgroup`（Star + 反馈），反馈链接复用 `ISSUES_URL = REPO_URL + '/issues'` 严格保持既有单仓外链白名单零放宽；通过 `@container skill-slim` 结构化防跳行断点保证 1280px 宽屏与 688px / 620px 窄屏悬停展开 0 跳行、0 横向溢出；顶层与星标深浅色同步覆盖 DSH 0.4 `body[data-ds-dark-theme]` 与 `:not([data-ds-theme-source="light"])`，并补齐 `prefers-reduced-motion: reduce` 静态降级。
+- **合体态红线封口与配套精修**：`ShellTop` 与 `github-stars` 拉取 hook 均严格守卫 `embedded === true`，无论 v1.1 接力态还是 v1 旧宿主回退态均零渲染、零额外请求；顺手按单轮廓标准精修 `assets/star-badge.svg`（`shape-rendering="geometricPrecision"`、流光与底边同线宽 `1.35`）；`docs/ui-preview.html` 新增「有 Star 数 (86) / 无计数 (离线)」切换（`http://` 与 `file://` 双模式生效），`test/client.test.js` 新增 T13-1～T13-5、T14-1～T14-5 共 10 组回归测试。
+- **验证基线**：`npm run verify` **247 项单测（245 通过 / 0 失败 / 2 Windows 符号链接跳过）**、34 文件语法通过、15 发布文件禁用模式 0 命中、`npm pack --dry-run` 精确 **20 文件**（162.3 kB）；真实无头 Chrome 1280px / 688px / 620px 与 4× 特写、DSH 0.4 深浅色、减弱动态、`file://` 离线切换与合体态双路径全通过（0 报错）；跨厂只读代码与看图复核 0 P0，1 P1 / 2 P2 已全清回归；隔离 `$DSH_HOME` DSH `0.4.0-rc.1` 单仓 `scripts/smoke-dsh.mjs` **28/28** + 双装 5 矩阵 `scripts/smoke-combo.mjs` **5/5（62/62）** 全通过。
+
 ## 0.3.3 — 2026-12-27
 
 面向 DSH `0.4.x` 提前放开版本兼容声明，避免 DSH `0.4.0` 正式版触发 `incompatible-version` 安装/加载拦截（本版不涉及业务逻辑变更）。

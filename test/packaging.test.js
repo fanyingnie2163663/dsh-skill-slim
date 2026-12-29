@@ -21,7 +21,7 @@ function readLib(file) {
 test('package.json keeps the locked identity and package exports', () => {
   const pkg = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8'))
   assert.equal(pkg.name, 'dsh-skill-slim')
-  assert.equal(pkg.version, '0.3.3')
+  assert.equal(pkg.version, '0.3.4')
   assert.equal(pkg.type, 'module')
   assert.equal(pkg.main, './lib/index.js')
   assert.equal(pkg.exports['.'], './lib/index.js')

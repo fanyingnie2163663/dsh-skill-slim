@@ -2364,3 +2364,141 @@ test('T12-7 卸载清理：延迟到期前 unmount 绝不发出 github-stars 请
   assert.equal(starsCalls(fetchMock).length, 0, '卸载后必须 clearTimeout，绝不发出请求')
 })
 
+
+
+
+/* ------------------------------------------------------------------ *
+ * T13：轻装旗舰标配顶栏 —— 5 层协调流光星标 / 配对反馈 / DSH 0.4 / 合体态红线
+ * ------------------------------------------------------------------ */
+
+test('T13-1 5 层协调流光星标：@property --ss-beam 单轮廓、零旋转矩形、零双边描边', () => {
+  assert.ok(CLIENT_SOURCE.includes('@property --ss-beam{syntax:"<angle>"'), '必须用 @property 角度驱动绕沿流光')
+  assert.ok(CLIENT_SOURCE.includes('conic-gradient(from var(--ss-beam,0deg)'))
+  assert.equal(/transform:rotate\(360deg\)/.test(CLIENT_SOURCE), false, '禁止旋转矩形流光')
+  assert.equal(/ss-ghspin/.test(CLIENT_SOURCE), false, '旧旋转关键帧必须移除')
+  assert.ok(CLIENT_SOURCE.includes('.ss-starbtn-ring{position:absolute;inset:-1.5px;z-index:1'))
+  assert.equal(/\.ss-starbtn\{[^}]*border:1px/.test(CLIENT_SOURCE), false, '外层胶囊禁止叠 border 造成双边重影')
+  assert.equal(/\.ss-starbtn-core\{[^}]*border:1px/.test(CLIENT_SOURCE), false, '内芯禁止叠 border 造成双边重影')
+  for (const cls of ['ss-starbtn-ring', 'ss-starbtn-core', 'ss-starbtn-sheen', 'ss-starbadge-outline', 'ss-starbadge-core', 'ss-spark-1', 'ss-spark-2', 'ss-spark-3']) {
+    assert.ok(CLIENT_SOURCE.includes(cls), '缺少结构类 ' + cls)
+  }
+  assert.ok(CLIENT_SOURCE.includes('background-size:220% 100%'), '内芯必须是流动渐变')
+  assert.ok(CLIENT_SOURCE.includes("viewBox: '0 0 32 32'"), '星标必须升级为 32 视框 20×20')
+})
+
+test('T13-2 已拍板收起策略：有计数永久隐藏 .ss-ghslide，无计数悬停丝滑展开文案', async () => {
+  assert.ok(CLIENT_SOURCE.includes('.ss-starbtn.has-count .ss-ghslide,.ss-starbtn.has-count:hover .ss-ghslide,.ss-starbtn.has-count:focus-visible .ss-ghslide{display:none}'))
+  assert.ok(CLIENT_SOURCE.includes('grid-template-columns:1fr'))
+  assert.ok(CLIENT_SOURCE.includes('· 喜欢轻装技能？欢迎点亮'))
+
+  const fetchMock = createStarsFetchMock({ ok: true, stars: 86, stale: false, fetchedAt: new Date().toISOString() })
+  const mounted = mountPage({ mode: 'standalone', fetch: fetchMock, props: {}, localStorage: createStarsStorage() })
+  await settle(mounted.page)
+  const btn = starButton(mounted.page.tree)
+  assert.ok(btn)
+  assert.equal(nodeClasses(btn).includes('has-count'), false)
+  assert.equal(findNodesByClass(btn, 'ss-ghslide').length, 1, '无计数必须保留可展开提示')
+  assert.equal(textContent(btn).includes('喜欢轻装技能'), true)
+  mounted.page.unmount()
+})
+
+test('T13-3 配对反馈按钮：.ss-feedbackbtn / ISSUES_URL / 提个 Issue 且外链白名单不破', async () => {
+  assert.ok(CLIENT_SOURCE.includes("var ISSUES_URL = REPO_URL + '/issues'"))
+  assert.ok(CLIENT_SOURCE.includes("className: 'ss-feedbackbtn', href: ISSUES_URL"))
+  assert.ok(CLIENT_SOURCE.includes('· 提个 Issue'))
+  assert.equal(
+    CLIENT_SOURCE.split("'https://github.com/fanyingnie2163663/dsh-skill-slim'").join('').includes('https://'),
+    false,
+    'client.js 除本仓主页白名单链接外不得包含任何 https:// 外链',
+  )
+
+  const mounted = mountPage({ mode: 'standalone', fetch: createFetchMock(), props: {} })
+  await settle(mounted.page)
+  const tree = mounted.page.tree
+  assert.equal(findNodesByClass(tree, 'ss-ghgroup').length, 1)
+  assert.equal(findNodesByClass(tree, 'ss-feedbackbtn').length, 1)
+  const fb = findNodesByClass(tree, 'ss-feedbackbtn')[0]
+  assert.equal(fb.props.href, REPO_HREF + '/issues')
+  assert.equal(fb.props.target, '_blank')
+  assert.equal(fb.props.rel, 'noopener noreferrer')
+  assert.equal(textContent(fb).includes('反馈'), true)
+  mounted.page.unmount()
+})
+
+test('T13-4 DSH 0.4 深浅色覆盖与 prefers-reduced-motion 静态降级', () => {
+  assert.ok(CLIENT_SOURCE.includes('body[data-ds-dark-theme] .ss-root'))
+  assert.ok(CLIENT_SOURCE.includes('body[data-ds-dark-theme] .ss-drawerhost'))
+  assert.ok(CLIENT_SOURCE.includes(':not([data-ds-theme-source="light"])'))
+  assert.ok(CLIENT_SOURCE.includes('starDarkMediaStyle'))
+  const reduced = CLIENT_SOURCE.slice(CLIENT_SOURCE.indexOf('@media(prefers-reduced-motion:reduce){.ss-starbtn,'))
+  assert.ok(reduced.length > 0)
+  assert.ok(reduced.includes('.ss-starbtn-ring{animation:none!important'))
+  assert.ok(reduced.includes('.ss-starbtn-sheen{opacity:0!important'))
+  assert.ok(reduced.includes('.ss-spark{opacity:.75!important'))
+})
+
+test('T13-5 合体态红线：v1.1 接力态与 v1 旧宿主回退态均零渲染、零 github-stars 请求', async () => {
+  const cases = [
+    { label: 'v1.1 slimEmbedded + slimSetTopActions', mode: 'embedded', props: { slimSetTopActions: () => {} } },
+    { label: 'v1 slimEmbedded 无 setter 回退', mode: 'embedded', props: {} },
+    { label: 'v1 旧宿主回退 embedded: true', mode: 'standalone', props: { embedded: true } },
+  ]
+  for (const item of cases) {
+    const fetchMock = createStarsFetchMock({ ok: true, stars: 86, stale: false, fetchedAt: new Date().toISOString() })
+    const mounted = mountPage({ mode: item.mode, fetch: fetchMock, props: item.props, localStorage: createStarsStorage() })
+    await settle(mounted.page)
+    const tree = mounted.page.tree
+    assert.equal(findNodesByClass(tree, 'ss-starbtn').length, 0, item.label + ' 不得渲染 .ss-starbtn')
+    assert.equal(findNodesByClass(tree, 'ss-feedbackbtn').length, 0, item.label + ' 不得渲染 .ss-feedbackbtn')
+    assert.equal(findNodesByClass(tree, 'ss-ghgroup').length, 0, item.label + ' 不得渲染 .ss-ghgroup')
+    assert.equal(findNodesByClass(tree, 'ss-ghdivider').length, 0, item.label + ' 不得渲染 .ss-ghdivider')
+    await waitForStarsDelay(mounted.page)
+    assert.equal(starsCalls(fetchMock).length, 0, item.label + ' 必须零 github-stars 请求')
+    mounted.page.unmount()
+  }
+})
+
+/* ------------------------------------------------------------------ *
+ * T14：Loop 2 看图精修 —— 星标内芯呼吸 / 光晕归零 / 反馈气泡横线 / 预览台 Star 计数切换
+ * ------------------------------------------------------------------ */
+
+test('T14-1 星标内芯呼吸与描边细化：ss-starcore 关键帧 + 1.05 清脆轮廓', () => {
+  assert.ok(CLIENT_SOURCE.includes('@keyframes ss-starcore{0%,100%{opacity:.55;transform:scale(.92)}50%{opacity:1;transform:scale(1.06)}}'), '必须补齐 .ss-starbadge-core 呼吸关键帧')
+  assert.ok(CLIENT_SOURCE.includes('.ss-starbadge-core{fill:currentColor;fill-opacity:.42;transform-box:fill-box;transform-origin:center;animation:ss-starcore 3.6s ease-in-out infinite'), '内芯必须 transform-box:fill-box + transform-origin:center')
+  assert.ok(CLIENT_SOURCE.includes('.ss-starbadge-outline{fill:currentColor;fill-opacity:.1;stroke:currentColor;stroke-width:1.05'), '描边必须细化到 1.05')
+  assert.equal(/\.ss-starbadge-outline\{[^}]*stroke-width:1\.5/.test(CLIENT_SOURCE), false, '旧 1.5 粗描边必须移除')
+})
+
+test('T14-2 星标光晕：暖金中心微光渐进归零，深色态零紫边圆盘、零越界溢边', () => {
+  assert.equal(/rgba\(223,166,255,\.2\) 64%/.test(CLIENT_SOURCE), false, '深色态 64% 处紫边硬边圆盘必须移除')
+  assert.ok(CLIENT_SOURCE.includes('radial-gradient(circle,rgba(255,226,168,.5) 0%,rgba(239,190,106,.24) 38%,rgba(239,190,106,.06) 58%,rgba(239,190,106,0) 68%)'), '深色光晕必须在 68% 前彻底归零')
+  assert.equal(/inset:-7px;border-radius:50%/.test(CLIENT_SOURCE), false, '光晕尺寸必须收敛，避免顶破 32px 胶囊上下边缘')
+  assert.ok(CLIENT_SOURCE.includes('.ss-starbtn-star:before{content:"";position:absolute;inset:-3px'), '光晕必须收敛到 inset:-3px（26px ≤ 32px 胶囊）')
+})
+
+test('T14-3 反馈气泡内部横线 + 圆角线帽', () => {
+  assert.ok(CLIENT_SOURCE.includes("d: 'M5.1 6.5h5.8M5.1 8.8h3.5'"), '必须补齐气泡内部两条横线')
+  assert.ok(CLIENT_SOURCE.includes("className: 'ss-feedbackicon'") && CLIENT_SOURCE.includes("strokeLinecap: 'round'"), '反馈图标必须使用圆角线帽')
+})
+
+test('T14-4 折叠态 1px 右留白对称修正 + 深色计数小胶囊清透暖金', () => {
+  assert.ok(CLIENT_SOURCE.includes('.ss-starbtn .ss-ghslide{margin-left:-7px}'), 'Star 按钮折叠态 margin-left 必须对齐 gap:7px')
+  assert.ok(CLIENT_SOURCE.includes('.ss-ghslide{position:relative;z-index:3;display:grid;grid-template-columns:0fr;margin-left:-6px'), '反馈按钮折叠态必须保持 -6px（gap:6px）')
+  assert.ok(CLIENT_SOURCE.includes('& .ss-starbtn-count{color:#f6d59e;border-color:rgba(246,213,158,.44)'), '深色计数胶囊必须使用明亮 #f6d59e 与细净暖金边')
+})
+
+test('T14-5 预览台：?stars= 透传 / 缓存清理 / file:// 离线 github-stars mock / 顶栏计数切换', () => {
+  const html = readFileSync(resolve(ROOT, 'docs/ui-preview.html'), 'utf8')
+  assert.ok(html.includes('api/skill-slim/github-stars'), '预览台必须处理 github-stars')
+  assert.ok(html.includes("localStorage.removeItem('dsh-skill-slim:gh-stars:v1')"), '显式 ?stars= 必须清理 Star 缓存')
+  assert.ok(html.includes("'stars=' + encodeURIComponent(explicitStars)"), 'http:// 模式必须透传 ?stars=')
+  assert.ok(html.includes("window.location.protocol === 'file:'") && html.includes('offlineStars'), 'file:// 必须提供离线 Mock 响应')
+  assert.ok(html.includes("window.__skillSlimPreviewScenario === 'incomplete'"), 'incomplete 场景离线必须返回 null')
+  assert.ok(html.includes('id="stars-count"') && html.includes('id="stars-nocount"'), '预览顶栏必须提供 Star 计数状态切换')
+  assert.ok(html.includes("localStorage.setItem('dsh-skill-slim:preview-stars', next)"), 'file:// 离线模式切换必须持久化 preview-stars')
+  assert.ok(html.includes("localStorage.removeItem('dsh-skill-slim:preview-stars')"), '重置演示必须清理 preview-stars')
+  for (const id of ['scenario-standard', 'theme-light', 'theme-dark', 'width-wide', 'width-narrow', 'demo-replay-load', 'demo-reset']) {
+    assert.ok(html.includes('id="' + id + '"'), '既有按钮 ID 不得破坏：' + id)
+  }
+  assert.ok(html.includes("'viewport-toggle'") && html.includes('setViewport'), '定高视口切换逻辑不得破坏')
+})

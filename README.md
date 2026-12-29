@@ -317,26 +317,26 @@ node scripts/dev.cjs --port 4320
 
 已完成的验证（如实列出）：
 
-- **`npm run verify` 通过**：34 文件语法检查 + 15 发布文件禁用模式 0 命中（含整行锚定单仓外链白名单与拆分外链拦截）+ `dsh.capabilities` 严格白名单校验 + **237 项单测（235 通过 / 0 失败 / 2 项因 Windows 符号链接权限跳过）**，含「`content` getter 抛错」防正文读取实证、写队列串行与回滚保护、Windows `rename` 退避重试、分析准确度反例矩阵、保护锁损坏 fail-closed、流式 256KB 截断与失败冷却、以及前端 `React.memo` 跳过 / 零全局测试钩子暴露断言。
-- **双路独立跨厂只读审计**：跨厂独立只读审计检出项（P0/P1 与高价值 P2）全部修清并回归。
+- **`npm run verify` 通过**：34 文件语法检查 + 15 发布文件禁用模式 0 命中（含整行锚定单仓外链白名单与拆分外链拦截）+ `dsh.capabilities` 严格白名单校验 + **247 项单测（245 通过 / 0 失败 / 2 项因 Windows 符号链接权限跳过）**，含「`content` getter 抛错」防正文读取实证、写队列串行与回滚保护、Windows `rename` 退避重试、分析准确度反例矩阵、保护锁损坏 fail-closed、流式 256KB 截断与失败冷却、独立态 5 层流光顶栏与合体态双路径零渲染零请求断言、以及前端 `React.memo` 跳过 / 零全局测试钩子暴露断言。
+- **独立跨厂只读审计**：跨厂只读代码与看图复核检出项（P0/P1 与 P2）全部修清并回归。
 - **隔离 `$DSH_HOME` 真机冒烟**：DSH `0.3.0-rc.5` 与 DSH `0.4.0-rc.1` 均通过——单装 `scripts/smoke-dsh.mjs` **28 / 28**（含本机 `app.asar` 官方技能目录模板有序对齐比对）、双装 5 矩阵 `scripts/smoke-combo.mjs` **5 / 5 矩阵、62 / 62** 全通过（`only-skill` / `only-plugin` / `plugin-then-skill` / `skill-then-plugin` / `unload-plugin`）；DSH `0.4.0-rc.1` 下 `ctx.skills`、`dsh-skill-filesystem` 优先级与 frontmatter、`dsh-tool-skill` 500 字截断与模板、`dsh-agent-instructions`、`dsh-session-query` 与 session format v4、`SlotRegistry` 与 `AppFrame` 布局均无破坏性变更。
-- **真实浏览器 760px 实渲染验收**：标准/合体/单装多场景布局（精确 760px 单滚动区、顶栏单行对齐、`32px/22px` Star 胶囊 0px 漂移）、浅/深/窄屏 620px、搜索 140ms 防抖与清空立即同步、推荐卡隐藏冷刷新持久化均通过，**0 控制台报错**。
+- **真实浏览器实渲染验收**：标准/合体/单装多场景布局（1280px / 688px / 620px 悬停 Star 与反馈均 0 跳行、0 横向溢出，有计数时宽度 0 漂移、无计数时丝滑展开，4× 特写单轮廓零重影，DSH 0.4 深浅色与 `prefers-reduced-motion` 静态降级、`file://` 离线切换均实测通过），**0 控制台报错**。
 
 尚未完成的验证（同样如实）：
 
 - **DSH `0.1.5 / 0.2.x` 仅按防御式降级兼容，未在低版本 DSH 真机实测**（已实测版本为 DSH `0.4.0-rc.1` / `0.3.0-rc.5` / `0.3.0-rc.4`）。
-- **尚未在真实 DSH Desktop Electron 桌面窗口内做 `v0.3.3` 最终目视验收与实网回源 `api.github.com` 实测**，旧版 `localStorage` 缓存升级也待一并核验。
+- **尚未在真实 DSH Desktop Electron 桌面窗口内做 `v0.3.4` 最终目视验收与实网回源 `api.github.com` 实测**，旧版 `localStorage` 缓存升级也待一并核验。
 - 本 README 的 6 张截图全部来自**离线合成样本预览台**，**不含任何真实路径、技能正文或会话隐私**。
 
 ---
 
 ## 给你的 Agent 看：技术评估与安全契约
 
-> 本节面向帮用户做安装评估、安全审计或排错的 Agent / 开发者，所有约束与实测数据均与源码及单测对齐。你可以把仓库链接发给自己的 DSH Agent，说一句：「评估一下安不安全，没问题就帮我装上 `dsh-skill-slim@0.3.3`」。
+> 本节面向帮用户做安装评估、安全审计或排错的 Agent / 开发者，所有约束与实测数据均与源码及单测对齐。你可以把仓库链接发给自己的 DSH Agent，说一句：「评估一下安不安全，没问题就帮我装上 `dsh-skill-slim@0.3.4`」。
 
 | 维度 | 确定性承诺 |
 | :--- | :--- |
-| **包身份** | `dsh-skill-slim@0.3.3`（npm，MIT，`type: module`，`main: ./lib/index.js`）；运行时依赖**仅 `yaml` ^2.5.0**；零构建、零 postinstall 脚本。 |
+| **包身份** | `dsh-skill-slim@0.3.4`（npm，MIT，`type: module`，`main: ./lib/index.js`）；运行时依赖**仅 `yaml` ^2.5.0**；零构建、零 postinstall 脚本。 |
 | **权限声明** | `dsh.capabilities`: `fs:read` / `fs:write` / `network:ingress` / `sessions:read`；`dsh.bundle.patch: ./cordis.patch.yml`；`client.platform: web`、`client.inject: []`。 |
 | **零上下文副作用** | **0 Agent 工具**：绝不注册任何模型工具，不给模型每轮上下文增加任何开销。 |
 | **9 条同源路由** | `GET /api/skill-slim/report`、`GET /api/skill-slim/usage`、`GET /api/skill-slim/github-stars`（`hostIdentity: 'optional'`，纯静态 / 按需统计 / 单仓只读 Star 缓存）；`POST /api/skill-slim/toggle`、`/batch-toggle`、`/undo`、`/protect`、`/protect-reset`、`/install-sister`（`hostIdentity: 'required'`，写路由先过宿主身份围栏，未确认身份一律拒绝写入）。客户端一律使用相对路径 `api/skill-slim/...`；写方法校验同源与 `application/json`，响应不设 CORS 通配头。 |

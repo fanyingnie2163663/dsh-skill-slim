@@ -41,6 +41,9 @@
     <div class="preview-group" aria-label="预览宽度切换">
       <span>宽度</span><button id="width-wide" type="button" aria-pressed="true">宽屏</button><button id="width-narrow" type="button" aria-pressed="false">窄屏</button>
     </div>
+    <div class="preview-group" aria-label="Star 计数状态切换">
+      <span>Star</span><button id="stars-count" type="button" aria-pressed="true" title="对比「有计数 0px 漂移」">有 Star 数 (86)</button><button id="stars-nocount" type="button" aria-pressed="false" title="对比「无计数悬停丝滑展开」">无计数 (离线)</button>
+    </div>
     <button id="demo-replay-load" type="button" title="模拟 950ms 翻牌加载板并顺滑落位成稿">重播加载翻牌</button>
     <button id="demo-reset" type="button" title="恢复标准场景并清空内存操作记录">重置演示</button>
   </nav>
@@ -831,7 +834,7 @@
     }
     function augment(report) {
       if (!report || typeof report !== 'object') return report
-      report.version = '0.3.3'
+      report.version = '0.3.4'
       var skills = (report.skills || []).map(patch)
       if (scenario !== 'clean') skills = skills.concat(extraSkills().map(patch))
       report.skills = skills
@@ -987,8 +990,30 @@
       if (replayFromStorage) sessionStorage.removeItem('dsh-skill-slim:preview-replay')
     } catch (_) {}
     var replayPending = params.get('replay') === '1' || replayFromStorage
+    /* 显式 ?stars= 或离线切换持久化：加载 client.js 前清掉 Star 缓存，避免旧缓存遮蔽演示效果 */
+    var explicitStars = params.get('stars')
+    if (explicitStars === null) {
+      try { explicitStars = localStorage.getItem('dsh-skill-slim:preview-stars') } catch (_) {}
+    }
+    if (explicitStars !== null) {
+      try { localStorage.removeItem('dsh-skill-slim:gh-stars:v1') } catch (_) {}
+    }
     window.fetch = function (input, init) {
       var url = String(input)
+      if (url.indexOf('api/skill-slim/github-stars') !== -1) {
+        /* http:// 透传 ?stars=；file:// 离线兜底 Mock（默认 86，incomplete 场景或 ?stars=null 返回 null） */
+        if (explicitStars !== null) {
+          url = url + (url.indexOf('?') === -1 ? '?' : '&') + 'stars=' + encodeURIComponent(explicitStars)
+          input = url
+        }
+        if (window.location.protocol === 'file:') {
+          var offlineStars = explicitStars === 'null' || (explicitStars === null && window.__skillSlimPreviewScenario === 'incomplete')
+            ? null
+            : (/^\d+$/.test(String(explicitStars === null ? '' : explicitStars)) ? Number(explicitStars) : 86)
+          var offlineBody = { ok: true, repo: 'fanyingnie2163663/dsh-skill-slim', stars: offlineStars, cached: false, stale: false, fetchedAt: offlineStars === null ? null : new Date().toISOString() }
+          return Promise.resolve({ ok: true, status: 200, json: function () { return Promise.resolve(offlineBody) } })
+        }
+      }
       var isPanelReport = url.indexOf('api/skill-slim/report') !== -1 && url.indexOf('prepare=1') === -1
       if (isPanelReport && window.__skillSlimPreviewScenario === 'loading') {
         return new Promise(function () {})
@@ -1042,8 +1067,11 @@
       window.__skillSlimPreviewScenario = next
       try { localStorage.setItem('dsh-skill-slim:preview-scenario', next) } catch (_) {}
       var targetUrl = new URL(window.location.href)
-      if (reset) targetUrl.searchParams.delete('scenario')
-      else targetUrl.searchParams.set('scenario', next)
+      if (reset) {
+        targetUrl.searchParams.delete('scenario')
+        targetUrl.searchParams.delete('stars')
+        try { localStorage.removeItem('dsh-skill-slim:preview-stars'); localStorage.removeItem('dsh-skill-slim:gh-stars:v1') } catch (_) {}
+      } else targetUrl.searchParams.set('scenario', next)
       if (replay) {
         targetUrl.searchParams.set('replay', '1')
         try { sessionStorage.setItem('dsh-skill-slim:preview-replay', '1') } catch (_) {}
@@ -1100,11 +1128,32 @@
     try { viewport = localStorage.getItem('dsh-skill-slim:preview-viewport') === 'free' ? 'free' : 'fixed' } catch (_) {}
     scenarios.forEach(function (item) { document.getElementById('scenario-' + item).addEventListener('click', function () { reloadWith(item, false, false) }) })
     document.getElementById('demo-replay-load').addEventListener('click', function () { reloadWith(scenario === 'loading' ? 'standard' : scenario, false, true) })
+    function syncStars() {
+      var activeStars = params.get('stars')
+      if (activeStars === null) {
+        try { activeStars = localStorage.getItem('dsh-skill-slim:preview-stars') } catch (_) {}
+      }
+      var offline = activeStars === 'null' || (activeStars === null && scenario === 'incomplete')
+      document.getElementById('stars-count').setAttribute('aria-pressed', offline ? 'false' : 'true')
+      document.getElementById('stars-nocount').setAttribute('aria-pressed', offline ? 'true' : 'false')
+    }
+    function setStars(next) {
+      var targetUrl = new URL(window.location.href)
+      targetUrl.searchParams.set('stars', next)
+      try { localStorage.setItem('dsh-skill-slim:preview-stars', next); localStorage.removeItem('dsh-skill-slim:gh-stars:v1') } catch (_) {}
+      if (window.location.protocol !== 'file:' && window.history && typeof window.history.replaceState === 'function') {
+        try { window.history.replaceState(null, '', targetUrl.pathname + targetUrl.search + targetUrl.hash) } catch (_) {}
+      }
+      window.location.reload()
+    }
+    document.getElementById('stars-count').addEventListener('click', function () { setStars('86') })
+    document.getElementById('stars-nocount').addEventListener('click', function () { setStars('null') })
     document.getElementById('demo-reset').addEventListener('click', function () { try { localStorage.removeItem('dsh-skill-slim:hide-sister-tab') } catch (_) {}; reloadWith('standard', true, false) })
     setTheme(theme)
     setWidth(width)
     setViewport(viewport)
     syncScenario()
+    syncStars()
   })()
   </script>
 </body>
